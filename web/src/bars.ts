@@ -171,13 +171,13 @@ const SPECS: Spec[] = [
   ['originPosterior.ts', 'MAX_CLASS_PRIOR', 'Cap on any one copy-number class\'s prior.', P],
   // otherParentLoss.ts
   ['otherParentLoss.ts', 'OTHER_LRT', 'Divided score a run missing the other parent\'s copy must reach.', P],
-  ['otherParentLoss.ts', 'OTHER_MIN_SPAN_BP', 'Shortest run missing the other parent\'s copy, or found for the loaded parent\'s own copy only with its heterozygous markers, that is reported.', P, 'bp'],
+  ['otherParentLoss.ts', 'OTHER_MIN_SPAN_BP', 'Shortest run missing the other parent\'s copy that is reported.', P, 'bp'],
   ['otherParentLoss.ts', 'SAME_GENOME_SHARE', 'Share of blocks over which another array of the run is the same genome.', RUN_P],
   ['otherParentLoss.ts', 'MIN_BLOCKS', 'Blocks needed before the clustering of a run is read.', P],
   ['otherParentLoss.ts', 'NOISE_FLOOR', 'Lowest intercept taken from a fit.', P],
   ['otherParentLoss.ts', 'MIN_FIT_MARKERS', 'Homozygous-class markers a reference chromosome needs before its line is fitted.', P, 'markers'],
   ['otherParentLoss.ts', 'MIN_HET_MARKERS', 'Heterozygous-class markers a reference chromosome needs before its share is read.', P, 'markers'],
-  ['otherParentLoss.ts', 'MIN_OPP_CALLS', 'Homozygous calls at the parent\'s homozygous markers a run needs before it says whose copy is left.', P],
+  ['otherParentLoss.ts', 'MIN_OPP_CALLS', 'Calls at the parent\'s homozygous markers a run needs before the parent\'s own copy is there.', P],
   // parentGenome.ts
   ['parentGenome.ts', 'RARE_MAX', 'Founder frequency at or under which the parent\'s homozygous allele is rare.', P],
   ['parentGenome.ts', 'RARE_MIN', 'Founder frequency at or over which that allele is tallied.', P],

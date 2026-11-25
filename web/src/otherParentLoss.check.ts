@@ -1,7 +1,7 @@
 // Self-check for the one-parent scan for the other parent's copy. Run: node src/otherParentLoss.check.ts
 import assert from 'node:assert/strict'
 import {
-  otherRates, scanOtherParent, ownRates, scanOwnCopy, scanOwnCopyBoth, coveredShare, sameGenomeShare, presentScore,
+  otherRates, scanOtherParent, ownRates, scanOwnCopy, coveredShare, sameGenomeShare, presentScore,
   OTHER_LRT, OTHER_MIN_SPAN_BP, SAME_GENOME_SHARE, type OtherMarker,
 } from './otherParentLoss.ts'
 
@@ -148,7 +148,7 @@ for (let k = 0; k < 5; k += 1) {
 
 // --- 9. P's own copy: found where it is missing, silent where both copies are -----------------
 {
-  const own = ownRates(reference, rates)!
+  const own = ownRates(reference, rates.a)!
   assert.ok(own.d < own.a, 'a missing copy must read higher than a present one')
   assert.ok(own.inflation < 1.5, `independent calls read clustered: ${own.inflation}`)
   for (let k = 0; k < 5; k += 1) assert.deepEqual(scanOwnCopy('1', chromosome(r, 20_000), own, 1e6), [])
@@ -163,24 +163,7 @@ for (let k = 0; k < 5; k += 1) {
   const short = scanOwnCopy('5', chromosome(r, 20_000, [{ from: 30e6, to: 32e6, kind: 'parent-gone' }]), own, 1e6)
   assert.equal(short.length, 1)
   // With no contrast between a missing copy and a present one there are no rates.
-  assert.equal(ownRates(reference, { ...rates, a: 0 }), null)
-
-  // Both signals: the heterozygous calls where P is heterozygous as well as the opposite homozygote.
-  assert.ok(Number.isFinite(own.both) && own.both < 1.5, `two-signal clustering ${own.both}`)
-  for (let k = 0; k < 5; k += 1) assert.deepEqual(scanOwnCopyBoth('1', chromosome(r, 20_000), own, 1e6, []), [])
-  const lost = chromosome(r, 20_000, [{ from: 30e6, to: 40e6, kind: 'parent-gone' }])
-  const both = scanOwnCopyBoth('5', lost, own, 1e6, [])
-  assert.equal(both.length, 1)
-  assert.ok(Math.abs(both[0].startBp - 30e6) < 0.5e6 && Math.abs(both[0].endBp - 40e6) < 0.5e6,
-    `edges ${both[0].startBp}-${both[0].endBp}`)
-  assert.ok(both[0].score > scanOwnCopy('5', lost, own, 1e6)[0].score, 'two signals score higher than one')
-  // A run the one-signal scan gives stands as it is.
-  assert.deepEqual(scanOwnCopyBoth('5', lost, own, 1e6, scanOwnCopy('5', lost, own, 1e6)), [])
-  // The other parent's copy missing drops the heterozygous calls too, and leaves no opposite
-  // homozygote: the direction test refuses it.
-  assert.deepEqual(scanOwnCopyBoth('5', chromosome(r, 20_000, [{ from: 30e6, to: 40e6, kind: 'gone' }]), own, 1e6, []), [])
-  // With no heterozygous share to read there is no second signal.
-  assert.ok(Number.isNaN(ownRates(reference, { ...rates, h: NaN })!.both))
+  assert.equal(ownRates(reference, 0), null)
 }
 
 // --- 10. another array of the run: the same genome or not, and what it shows across a run ------

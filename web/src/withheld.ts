@@ -47,7 +47,6 @@ const GATE_SAYS: Record<string, string> = {
   'stage.unknown': 'the stage was not read',
   'copy-scan.chaotic-genome': 'the copy-number scan found the genome too disturbed',
   'other-parent.under-span': `under ${OTHER_MIN_SPAN_BP / 1e6} Mb, no second line`,
-  'own-copy.under-span': `under ${OTHER_MIN_SPAN_BP / 1e6} Mb, and the loaded parent's homozygous markers alone do not show it`,
 }
 
 const pct = (v: number): string => `${(100 * v).toFixed(1)}%`

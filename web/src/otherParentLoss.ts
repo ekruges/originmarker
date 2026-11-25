@@ -30,12 +30,6 @@
  * what the window scan in segments.ts cannot for want of markers, a short loss or a parent rebuilt
  * from few cells.
  *
- * scanOwnCopyBoth reads P's own copy on BOTH signals the other parent's scan reads: the opposite
- * homozygote where P is homozygous, and where P is heterozygous the heterozygous call, h with both
- * copies and b with one. That second signal falls with either copy gone and under a haplotype the
- * parents share, so its runs carry the other scan's direction test mirrored (P's homozygote missing
- * on ABSENT_PARENT_OPP_MIN or more of the homozygous calls) and are findings from OTHER_MIN_SPAN_BP.
- *
  * The other parent's copy is not read this way with both parents loaded: each parent's own
  * homozygous markers answer it directly.
  * Measurements: audit/truth.
@@ -248,34 +242,14 @@ export interface OwnRates {
   a: number
   /** Variance of block sums over what independent calls would give. Never under 1. */
   inflation: number
-  /** `OtherRates.b` and `OtherRates.h` of the same parent: a heterozygous call with one copy, and with two. */
-  b: number
-  h: number
-  /** `inflation` of the two-signal indicator scanOwnCopyBoth reads; NaN where it cannot be measured. */
-  both: number
 }
 
 /**
- * The two-signal reading of one marker for P's own copy: [called, rate with both copies, rate with
- * P's copy gone]. Where P is homozygous the call read is the opposite homozygote; where P is
- * heterozygous, a heterozygote. Null where the marker cannot tell the two apart.
+ * The array's rates and clustering for P's OWN copy, from chromosomes that carry both parents. `a`
+ * is `OtherRates.a` of the same parent. Null where fewer than two chromosomes can be fitted, the
+ * clustering cannot be measured, or a missing copy would read no higher than a present one.
  */
-function ownBoth(m: OtherMarker, r: OwnRates): [boolean, number, number] | null {
-  if (m.q === null) {
-    const h = Math.min(0.999, r.h)
-    return h > r.b ? [m.seen, h, r.b] : null
-  }
-  return [m.opp, Math.min(0.999, r.e + r.d * m.q), Math.min(0.999, r.e + r.a * m.q)]
-}
-
-/**
- * The array's rates and clustering for P's OWN copy, from chromosomes that carry both parents.
- * `other` is the same parent's OtherRates, read on the same chromosomes. Null where fewer than two
- * chromosomes can be fitted, the clustering cannot be measured, or a missing copy would read no
- * higher than a present one.
- */
-export function ownRates(reference: readonly (readonly OtherMarker[])[], other: OtherRates): OwnRates | null {
-  const { a } = other
+export function ownRates(reference: readonly (readonly OtherMarker[])[], a: number): OwnRates | null {
   const es: number[] = []
   const ds: number[] = []
   for (const ms of reference) {
@@ -308,21 +282,7 @@ export function ownRates(reference: readonly (readonly OtherMarker[])[], other: 
     }
   }
   if (ratios.length < MIN_BLOCKS) return null
-  const out: OwnRates = { e, d, a, inflation: Math.max(1, median(ratios) / CHI2_MEDIAN), b: other.b, h: other.h, both: NaN }
-  const both: number[] = []
-  for (const ms of reference) {
-    let k = 0; let x = 0; let v = 0
-    for (const m of ms) {
-      const t = ownBoth(m, out)
-      if (!t) continue
-      x += (t[0] ? 1 : 0) - t[1]
-      v += t[1] * (1 - t[1])
-      k += 1
-      if (k === BLOCK_MARKERS) { both.push((x * x) / v); k = 0; x = 0; v = 0 }
-    }
-  }
-  if (both.length >= MIN_BLOCKS && Math.min(0.999, other.h) > other.b) out.both = Math.max(1, median(both) / CHI2_MEDIAN)
-  return out
+  return { e, d, a, inflation: Math.max(1, median(ratios) / CHI2_MEDIAN) }
 }
 
 /**
@@ -358,55 +318,6 @@ export function scanOwnCopy(
       startBp: ms[from].pos, endBp: ms[to - 1].pos, spanBp,
       score: best / rates.inflation, nullRate: expected / w,
       refined: edgesOf(cum, (i) => ms[i].pos, from, to, EDGE_DROP * rates.inflation),
-    })
-  }
-  return out.sort((x, y) => x.startBp - y.startBp)
-}
-
-/**
- * Runs along one chromosome where P's OWN copy is missing, read on both signals (see the head of
- * this file). `markers` in position order; `beside` the runs scanOwnCopy gave on it, which stand as
- * they are, so a run overlapping one is not returned. A run is returned where it spans `minSpanBp`
- * and the copy that remains is shown not to be P's: ABSENT_PARENT_OPP_MIN or more of the homozygous
- * calls at P's homozygous markers inside it, MIN_OPP_CALLS at least, are the homozygote P cannot
- * give. Only a run of OTHER_MIN_SPAN_BP or more is a finding.
- */
-export function scanOwnCopyBoth(
-  chrom: string, markers: readonly OtherMarker[], rates: OwnRates, minSpanBp: number, beside: readonly Segment[],
-): Segment[] {
-  if (!Number.isFinite(rates.both)) return []
-  const ms: OtherMarker[] = []
-  const terms: [boolean, number, number][] = []
-  for (const m of markers) {
-    const t = ownBoth(m, rates)
-    if (t) { ms.push(m); terms.push(t) }
-  }
-  const n = ms.length
-  const cum = new Float64Array(n + 1)
-  for (let i = 0; i < n; i += 1) {
-    const [called, p0, p1] = terms[i]
-    cum[i + 1] = cum[i] + (called ? Math.log(p1 / p0) : Math.log((1 - p1) / (1 - p0)))
-  }
-  const out: Segment[] = []
-  for (const [from, to, best] of bestRuns(cum, OTHER_LRT * rates.both)) {
-    const startBp = ms[from].pos
-    const endBp = ms[to - 1].pos
-    const spanBp = endBp - startBp
-    if (spanBp < minSpanBp || beside.some((s) => s.startBp <= endBp && s.endBp >= startBp)) continue
-    let homCalls = 0; let opp = 0; let hom = 0; let expected = 0
-    for (let k = from; k < to; k += 1) {
-      const m = ms[k]
-      if (m.q === null) continue
-      hom += 1
-      expected += terms[k][1]
-      if (m.opp || !m.seen) { homCalls += 1; if (m.opp) opp += 1 }
-    }
-    if (homCalls < MIN_OPP_CALLS || opp / homCalls < ABSENT_PARENT_OPP_MIN) continue
-    out.push({
-      kind: 'parental-absence', chrom, markers: to - from, absent: opp, rate: opp / hom,
-      startBp, endBp, spanBp,
-      score: best / rates.both, nullRate: expected / hom,
-      refined: edgesOf(cum, (i) => ms[i].pos, from, to, EDGE_DROP * rates.both),
     })
   }
   return out.sort((x, y) => x.startBp - y.startBp)
