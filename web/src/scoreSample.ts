@@ -56,7 +56,7 @@ import {
 } from './relatedness.ts'
 import { callBothParentsOrigin } from './bothParentsOrigin.ts'
 import {
-  otherRates, scanOtherParent, ownRates, scanOwnCopy, coveredShare, sameGenomeShare, presentScore,
+  otherRates, scanOtherParent, ownRates, scanOwnCopy, scanOwnCopyBoth, coveredShare, sameGenomeShare, presentScore,
   OTHER_MIN_SPAN_BP, OTHER_LRT, SAME_GENOME_SHARE, type OtherMarker, type OtherRates,
 } from './otherParentLoss.ts'
 import {
@@ -1809,24 +1809,37 @@ export async function scoreSample(input: {
       .map((sg): Segment => ({ ...sg, absentParent: otherRole }))) : []
   // A PARENT'S OWN COPY, WHERE THE WINDOW SCAN HAS TOO FEW MARKERS: a short loss, or a parent
   // rebuilt from few cells. A run the window scan already reports stands as that scan gave it.
+  // With one parent loaded it is also read on the heterozygous calls, as the other parent's copy
+  // is; a run found only that way is a finding from OTHER_MIN_SPAN_BP and withheld under it.
   const ownSegments: Segment[] = []
   for (const [markers, rates, role, windowed] of [
     [patMarkers, patRates, soloRole, windowPat], [matMarkers, matRates, otherRole, windowMat],
   ] as const) {
-    const own = rates && ownRates([...markers.values()], rates.a)
+    const own = rates && ownRates([...markers.values()], rates)
     if (!own) continue
     const before = ownSegments.length
+    let held = 0
     for (const [c, ms] of markers) {
-      for (const run of scanOwnCopy(c, ms, own, MIN_SEGMENT_SPAN_BP)) {
+      const runs = scanOwnCopy(c, ms, own, MIN_SEGMENT_SPAN_BP)
+      const more = mat ? [] : scanOwnCopyBoth(c, ms, own, MIN_SEGMENT_SPAN_BP, runs)
+      for (const run of [...runs, ...more]) {
         const lrrShift = lrrShiftOf(c, run.startBp, run.endBp)
         if (underGain(run, lrrShift)) continue
         if (windowed.some((w) => w.chrom === c && segmentCoords(w).start <= run.endBp
           && segmentCoords(w).end >= run.startBp)) continue
-        ownSegments.push({ ...run, absentParent: role, lrrShift })
+        const sg: Segment = { ...run, absentParent: role, lrrShift }
+        if (more.includes(run) && run.spanBp < OTHER_MIN_SPAN_BP) {
+          held += 1
+          result.refusals!.push({ claim: 'segment', chrom: c, gate: 'own-copy.under-span', cause: 'parent-not-loaded',
+            measured: { spanBp: run.spanBp, score: run.score, markers: run.markers }, withheld: sg })
+          continue
+        }
+        ownSegments.push(sg)
       }
     }
     log('SCAN', `${role} own-copy scan: ${markers.size} chromosomes carrying both parents, clustering `
-      + `${own.inflation.toFixed(1)}, ${ownSegments.length - before} run(s) the window scan does not give`)
+      + `${own.inflation.toFixed(1)}, ${ownSegments.length - before} run(s) the window scan does not give`
+      + `${held ? `, ${held} under ${OTHER_MIN_SPAN_BP / 1e6} Mb withheld` : ''}`)
   }
   const scanFound = new Set([...otherSegments, ...ownSegments])
   const allSegments = [
