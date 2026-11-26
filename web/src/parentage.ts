@@ -302,7 +302,7 @@ export const BAF_EXTREME_FLOOR = AXIOM.BAF_EXTREME_FLOOR
  * low by roughly half, because the truncation that hides the mosaic from the genotype also removes
  * the most-shifted markers from the mean.
  */
-export const MOSAIC_Z = 8
+export const MOSAIC_Z = AXIOM.MOSAIC_Z
 
 /**
  * Fraction of the genome's median call rate below which a chromosome is not merely noisy: it is

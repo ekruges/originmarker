@@ -122,12 +122,8 @@ export const WINDOW_HI = 0.80
  * independent blocks whatever its marker density, and effective independent markers saturate near
  * 250 per chromosome out of a nominal 900 to 1,100. Adding markers past that buys nothing.
  */
-export const VIF_CHROMOSOME: Record<Material, number> = {
-  bulk: 0.94, 'esc-single': 3.83, trophectoderm: 3.34, blastomere: 3.63,
-}
-export const VIF_SEGMENT: Record<Material, number> = {
-  bulk: 1.04, 'esc-single': 2.14, trophectoderm: 1.74, blastomere: 2.31,
-}
+export const VIF_CHROMOSOME: Record<Material, number> = AXIOM.VIF_CHROMOSOME
+export const VIF_SEGMENT: Record<Material, number> = AXIOM.VIF_SEGMENT
 
 /**
  * Systematic within-array drift, in BAF units, which is the FLOOR on the standard error.
@@ -137,9 +133,7 @@ export const VIF_SEGMENT: Record<Material, number> = {
  * uncertainty is set by how much the array wanders rather than by how many markers it carries.
  * Omitting it is how a z of 15 arrives on a chromosome that is independently verified diploid.
  */
-export const DRIFT_TAU: Record<Material, number> = {
-  bulk: 0.0011, 'esc-single': 0.0153, trophectoderm: 0.0123, blastomere: 0.0193,
-}
+export const DRIFT_TAU: Record<Material, number> = AXIOM.DRIFT_TAU
 
 /**
  * Smallest mosaic fraction detectable at 80% power and a 1% false-positive rate, by material and

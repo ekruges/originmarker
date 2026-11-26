@@ -88,7 +88,7 @@ export const BLOCK_MARKERS = 500
 /** Blocks needed before the clustering is read. */
 export const MIN_BLOCKS = 20
 /** Lowest `b` taken from a fit. A fitted intercept at or under zero is the fit's error. */
-export const NOISE_FLOOR = 0.005
+export const NOISE_FLOOR = AXIOM.NOISE_FLOOR
 /** Homozygous-class markers a reference chromosome needs before its line is fitted. */
 export const MIN_FIT_MARKERS = 500
 /** Heterozygous-class markers a reference chromosome needs before its share is read. */

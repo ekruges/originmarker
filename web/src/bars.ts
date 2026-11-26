@@ -338,6 +338,24 @@ export const NOT_BARS: Readonly<Record<string, string>> = {
  * or draws, published figures, numerical guards, and values derived from other constants. A number
  * that is a fact about the chip is a field of the chip profile (platform.ts) instead.
  */
+/**
+ * The fewest values a statistic needs before it is read: called markers on a chromosome, informative
+ * markers in a fraction, markers in a window. A property of the statistic, so the same count on any
+ * chip; a sparse chip reaches it on fewer chromosomes, and those are refused, which is right.
+ */
+export const SAMPLE_SIZE: readonly string[] = [
+  'sisterGain.ts:MIN_WINDOW_MARKERS', 'parentage.ts:CHROM_MIN_MARKERS',
+  'parentage.ts:OFF_POLE_MIN_MARKERS', 'oneParentState.ts:MIN_SHARE_MARKERS',
+  'oneParentOrigin.ts:REGION_MIN_MARKERS', 'obligateHet.ts:MIN_INFORMATIVE',
+  'abnormalities.ts:LOH_MIN_EXPECTED_HET', 'abnormalities.ts:MIN_MARKERS_PLOIDY',
+  'abnormalities.ts:MIN_MARKERS_TRIPLOID_ORIGIN', 'gainOrigin.ts:MIN_INFORMATIVE_DEFAULT',
+  'gainOrigin.ts:MIN_INFORMATIVE_TROPHECTODERM', 'gainOrigin.ts:MIN_INFORMATIVE_BULK',
+  'gainOrigin.ts:ALLELE_GAIN_MIN_INFORMATIVE', 'parentGenome.ts:MIN_CARRY_MARKERS',
+  'otherParentLoss.ts:MIN_FIT_MARKERS', 'otherParentLoss.ts:MIN_HET_MARKERS',
+  'otherParentLoss.ts:MIN_OPP_CALLS', 'untransmitted.ts:MIN_MARKERS_MECHANISM',
+  'siblingOrigin.ts:SISTER_MIN_MARKERS', 'partLost.ts:REST_MIN_MARKERS',
+]
+
 export const PHYSICS: readonly string[] = [
   'otherParentLoss.ts:EDGE_DROP',
   'sisterGain.ts:WINDOW_BP', 'sisterGain.ts:MIN_REFERENCE_CHROMS', 'sisterGain.ts:MIN_NULL_RUNS',
@@ -379,27 +397,14 @@ export const PHYSICS: readonly string[] = [
 ]
 
 /**
- * Named constants that can be measured on the loaded arrays (a marker count from a length and the
- * file's density, a cut fitted on the array's own null), holding the value measured on the proven
- * chip until that measure is shown to give the same value on it.
+ * Named constants that are a length written as a count of markers (a segment floor, a block, a
+ * window, a search radius), holding the proven chip's count until a measure of the file's own
+ * density is shown to give that count on every array of the chip.
  */
 export const MEASURED_ON_ARRAY: readonly string[] = [
-  'sisterGain.ts:MIN_WINDOW_MARKERS', 'parentage.ts:CHROM_MIN_MARKERS', 'parentage.ts:MOSAIC_Z',
-  'parentage.ts:OFF_POLE_MIN_MARKERS', 'oneParentState.ts:MIN_SHARE_MARKERS',
-  'oneParentOrigin.ts:REGION_MIN_MARKERS', 'obligateHet.ts:MIN_INFORMATIVE',
-  'segments.ts:MIN_SEGMENT_MARKERS', 'segments.ts:NULL_FLOOR',
-  'segments.ts:GAIN_NOMINATION_QUANTILE', 'refine.ts:SEARCH_RADIUS',
-  'refine.ts:MIN_INTERVAL_MARKERS', 'abnormalities.ts:LOH_MIN_EXPECTED_HET',
-  'abnormalities.ts:MIN_MARKERS_PLOIDY', 'abnormalities.ts:LOH_SEGMENT_MARKERS',
-  'abnormalities.ts:MIN_MARKERS_TRIPLOID_ORIGIN', 'gainOrigin.ts:MIN_INFORMATIVE_DEFAULT',
-  'gainOrigin.ts:MIN_INFORMATIVE_TROPHECTODERM', 'gainOrigin.ts:MIN_INFORMATIVE_BULK',
-  'gainOrigin.ts:ALLELE_GAIN_Z', 'gainOrigin.ts:ONE_PARENT_ORIENT_Z',
-  'gainOrigin.ts:ALLELE_GAIN_MIN_INFORMATIVE', 'gainOrigin.ts:ALLELE_GAIN_LRR_Z',
-  'parentGenome.ts:MIN_CARRY_MARKERS', 'otherParentLoss.ts:BLOCK_MARKERS',
-  'otherParentLoss.ts:NOISE_FLOOR', 'otherParentLoss.ts:MIN_FIT_MARKERS',
-  'otherParentLoss.ts:MIN_HET_MARKERS', 'otherParentLoss.ts:MIN_OPP_CALLS',
-  'untransmitted.ts:MIN_MARKERS_MECHANISM', 'siblingOrigin.ts:SISTER_MIN_MARKERS',
-  'partLost.ts:REST_MIN_MARKERS',
+  'segments.ts:MIN_SEGMENT_MARKERS', 'otherParentLoss.ts:BLOCK_MARKERS',
+  'abnormalities.ts:LOH_SEGMENT_MARKERS', 'refine.ts:SEARCH_RADIUS',
+  'refine.ts:MIN_INTERVAL_MARKERS',
 ]
 
 export const BARS: readonly Bar[] = SPECS.map(([file, name, says, need, unit]) => {

@@ -548,7 +548,7 @@ export function callHomologue(
  * audit/gain-origin-mosaic.txt. A row from this channel is a candidate for that reason as much as
  * for any other.
  */
-export const ALLELE_GAIN_Z = 6
+export const ALLELE_GAIN_Z = AXIOM.ALLELE_GAIN_Z
 /**
  * With one parent loaded, how far a chromosome's share must sit from the cell's disomic chromosomes,
  * in their own spread, before the direction of a gain intensity has already called names a parent.
@@ -557,7 +557,7 @@ export const ALLELE_GAIN_Z = 6
  * direction was right on 55 of 57 constructed gains, the two wrong at |z| 0.40 and 0.51; unmodified
  * chromosomes reached 3.01.
  */
-export const ONE_PARENT_ORIENT_Z = 3
+export const ONE_PARENT_ORIENT_Z = AXIOM.ONE_PARENT_ORIENT_Z
 /** The smallest shift that is a gain however wide the cell's own scale is. A third of the 0.167
  *  an extra copy moves a clean median, about half of what WGA leaves of it. */
 export const ALLELE_GAIN_SHIFT = AXIOM.ALLELE_GAIN_SHIFT
@@ -592,7 +592,7 @@ export const ALLELE_GAIN_LRR_SCALE_FLOOR = AXIOM.ALLELE_GAIN_LRR_SCALE_FLOOR
  * a full extra copy at +0.30 absolute, which is 3.3 spreads in a median cell, and a half loss at
  * -0.21, which is -2.3.
  */
-export const ALLELE_GAIN_LRR_Z = 2
+export const ALLELE_GAIN_LRR_Z = AXIOM.ALLELE_GAIN_LRR_Z
 
 export interface ChromShare {
   /** The chromosome this sits on. Two entries sharing it are the same DNA and never serve as each

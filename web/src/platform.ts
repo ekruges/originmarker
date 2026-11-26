@@ -306,6 +306,28 @@ const AXIOM_FIELDS = {
   TRIAGE_HET_DIPLOID: 0.17,
   CLASS_GAP: 0.29,
   OPPOSITE_HOM_MARKERS_MIN: 10_000,
+  // cuts fitted on this chip's arrays: none is a measure one array can take of itself
+  // read by parentage.ts
+  MOSAIC_Z: 8,
+  // read by gainOrigin.ts
+  ALLELE_GAIN_Z: 6,
+  ONE_PARENT_ORIENT_Z: 3,
+  ALLELE_GAIN_LRR_Z: 2,
+  // read by segments.ts
+  GAIN_NOMINATION_QUANTILE: 0.70,
+  NULL_FLOOR: 0.002,
+  // read by otherParentLoss.ts
+  NOISE_FLOOR: 0.005,
+  // read by dosageOrigin.ts
+  VIF_CHROMOSOME: {
+    bulk: 0.94, 'esc-single': 3.83, trophectoderm: 3.34, blastomere: 3.63,
+  },
+  VIF_SEGMENT: {
+    bulk: 1.04, 'esc-single': 2.14, trophectoderm: 1.74, blastomere: 2.31,
+  },
+  DRIFT_TAU: {
+    bulk: 0.0011, 'esc-single': 0.0153, trophectoderm: 0.0123, blastomere: 0.0193,
+  },
   // The panel is this chip's own: its markers read it by their own ids, through no map.
   PANEL_ID_MAP: null as PanelIdMap | null,
 }

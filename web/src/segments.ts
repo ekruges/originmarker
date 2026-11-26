@@ -71,7 +71,7 @@ export const MIN_SEGMENT_MARKERS = 2_400
  * those would make any window look catastrophic. The floor is the residual absence genotyping
  * error alone produces, measured at 0.03% and 0.05% on clean data.
  */
-export const NULL_FLOOR = 0.002
+export const NULL_FLOOR = AXIOM.NULL_FLOOR
 
 /**
  * Log-likelihood ratio a segment must clear.
@@ -520,7 +520,7 @@ export function scanChromosome(
  * the resulting rate self-calibrating, and the null is then the median rate over the sample's
  * other autosomes exactly as the no-call arm does it.
  */
-export const GAIN_NOMINATION_QUANTILE = 0.70
+export const GAIN_NOMINATION_QUANTILE = AXIOM.GAIN_NOMINATION_QUANTILE
 
 /**
  * Smallest span a SEGMENTAL call may claim, in base pairs.
