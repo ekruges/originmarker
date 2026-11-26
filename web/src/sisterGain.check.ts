@@ -87,13 +87,30 @@ const THIN = genome(1000)
   const u = sisterUnitOf({
     chroms: [{ chrom: '5', aneuploidy: 'loss' }, { chrom: '9', aneuploidy: 'gain' },
       { chrom: '7', aneuploidy: null }, { chrom: 'X', aneuploidy: 'loss' }],
-    segments: [{ chrom: '16', kind: 'copy-loss', start: 60e6, end: 90e6 },
-      { chrom: '2', kind: 'parental-absence', start: 0, end: 1e6 }],
+    segments: [{ chrom: '16', kind: 'copy-loss', startBp: 60e6, endBp: 90e6 },
+      { chrom: '2', kind: 'parental-absence', startBp: 0, endBp: 1e6 }],
   }, [], ONE, CHROM_OF)
   assert.deepEqual(u.losses.map((l) => [l.chrom, l.whole]), [['5', true], ['16', false]],
     'a gain is not a loss, a sex chromosome is not asked, and an absence is not a copy change')
   assert.deepEqual([...u.changed].sort(), ['16', '5', '9'])
   assert.ok(!u.reference.includes('5') && !u.reference.includes('9') && u.reference.includes('7'))
+}
+
+// A SISTER'S LOST PIECE IS READ, in the shape the page and the runner hand over: the live result,
+// whose segments carry startBp and endBp. The gainer holds the end of chromosome 16 that the loser
+// lost, and the reading must cover that interval and only it.
+{
+  const loser = sisterUnitOf({
+    chroms: [], copyReference: all,
+    segments: [{ chrom: '16', kind: 'copy-loss', startBp: 12 * WINDOW_BP, endBp: 20 * WINDOW_BP }],
+  }, cell(0.1), ONE, CHROM_OF)
+  const gainer = sisterUnitOf({ chroms: [], segments: [], copyReference: all },
+    cell(0.1, [{ chrom: '16', from: 12, to: 20, by: 0.4 }]), ONE_NOISY, CHROM_OF)
+  assert.deepEqual(loser.losses, [{ chrom: '16', startBp: 12 * WINDOW_BP, endBp: 20 * WINDOW_BP, whole: false }])
+  const [, read] = sisterGains([loser, gainer])
+  assert.deepEqual(read.map((g) => [g.chrom, g.whole, g.startBp, g.endBp, g.windows, g.from]),
+    [['16', false, 12 * WINDOW_BP, 20 * WINDOW_BP, 8, 0]], 'a lost piece is read over its own interval')
+  assert.ok(read[0].shift >= SISTER_SHIFT && read[0].z >= 3)
 }
 
 // Windows are medians of the markers in each 5 Mb, and a thin window is dropped.

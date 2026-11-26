@@ -222,12 +222,13 @@ export function oneGenome(a: SisterUnit, b: SisterUnit): boolean {
   return agreement(a.gt as Map<string, AB>, b.gt as Map<string, AB>, skip) > SISTER_AGREE_MIN
 }
 
-/** The parts of a scored cell this rule reads, so the page and audit/truth/sisters.ts derive a unit
- *  the one way. `changed` is every chromosome already carrying a reported change, which is not asked
- *  again, and the reference drops those chromosomes. */
+/** The parts of a scored cell this rule reads: a subset of parentage.ParentageResult, so the page and
+ *  audit/truth/run.ts pass the live result itself and derive a unit the one way. `changed` is every
+ *  chromosome already carrying a reported change, which is not asked again, and the reference drops
+ *  those chromosomes. */
 export interface ScoredCell {
   chroms: readonly { chrom: string; aneuploidy?: 'loss' | 'gain' | null }[]
-  segments: readonly { chrom: string; kind: string; start: number; end: number }[]
+  segments: readonly { chrom: string; kind: string; startBp: number; endBp: number }[]
   copyReference?: readonly string[] | null
   stage?: { stage?: string }
 }
@@ -249,7 +250,7 @@ export function sisterUnitOf(
     losses: [
       ...whole.filter((c) => c.aneuploidy === 'loss').map((c) => WHOLE(c.chrom)),
       ...segs.filter((sg) => sg.kind === 'copy-loss')
-        .map((sg) => ({ chrom: sg.chrom, startBp: sg.start, endBp: sg.end, whole: false })),
+        .map((sg) => ({ chrom: sg.chrom, startBp: sg.startBp, endBp: sg.endBp, whole: false })),
     ],
   }
 }
