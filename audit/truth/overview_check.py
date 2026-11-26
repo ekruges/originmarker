@@ -61,14 +61,17 @@ def recount(records):
 
     recs = [r for r in records if r.get("card")]
     gates = lambda r: {x["gate"] for x in r.get("refusals", []) if x["claim"] == "sample"}
+    # A disturbed sample whose cause is none withholds nothing and is reportable.
+    limits = lambda r: any(x["claim"] == "sample" and x["gate"] == "integrity.disturbed" and x.get("cause") != "none"
+                           for x in r.get("refusals", []))
     cls = lambda r: ("not reportable" if "integrity.uninterpretable" in gates(r)
-                     else "limited" if "integrity.disturbed" in gates(r) else "reportable")
+                     else "limited" if limits(r) else "reportable")
     want = {"samples": len(recs)}
     stage = lambda r: (r.get("stage") or {}).get("stage") or ""
     for st in ["single-cell", "blastomere", "trophectoderm", "haploid", "bulk", "failed"] + sorted({stage(r) for r in recs}):
         want["stage: " + STAGE_WORD.get(st, st)] = sum(stage(r) == st for r in recs)
     want["reportable"] = sum(cls(r) == "reportable" for r in recs)
-    want["limited (integrity disturbed)"] = sum(cls(r) == "limited" for r in recs)
+    want["limited (copy number not read)"] = sum(cls(r) == "limited" for r in recs)
     want["not reportable (integrity uninterpretable)"] = sum(cls(r) == "not reportable" for r in recs)
     read = [r for r in recs if cls(r) != "not reportable"]
     rows = [g for r in read for g in r["card"]["counted"]]
@@ -104,7 +107,7 @@ def recount(records):
 
     sums = [
         ("stage lines", sum(v for k, v in want.items() if k.startswith("stage: ")), want["samples"]),
-        ("reportable classes", want["reportable"] + want["limited (integrity disturbed)"]
+        ("reportable classes", want["reportable"] + want["limited (copy number not read)"]
          + want["not reportable (integrity uninterpretable)"], want["samples"]),
         ("losses and gains", want["losses"] + want["gains"], want["changes with a gain or a loss"]),
         ("embryo lines", want["samples in them"] + want["samples in no embryo group"], want["samples"]),

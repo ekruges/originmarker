@@ -110,7 +110,7 @@ export function overviewTable(samples: readonly OverviewSample[], arms: Arms): [
   const stages = [...STAGES, ...new Set(samples.map((s) => s.stage).filter((s) => !(STAGES as readonly string[]).includes(s)))]
   for (const st of stages) n(`stage: ${STAGE_WORD[st] ?? st}`, samples.filter((s) => s.stage === st).length)
   for (const c of ['reportable', 'limited', 'not reportable'] as const) {
-    n(`${c}${c === 'limited' ? ' (integrity disturbed)' : c === 'not reportable' ? ' (integrity uninterpretable)' : ''}`,
+    n(`${c}${c === 'limited' ? ' (copy number not read)' : c === 'not reportable' ? ' (integrity uninterpretable)' : ''}`,
       samples.filter((s) => s.report === c).length)
   }
   const read = samples.filter((s) => s.report !== 'not reportable')

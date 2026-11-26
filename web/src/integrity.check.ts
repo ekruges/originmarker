@@ -68,10 +68,10 @@ const base = { stage: 'bulk' as const, callRate: 0.98, affectedAutosomes: 0, tot
 {
   const two = assessIntegrity({ ...base, affectedAutosomes: 2, events: 2 })
   assert.equal(two.level, 'disturbed')
-  assert.ok(two.headline.includes('2 changes'))
+  assert.ok(two.headline.includes('2 readings on 2 of'), two.headline)
   assert.equal(two.limits, '', 'a usable sample must not carry a limits paragraph')
   assert.equal(assessIntegrity({ ...base, affectedAutosomes: 1, events: 1 }).headline
-    .includes('1 change'), true, 'singular where it should be singular')
+    .includes('1 reading on'), true, 'singular where it should be singular')
 }
 
 // --- 5. degenerate inputs do not produce a confident answer -------------------------------------

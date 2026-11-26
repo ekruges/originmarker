@@ -187,7 +187,8 @@ export function assessIntegrity(input: IntegrityInput): IntegrityCall {
     return {
       level: 'disturbed',
       headline: (events > 0
-        ? `${events} change${events === 1 ? '' : 's'} on ${affectedAutosomes} of ${totalAutosomes} autosomes`
+        ? `${events} reading${events === 1 ? '' : 's'} on ${affectedAutosomes} of ${totalAutosomes} autosomes, `
+          + 'each whole chromosome, piece and finding counted apart (the change list joins pieces into changes)'
         : 'No change by call rate or intensity') + byAlleles,
       why: 'Changes were found and the rest of the genome is undisturbed enough to measure them '
         + 'against, which is the condition every origin statistic here depends on.',
