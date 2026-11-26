@@ -9,6 +9,136 @@ whether to trust a panel from an older build deserves to know exactly what it go
 
 ---
 
+## 6.29.0 "Fragile Site"
+
+**A cell reads the same whatever order its run was loaded in.** The page scored each cell against
+the arrays loaded before it, so the first cell of a run was read without the others. Scored that
+way, 56 of 91 cells in 19 runs changed with the order of loading: the calls taken from sister
+cells on 40, the mother read from the run on 29. The page now reads every array's genotype calls
+first and scores each cell against all the others, and 0 of 91 change in any order. The audit
+runner already scored this way, so no record moves. The sentences on why a run's other arrays
+were not used each name their own test, and with no parent loaded they name no parent.
+
+**The note on a whole sample names the cause the array measured.** The record of a whole-sample
+call carried a stand-in cause on every branch. It now carries what was measured: most of the
+genotype calls are random, where the stage failed on that; no normal level is left to read
+intensity against, where 30% or more of the autosomes are changed or fewer than 80% share one
+copy state; and no cause where the label withholds nothing. On the 148 open lab arrays and the
+124 records of the 31 published cells the stand-ins fall from 84 and 107 to 12 and 7. No call and
+no number moves on any of the 853 rows.
+
+**A sample under the 70% call rate keeps its stand-in, and says only what was measured.** Those
+12 and 7 are one branch. On 49 of the 64 open arrays under that line the markers with no call
+still carry intensity (their median is not below the tenth percentile of the called markers'),
+so the tool does not say the DNA is missing there. The line is one the tool draws, and reading
+those samples is its own piece of work.
+
+**Wording on damaged samples.** Each printed call rate names the markers it was counted over:
+the stage's rate is over all markers, the whole-sample rate over chromosomes 1 to 22, and the
+two were printed under one label. A value that was not measured is not listed. The 70.0% bar is
+printed one way. A row about a parent is not printed with no parent loaded. The amplification
+word states the 0.11 bar it was read against. A count of changed autosomes says what it counts.
+No path into the repository is printed on a card, and a check fails on one.
+
+**A break in a fragile site says so.** The edge of a counted gain or loss of part of a chromosome
+that falls in one of the 26 fragile sites mapped to the base (Georgakilas et al. 2014, Table 3)
+is marked: one line per break under the card's change list and in the report, and a
+`fragile_site` column in the download. Nothing is marked on a row seen once, on a finding or on
+a sample not reported.
+
+**Breaks fall in fragile sites no more often than chance.** The test was written before it ran:
+each break redrawn 10,000 times on its own chromosome among stretches of the same marker count;
+breaks within 1 Mb of a guide site left out (20); the cells of one embryo counted once. Of 260
+breaks, 6 fall in a site against 13.3 expected (one-sided share 0.997). On the second list, the
+124 band-sized sites of HumCFS (Kumar et al. 2019), 88 against 83.3 (0.27). The first expectation
+is tilted by one site: the chip carries FRA6H, the HLA region, at about 4.6 times the marker
+density of the rest of chromosome 6, and 6.9 of the 13.3 fall there. Redrawn by length, which is
+not the test's rule and is given for comparison, the expectation is 7.5. Five embryos carry 80
+of the 260 breaks, so a share from this test is less certain than it looks. A second count with
+separate code gives the same numbers (`audit/truth/fragile-sites-2026-11-25.txt`).
+
+**What was run.** The 853 real arrays: against 6.27.1 no call, count, segment, origin or number
+moves; the fields that move are the whole-sample cause (418 records), the withheld and
+not-reported texts, the 70.0% strings (19), the page count of 15 reports, and the new fragile
+field. The 4,332 built events are identical. Of the 30 suite files 24 are identical; the six
+invariance files differ on 116 lines, each only in the whole-sample cause. In the browser, the
+merged build on eight samples with real arrays, alone and with a parent.
+
+Browser checks put array files under `web/public/_check/`; that folder is now ignored by git.
+
+---
+
+## 6.28.1 "Linkage Map"
+
+**A panel build no longer needs Ensembl to tell which markers the chip carries.** 6.28.0 asked
+Ensembl's assembly map, once for each new window, where the chip's GRCh37 positions fall in
+GRCh38. With that service out of reach a build stopped at the chip filter with the reason and
+gave no panel, which happened on the day 6.28.0 went live. The probe list now ships each probe's
+GRCh38 position beside its GRCh37 one, taken once from Ensembl's assembly map (release 116), and
+the filter reads it: no call is made between the gnomAD fetch and the shortlist, and the code
+that made one is gone.
+
+Of the chip's 825,656 probes, 824,084 have one GRCh38 position. The other 1,572 have none in
+the map and are never offered (`audit/truth/chip-grch38-2026-11-25.txt`). The markers offered are
+the same as before: probe for probe on the test window in ABCC8 (95), and on six windows on
+other chromosomes read both ways (F5, CFTR, BRCA1, GJB2, MECP2, LDLR). The test panel builds with
+every network call made to fail. The file is 9.6 MB.
+
+---
+
+## 6.28.0 "Flanking Marker"
+
+**The marker panel asks for as many markers as the material needs, and offers only markers the
+lab's chip carries.** The builder asked for three markers on each side of a variant whatever the
+DNA, and offered every common SNP in the window: 1,202 around the test variant in ABCC8, of which
+the lab's chip (UK Biobank Axiom) carries 95.
+
+**How many on each side.** Three is ESHRE's number of markers that must read on each side
+(Carvalho 2020). A marker does not always read: it can get no call, or read as one allele. The
+panel now asks for the fewest markers that leave at least three readable with a 95% chance, from
+how often a marker reads in the material tested. The query names the material; a query that names
+none is built for a single cell, so it never asks for too few.
+
+| Material | Arrays | Read as two alleles | No call | One allele | Asked on each side |
+|---|---|---|---|---|---|
+| Bulk DNA | 16 | 91.9% | 3.4% | 4.8% | 4 |
+| Trophectoderm biopsy | 8 | 80.7% | 12.0% | 7.2% | 6 |
+| Single cell | 14 | 45.6% | 31.7% | 22.7% | 12 |
+
+The rates are counted on the lab chip's public series GSE148488. Where the two parents' arrays
+are opposite homozygotes the child must show both alleles, and the share of those sites that did
+is the rate, on arrays that carry both parents and on their unchanged chromosomes
+(`audit/truth/panel-reads-2026-11-25.txt`). They rest on few families: the single cells come
+from one couple, the biopsies from two and the bulk lines from one. A second count with separate
+code gives the same nine shares and the same three counts. The share counts a wrong call in a parent's own array
+as a failure, because a panel's markers are picked from parents' arrays in the same way. That is
+what the one-allele share of bulk DNA is: across 16 bulk lines of one couple, a site that reads as
+one allele in one line does so in a sibling line 74% of the time, against 2.8% if the lines failed
+apart (`audit/truth/panel-recur-2026-11-25.txt`). Less the bulk share, the one-allele share is
+0.29 in a single cell and 0.03 in a biopsy; published figures are 25% (van Uum 2012) and 2.98%
+(Volozonoka 2018). The coverage card, every export and the docs state the count, the rates and
+where they were measured; the JSON export gives the chance aimed for and the chance reached.
+
+**Only markers the chip carries.** A marker is offered only where a probe of the chip sits at its
+position, and each row of the table shows the probe. The probe list (825,656 probes, their ids and
+GRCh37 positions, from the public series' own files) ships as `data/chip/axiom-ukb-probes.tsv.gz`.
+
+**The form and the build say the same thing.** A Build pressed straight after typing a value used
+the value from before, and a number still being typed was replaced by the default. Build and
+Resolve now use what the fields show at the click. A value out of range is refused with its range,
+by the page and by the API on its own. A panel on screen says what it was built for (material,
+window, lowest frequency, ancestry) and says so when the form no longer matches it. A search in
+words shows what was read from the words. The form's fields carry plain labels, and a refused
+build leaves the last panel and the typed values in place.
+
+**A reference record is not a variant.** ClinVar keeps, under some rsIDs, a record of the
+unchanged base (its HGVS ends in "="). The resolver could take it for the variant: rs6025 resolved
+as C>C with no frequency. Such records are skipped, and rs6025 resolves as C>T.
+
+Array scoring is not touched: no file the scoring reaches changed.
+
+---
+
 ## 6.27.1 "Processivity"
 
 **Nothing the tool reads or reports changes. Reading an array takes less time.** For every marker
