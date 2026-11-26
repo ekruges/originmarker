@@ -35,7 +35,14 @@ export type TableChange = {
   when?: string
   /** The fragile site a break of this piece falls in (fragileSites.ts), on a counted change only. */
   fragile?: string
+  /** Whether the piece's ends were placed (edgesPlacedText); absent on a row that is not a piece. */
+  edges?: string
 }
+
+/** The download's words for whether a piece's two ends were placed. */
+export const edgesPlacedText = (d: { placed?: boolean; arm?: string }): string | undefined =>
+  (d.placed === undefined ? undefined : d.placed ? 'both ends placed'
+    : d.arm ? 'neither end placed: an arm-level call' : 'neither end placed: the scan window that found the change')
 
 export type TableSample = {
   name: string
@@ -76,7 +83,7 @@ export function tableSampleOf(name: string, r: ParentageResult, says: CardSays):
     // class, parent or evidence sentence that would state a copy lost or gained.
     changes: says.defects.map((d) => (says.list.notReported
       ? { chrom: d.chrom, startBp: d.startBp, endBp: d.endBp, kind: SEEN[directionOf(d.kind) ?? 'none'],
-        stage: d.stage, informative: d.informative, word: 'not reported',
+        stage: d.stage, informative: d.informative, word: 'not reported', edges: edgesPlacedText(d),
         why: d.arm ? `${seenLocus(d)}. ${NOT_REPORTED_SAYS}` : NOT_REPORTED_SAYS }
       : {
         // A chromosome with no DNA signal is not called a copy loss here either.
@@ -84,13 +91,14 @@ export function tableSampleOf(name: string, r: ParentageResult, says: CardSays):
         origin: d.origin, band: d.band, confidence: d.confidence,
         inheritedMargin: d.inheritedMargin, stage: d.stage, informative: d.informative,
         why: d.why, word: WORD[kindOf(d, says.setup)], when: originText(d), fragile: breaks.has(d) ? fragileSiteText(d) : undefined,
+        edges: edgesPlacedText(d),
       })),
   }
 }
 
 export const COLUMNS = [
   'sample', 'sample_headline', 'sample_origin_class', 'sample_zygosity', 'loaded_parent', 'material', 'sample_note',
-  'chrom', 'start_bp', 'end_bp', 'span_mb', 'class', 'word', 'when_it_arose',
+  'chrom', 'start_bp', 'end_bp', 'edges_placed', 'span_mb', 'class', 'word', 'when_it_arose',
   'parent', 'parent_basis', 'band', 'confidence', 'inherited_margin',
   'independent_determination', 'informative_markers', 'fragile_site', 'evidence',
 ] as const
@@ -137,7 +145,7 @@ export function syngamyTable(samples: readonly TableSample[]): string {
       } else if (basis === 'none') independent = '0'
       lines.push([
         ...head, cell(c.stage ?? s.stage), cell(s.note),
-        cell(c.chrom), cell(c.startBp), cell(c.endBp),
+        cell(c.chrom), cell(c.startBp), cell(c.endBp), cell(c.edges),
         cell(Number.isFinite(c.endBp - c.startBp) ? ((c.endBp - c.startBp) / 1e6).toFixed(3) : ''),
         cell(c.kind), cell(c.word), cell(c.when),
         cell(c.origin === 'unclear' ? '' : c.origin), cell(basis), cell(c.band),

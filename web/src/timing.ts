@@ -40,6 +40,8 @@ export interface UnitChange {
   origin: string
   /** A whole-chromosome row: it spans the chromosome for overlap. */
   whole: boolean
+  /** False on a piece printed on its scan window: its printed edges are not placed. */
+  placed?: boolean
 }
 
 /** What one unit says, in the shape both the page and the record harness can build. */
@@ -68,7 +70,8 @@ const named = (o: string): boolean => o === 'maternal' || o === 'paternal'
 
 /** A unit's reading of a scored sample, from its card rows. */
 export function readingOf(
-  defects: readonly { chrom: string; startBp: number; endBp: number; kind: string; origin: string; locus?: string }[],
+  defects: readonly { chrom: string; startBp: number; endBp: number; kind: string; origin: string; locus?: string
+    placed?: boolean; arm?: string }[],
   r: {
     chroms?: readonly { chrom: string }[]
     stage?: { stage?: string }
@@ -79,7 +82,7 @@ export function readingOf(
   return {
     changes: defects.filter((d) => d.chrom !== 'genome').map((d) => ({
       chrom: d.chrom, startBp: d.startBp, endBp: d.endBp, kind: d.kind, origin: d.origin,
-      whole: d.locus === `chr${d.chrom}`,
+      whole: d.locus === `chr${d.chrom}`, ...(d.placed === false && !d.arm ? { placed: false } : {}),
     })),
     measured: (r.chroms ?? []).map((c) => c.chrom),
     reportable: r.stage?.stage !== 'failed' && (r.integrity?.level ?? 'intact') === 'intact',
@@ -250,7 +253,16 @@ export const stretchText = (s: Pick<Stretch, 'fromBp' | 'toBp'>): string =>
 export const stretchWord = (s: Pick<Stretch, 'mechanism'>): string => ORIGIN_WORD[s.mechanism] || 'not called'
 
 /** The call a stretch belongs to, as the page, the report and the download name it. */
-export interface StretchOf { chrom: string; kind: string; startBp: number; endBp: number; whole?: boolean; locus?: string }
+/** What follows a coordinate of a piece printed on its scan window (segments.WINDOW_SAYS), wherever
+ *  it is printed short. */
+export const NOT_PLACED_TAG = '(edges not placed)'
+/** The tag after a piece's coordinates: set only where the piece prints a scan window. */
+export const placedTag = (p: { placed?: boolean; arm?: string }): string =>
+  (p.placed === false && !p.arm ? ` ${NOT_PLACED_TAG}` : '')
+
+export interface StretchOf { chrom: string; kind: string; startBp: number; endBp: number; whole?: boolean; locus?: string
+  /** False on a piece printed on its scan window (segments.placedTag). */
+  placed?: boolean; arm?: string }
 
 const wholeOf = (c: StretchOf): boolean => c.whole ?? c.locus === `chr${c.chrom}`
 
@@ -262,7 +274,7 @@ const wholeOf = (c: StretchOf): boolean => c.whole ?? c.locus === `chr${c.chrom}
 export function stretchWhere(c: StretchOf, s: Pick<Stretch, 'fromBp' | 'toBp'>): string {
   const dir = directionOf(c.kind) ?? 'change'
   return `chr${c.chrom} ${stretchText(s)}, part of the `
-    + (wholeOf(c) ? `whole-chromosome ${dir}` : `${dir} over ${mb(c.startBp)} to ${mb(c.endBp)} Mb`)
+    + (wholeOf(c) ? `whole-chromosome ${dir}` : `${dir} over ${mb(c.startBp)} to ${mb(c.endBp)} Mb${placedTag(c)}`)
 }
 
 /** A change's origin as one line of text: its word, or each stretch with where it is and its word. */

@@ -4,7 +4,8 @@
  * The same rule as the break test in audit/truth/fragile_sites.py, so the page and the test agree:
  * a break is an edge of a piece of a change the card counts (a gain or a loss of part of a
  * chromosome; not a row seen once, a finding, or anything on a sample not reportable), an edge that is not within 0.5 Mb of the chip's first or last marker on
- * its chromosome, and not the unplaced edge of an arm-level call; it is in a site when
+ * its chromosome, and not an unplaced edge (an arm-level call's, or a piece's printed on its scan
+ * window, segments.WINDOW_SAYS); it is in a site when
  * start <= coordinate <= end. The sites must equal audit/truth/fragile-sites-georgakilas2014.tsv
  * (fragileSites.check.ts compares them). Nothing here is read by the scoring.
  */
@@ -53,8 +54,9 @@ export function fragileSiteAt(chrom: string, x: number): string | undefined {
  * The plain line for a piece whose edges fall in a site, e.g. "Break at 61.2 Mb in fragile site
  * FRA3B (Georgakilas et al. 2014, Table 3)", or undefined. An arm-level call has no placed edge.
  */
-export function fragileSiteText(p: { chrom: string; startBp: number; endBp: number; arm?: string }): string | undefined {
-  if (p.arm) return undefined
+export function fragileSiteText(p: { chrom: string; startBp: number; endBp: number; arm?: string; placed?: boolean }): string | undefined {
+  // An edge that was not placed is the edge of a scan window, not a break.
+  if (p.arm || p.placed === false) return undefined
   const hits = [p.startBp, p.endBp]
     .map((x) => [x, fragileSiteAt(p.chrom, x)] as const)
     .filter(([, s]) => s)
@@ -65,7 +67,7 @@ export function fragileSiteText(p: { chrom: string; startBp: number; endBp: numb
 
 const BREAK_KINDS = new Set(['copy-loss', 'copy-gain', 'parental-absence'])
 
-type Piece = { chrom: string; startBp: number; endBp: number; kind: string; arm?: string }
+type Piece = { chrom: string; startBp: number; endBp: number; kind: string; arm?: string; placed?: boolean }
 
 /** The pieces whose edges are breaks: pieces of the card's counted rows that are not whole, gains and
  *  losses only, none on a sample not reportable. */

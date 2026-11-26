@@ -59,7 +59,7 @@ import { CallFigure, CellFigure, defectMark, rowMark, segmentMark, withheldMark,
 import { runAlerts, type Defect } from './defects'
 import {
   callTitle, cardSays, chromCells, countText, defectsForResult, gainCells, notReportable, seenHeading, segmentKindText, drawnOf, figureNote, kindBesideWord, MEASURED_WHERE, measuredSentence,
-  PARENT_SENTENCE, readAgainst, seenMarkText, sexLine, WORD, type ChangeList,
+  PARENT_SENTENCE, readAgainst, seenMarkText, sexLine, whereTagOf, WORD, type ChangeList,
 } from './pageSays'
 import { groupUnits } from './abnormalities'
 import { ORIGIN_WORD, readingOf, split, stretchText, timeGroup } from './timing'
@@ -779,7 +779,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
             u.result.embryo = gi
             u.result.uniformity = timed[i].map((e) => ({
               chrom: e.chrom, startBp: e.startBp, endBp: e.endBp, kind: e.kind, whole: e.whole, mechanism: e.mechanism, why: e.why,
-              stretches: e.stretches,
+              stretches: e.stretches, placed: e.placed,
             }))
             patch(u.id, { result: { ...u.result } })
             for (const m of u.result.uniformity) {
@@ -1285,7 +1285,7 @@ function ResultCard({ entry, donorName, oocyteName, rebuilt, expect }: {
                 <Text size="xs" fw={700} mb={4}>{seenHeading(notReportable(r), 'Extra copies, and where they came from')}</Text>
                 {r.gains.map((g) => (
                   <div key={g.where} style={{ fontSize: 11, marginBottom: 5, lineHeight: 1.45 }}>
-                    <span style={{ fontFamily: 'var(--om-mono)', fontWeight: 600 }}>{g.where}</span>
+                    <span style={{ fontFamily: 'var(--om-mono)', fontWeight: 600 }}>{g.where}{whereTagOf(r.segments)(g.where)}</span>
                     {'  '}
                     <span style={{ color: g.called ? 'var(--om-blue)' : 'var(--om-higher)' }}>{gainCells(notReportable(r), g).origin}</span>
                     <div style={{ color: 'var(--om-text-dim)' }}>{gainCells(notReportable(r), g).why}</div>
@@ -1294,7 +1294,7 @@ function ResultCard({ entry, donorName, oocyteName, rebuilt, expect }: {
               </div>
             )}
             {notReportable(r) ? null : <SegmentCallout segments={r.segments} />}
-            <GainCallout gains={r.gains} seen={notReportable(r)} />
+            <GainCallout gains={r.gains} seen={notReportable(r)} tag={whereTagOf(r.segments)} />
             {entry.paired && entry.paired.notes.length > 0 && (
               <Section title="Both parents">
                 {entry.paired.notes.filter((x) => !head.decided || !/cannot be classified/.test(x))
@@ -1639,7 +1639,7 @@ const PlotToggle = ({ open, onClick }: { open: boolean; onClick: () => void }) =
  * an extra copy of the same homologue is bit-identical to a single copy and no channel this
  * array carries can see it.
  */
-function GainCallout({ gains, seen = false }: { gains: GainAnnotation[]; seen?: boolean }) {
+function GainCallout({ gains, seen = false, tag = () => '' }: { gains: GainAnnotation[]; seen?: boolean; tag?: (where: string) => string }) {
   if (!gains.length) return null
   return (
     <div style={{ marginTop: 10, border: '1px solid var(--om-border)', padding: '10px 12px' }}>
@@ -1649,7 +1649,7 @@ function GainCallout({ gains, seen = false }: { gains: GainAnnotation[]; seen?: 
       {gains.map((g) => (
         <div key={g.where} style={{ marginBottom: 8 }}>
           <div style={{ fontSize: 12 }}>
-            <span style={{ fontFamily: 'var(--om-mono)', fontWeight: 600 }}>{g.where}</span>
+            <span style={{ fontFamily: 'var(--om-mono)', fontWeight: 600 }}>{g.where}{tag(g.where)}</span>
             <span style={{ color: 'var(--om-text-dim)' }}>{' '}{gainCells(seen, g).kind}{' \u00b7 '}</span>
             <span style={{ color: g.called ? 'var(--om-blue)' : 'var(--om-higher)', fontWeight: 600 }}>
               {gainCells(seen, g).origin}
@@ -1855,7 +1855,7 @@ function SampleDetail({ result: r, maternal, profile, gates: g, series, name }: 
                       ff="monospace"
                       c={segmentCoords(sg).localised ? 'dimmed' : 'var(--om-higher)'}
                     >
-                      {' '}{segmentCoords(sg).interval}
+                      {' '}{segmentCoords(sg).localised ? segmentCoords(sg).interval : `edges ${segmentCoords(sg).interval}`}
                     </Text>
                   </Table.Td>
                   <Table.Td>{segmentKindText(notReportable(r), sg, r.role)}</Table.Td>

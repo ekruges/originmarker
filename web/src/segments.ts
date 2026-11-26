@@ -280,6 +280,14 @@ export interface Segment {
 }
 
 /**
+ * The words for a piece whose edge search did not settle (refine.ts: the ascent reached
+ * SEARCH_RADIUS, or the sharpened score fell under the scan's bar, so `refined` is never set). Its
+ * printed extent is the scan window that found the change, and measured on built events the true
+ * edge lies outside that window as often as inside it, so no range is claimed for the edge.
+ */
+export const WINDOW_SAYS = 'not placed: the scan window that found the change; each true edge may lie inside or outside it'
+
+/**
  * A segment's coordinates as they should be shown: refined edges with their intervals where the
  * event localised, window edges labelled as such where it did not.
  *
@@ -298,7 +306,7 @@ export function segmentCoords(sg: Segment): {
       localised: false,
       interval: sg.arm
         ? `not placed: an arm-level call on ${sg.chrom}${sg.arm}, its centromere-side edge and its extent inside the arm unmeasured`
-        : 'window edges, not localised',
+        : WINDOW_SAYS,
     }
   }
   const r = sg.refined

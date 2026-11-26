@@ -37,10 +37,13 @@ export interface Defect {
   /** The region in genome-browser form, chr6:39,302-294,904. */
   locus: string
   /** Refined interval text where the breakpoint was localised, e.g. '+/- 61 kb'; on an arm-level
-   *  call, that its edges are not placed. */
+   *  call or a piece printed on its scan window, that its edges are not placed. */
   interval?: string
   /** An arm-level call: see Segment.arm. */
   arm?: 'p' | 'q'
+  /** Whether the piece's edges were placed (segments.segmentCoords `localised`). False on a piece
+   *  printed on its scan window or as an arm; absent on a row that is not a piece. */
+  placed?: boolean
   /** Origin as the tool determined it, with the reason. */
   origin: 'paternal' | 'maternal' | 'unclear'
   why: string
@@ -225,7 +228,8 @@ export function defectsFrom(
       locus: locus(sg.chrom, co.start, co.end),
       kind: sg.kind === 'copy-gain' ? 'copy-gain'
         : sg.kind === 'copy-loss' ? 'copy-loss' : 'parental-absence',
-      interval: sg.refined || sg.arm ? co.interval : undefined,
+      interval: co.interval,
+      placed: co.localised,
       arm: sg.arm,
       origin,
       why: (sg.arm

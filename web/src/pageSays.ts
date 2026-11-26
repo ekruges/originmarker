@@ -22,8 +22,8 @@ import { pct, type ParentageResult } from './parentage.ts'
 import type { DosageVerdict } from './dosageOrigin.ts'
 import {
   defectsFrom, findingToDefect, KIND_WORD, mendelParent, parentNamed, withMechanism, type Defect, NO_SIGNAL_SAYS, NO_SIGNAL_WORD } from './defects.ts'
-import { segmentCoords } from './segments.ts'
-import { directionOf, split, stretchWhere, stretchWord } from './timing.ts'
+import { segmentCoords, type Segment } from './segments.ts'
+import { directionOf, NOT_PLACED_TAG, placedTag, split, stretchWhere, stretchWord } from './timing.ts'
 import { sexRow, type SexChromosomeCall } from './sexChromosome.ts'
 import { sexLineOf, type SexMaterial } from './sexMaterial.ts'
 
@@ -471,8 +471,9 @@ export function rowSays(g: ChangeRow, setup: Setup): string {
 }
 
 /** Where a piece seen on a sample not reportable lies; an arm piece names its arm, with no call. */
-export const seenLocus = (p: Pick<Defect, 'locus' | 'chrom' | 'arm'>): string =>
-  (p.arm ? `${p.locus}, the ${p.chrom}${p.arm} arm: its edge and its extent inside the arm are not placed` : p.locus)
+export const seenLocus = (p: Pick<Defect, 'locus' | 'chrom' | 'arm'> & Partial<Pick<Defect, 'placed' | 'interval'>>): string =>
+  (p.arm ? `${p.locus}, the ${p.chrom}${p.arm} arm: its edge and its extent inside the arm are not placed`
+    : p.placed === false ? `${p.locus}, edges ${p.interval}` : p.locus)
 
 /** One piece's detail line; on a row not reported, its place and intensity only. */
 export const pieceText = (p: Defect, g: ChangeRow): string =>
@@ -480,10 +481,13 @@ export const pieceText = (p: Defect, g: ChangeRow): string =>
     .filter(Boolean).join(' · ')
 
 /** A figure mark's words on a sample not reportable: what was seen, and that it is not reported. */
-export function seenMarkText(m: { chrom: string; startBp: number; endBp: number; whole: boolean; gain: boolean; dir?: string }):
+export function seenMarkText(m: { chrom: string; startBp: number; endBp: number; whole: boolean; gain: boolean; dir?: string
+  /** The row's pieces, where the mark is a row: a piece on its scan window tags the span. */
+  pieces?: readonly { placed?: boolean; arm?: string }[] }):
 { word: string; sentence: string } {
   const seen = SEEN[m.gain ? 'gain' : m.dir === 'none' ? 'none' : 'loss']
-  const where = m.whole ? `Whole chromosome ${m.chrom}` : `Chromosome ${m.chrom}, ${mb1(m.startBp)} to ${mb1(m.endBp)} Mb`
+  const tag = (m.pieces ?? []).some((p) => placedTag(p)) ? ` ${NOT_PLACED_TAG}` : ''
+  const where = m.whole ? `Whole chromosome ${m.chrom}` : `Chromosome ${m.chrom}, ${mb1(m.startBp)} to ${mb1(m.endBp)} Mb${tag}`
   return { word: seen, sentence: `${where}: ${seen}. ${NOT_REPORTED_SAYS}` }
 }
 
@@ -596,6 +600,16 @@ export const listChroms = (wheres: readonly string[]): string => {
  * each states only how the reading sat against the rest of the array (stateWord), with no class
  * or parent, as every other surface of that sample does.
  */
+/**
+ * The tag a run-log label of a piece gets where that piece prints its scan window: the labels are
+ * "chrN a.b-c.dMb" from segmentCoords, as the scoring writes them, so they match exactly.
+ */
+export function whereTagOf(segments: readonly Segment[] | undefined): (where: string) => string {
+  const window = new Set((segments ?? []).filter((x) => !segmentCoords(x).localised && !x.arm).map((x) =>
+    `chr${x.chrom} ${(segmentCoords(x).start / 1e6).toFixed(1)}-${(segmentCoords(x).end / 1e6).toFixed(1)}Mb`))
+  return (where) => (window.has(where) ? ` ${NOT_PLACED_TAG}` : '')
+}
+
 export function changeLogLines(
   r: Pick<ParentageResult, 'gains' | 'losses' | 'segments' | 'refusals'> & { dosageCalls?: ParentageResult['dosageCalls'] }
     & { chroms?: readonly { chrom: string; aneuploidy?: string; noSignal?: boolean }[] },
@@ -603,6 +617,7 @@ export function changeLogLines(
 ): ['DONE' | 'WARN', string][] {
   const seen = notReportable(r)
   const out: ['DONE' | 'WARN', string][] = []
+  const tag = whereTagOf(r.segments)
   // A NAMED PARENT IS ALWAYS PRINTED IN FULL; A REFUSAL ONCE PER DISTINCT REASON. A run on
   // single-cell material produced 319 of these, every one the same sentence; the intervals stay
   // listed, and the full table is in the report and the export. Grouped by class as well as
@@ -612,7 +627,7 @@ export function changeLogLines(
   for (const c of r.dosageCalls ?? []) {
     const named = c.verdict === 'loaded-parent' || c.verdict === 'other-parent'
     const cls = (c as { cls?: string }).cls ?? 'dosage'
-    if (named && !seen) { out.push(['DONE', `${cls} origin ${c.where}: ${c.why}`]); continue }
+    if (named && !seen) { out.push(['DONE', `${cls} origin ${c.where}${tag(c.where)}: ${c.why}`]); continue }
     const key = seen ? '' : `${cls}|${c.why}`
     const at = refusals.get(key)
     if (at) at.at.push(c.where)
@@ -621,19 +636,19 @@ export function changeLogLines(
   for (const { cls, why, at } of refusals.values()) {
     if (seen) {
       out.push(['WARN', `${at.length === 1 ? at[0] : `${at.length} intervals, on ${listChroms(at)}`}: origin ${verdictText(true, '')}`])
-    } else if (at.length === 1) out.push(['WARN', `${cls} origin ${at[0]}: ${why}`])
+    } else if (at.length === 1) out.push(['WARN', `${cls} origin ${at[0]}${tag(at[0])}: ${why}`])
     else out.push(['WARN', `${at.length} ${cls} intervals not evaluable for the same reason, on ${listChroms(at)}: ${why}`])
   }
   for (const g of r.gains ?? []) {
-    out.push(seen ? ['WARN', `${g.where}: ${stateWord(true, '', 'gain')}. ${NOT_REPORTED_SAYS}`]
-      : [g.called ? 'DONE' : 'WARN', `gain ${g.where}: ${g.origin}. ${g.why}`])
+    out.push(seen ? ['WARN', `${g.where}${tag(g.where)}: ${stateWord(true, '', 'gain')}. ${NOT_REPORTED_SAYS}`]
+      : [g.called ? 'DONE' : 'WARN', `gain ${g.where}${tag(g.where)}: ${g.origin}. ${g.why}`])
   }
   const noSignal = new Set((r.chroms ?? []).filter((c) => c.aneuploidy === 'loss' && c.noSignal).map((c) => `chr${c.chrom}`))
   for (const l of r.losses ?? []) {
     const whose = /^(paternal|maternal)/.test(l.origin) ? `${l.origin} copy missing` : 'parent not named'
-    out.push(seen ? ['WARN', `${l.where}: ${stateWord(true, '', 'loss')}. ${NOT_REPORTED_SAYS}`]
+    out.push(seen ? ['WARN', `${l.where}${tag(l.where)}: ${stateWord(true, '', 'loss')}. ${NOT_REPORTED_SAYS}`]
       : noSignal.has(l.where) ? ['WARN', `${l.where}: ${NO_SIGNAL_SAYS}.`]
-        : [l.called ? 'DONE' : 'WARN', `loss ${l.where}: ${whose}. ${l.why}`])
+        : [l.called ? 'DONE' : 'WARN', `loss ${l.where}${tag(l.where)}: ${whose}. ${l.why}`])
   }
   const segs = r.segments ?? []
   if (segs.length) {
@@ -643,7 +658,7 @@ export function changeLogLines(
       // Each segment says what it is, as the segment table does: a copy piece names no parent.
       : `${sampleName}: ${segs.length} segment(s): ${segs.map((x) => `chr${x.chrom} ${segmentKindText(false, x, soloRole)} `
           + `${(segmentCoords(x).spanBp / 1e6).toFixed(1)}Mb `
-          + `${segmentCoords(x).localised ? segmentCoords(x).interval : '(not localised)'} `
+          + `${segmentCoords(x).localised ? segmentCoords(x).interval : `edges ${segmentCoords(x).interval}`} `
           + (x.kind === 'copy-gain' ? '' : `${x.kind === 'parental-absence' ? 'absent at' : 'no call at'} ${pct(x.rate, 1)}`))
           .map((t) => t.trim()).join(', ')}`])
   }
@@ -890,7 +905,8 @@ export function callTitle(g: ChangeRow): string {
 export function whereText(g: ChangeRow): string {
   if (g.chrom === 'genome') return 'whole genome'
   if (g.whole) return `chr${g.chrom}, whole chromosome`
-  return `chr${g.chrom} ${[...new Set(g.pieces.map((p) => `${mb1(p.startBp)}-${mb1(p.endBp)}`))].join(', ')} Mb`
+  // A piece printed on its scan window carries the tag, so its coordinates never read as placed edges.
+  return `chr${g.chrom} ${[...new Set(g.pieces.map((p) => `${mb1(p.startBp)}-${mb1(p.endBp)}${placedTag(p)}`))].join(', ')} Mb`
 }
 
 /** The span of a row in Mb: the length its pieces cover, overlaps counted once. */

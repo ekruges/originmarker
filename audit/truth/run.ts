@@ -26,8 +26,9 @@
  *
  * `genomeVerdicts` holds the loaded parent's genome-wide verdict and, with both parents, the
  * mother's, read as the page reads it; `changes` holds each printed change as the result card lists
- * it, with its band, the second test's verdict over it (pageSays.ts) and its printed interval text,
- * null where the piece prints its window edges.
+ * it, with its band, the second test's verdict over it (pageSays.ts) and its printed interval text
+ * (segments.segmentCoords: the refined interval, or that its edges are not placed), null on a row
+ * that is not a piece. A card piece printed on its scan window carries `placed: false`.
  *
  * `copyReference` is the result's own. Where the row names other arrays of its run, `sisterGains` is
  * the page's sister reading (sisterGain.ts) over this array and those others, each other scored as
@@ -191,6 +192,7 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
       download: { rows: tsv.length, notReported: at('word').filter((w: string) => w === 'not reported').length,
         loadedParent: [...new Set(at('loaded_parent'))],
         fragile: at('fragile_site').filter(Boolean),
+        edgesPlaced: at('edges_placed').filter(Boolean),
         ...(s.list.notReported ? { classes: [...new Set(at('class'))], parents: [...new Set(at('parent'))],
           evidence: [...new Set(at('evidence'))] } : {}) },
       // The fragile-site lines the card and the PDF print (fragileSites.fragileLines).
@@ -266,6 +268,8 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
         stateStrings: s.list.notReported ? strings.filter((x) => /^(LOSS|GAIN|GAIN \(ALLELES\)|PARENT ABSENT|IMBALANCE|MIXED|DNA absent|extra copies|(paternal|maternal) alleles absent|alleles absent, both parents)$/.test(x)
           || /^(LOST|GAINED):/.test(x)) : [],
         seenHeadings: s.list.notReported ? strings.filter((x) => x.endsWith(': readings seen on this array, not reported')).length : 0,
+        // How often the report says a piece's edges are not placed.
+        unplaced: (all.match(/edges not placed/g) ?? []).length,
         changeBanner: (all.match(/Chromosomal change in 1 of 1 sample\(s\): (.*?)\. Coordinates/) ?? [])[1] ?? null }
       // What the outputs print: the withheld count, the bars listed, the methods paragraph, the file itself.
       const input = { files, tool: TOOL, runArrays: run.length }
@@ -305,7 +309,8 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
     return out
   }
   const cardRow = (g: any) => ({ chrom: g.chrom, gain: g.gain, whole: g.whole, origin: g.origin, start: g.startBp, end: g.endBp,
-    word: g.word, pieces: g.pieces.map((p: any) => ({ kind: p.kind, start: p.startBp, end: p.endBp })) })
+    word: g.word, pieces: g.pieces.map((p: any) => ({ kind: p.kind, start: p.startBp, end: p.endBp,
+      ...(p.placed === false ? { placed: false } : {}) })) })
   const rec: any = {
     id, tag, parent: parentPath.split('/').pop(),
     callRate: profile.callRate, hetRate: profile.hetRate,

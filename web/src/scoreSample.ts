@@ -40,7 +40,7 @@ import {
   DIPLOID_MIN,
 } from './obligateHet.ts'
 import { originBlockedByClass, namedAParent } from './defects.ts'
-import { changeLogLines, listChroms } from './pageSays.ts'
+import { changeLogLines, listChroms, whereTagOf } from './pageSays.ts'
 import { callSiblingOrigin, hetRule, type AB as SibAB } from './siblingOrigin.ts'
 import { callOneParentOrigin, readsOtherwise } from './oneParentOrigin.ts'
 import { callDosageOrigin, materialOf, originUnreachable } from './dosageOrigin.ts'
@@ -2704,7 +2704,7 @@ export async function scoreSample(input: {
       }
     })
     for (const c of result.oneParent) {
-      log(c.verdict === 'refused' ? 'WARN' : 'DONE', `origin ${c.where}: ${c.why}`)
+      log(c.verdict === 'refused' ? 'WARN' : 'DONE', `origin ${c.where}${whereTagOf(result.segments)(c.where)}: ${c.why}`)
     }
   }
   // Sibling-referenced call, where the run holds other cells of the same embryo. Reports
@@ -2737,7 +2737,7 @@ export async function scoreSample(input: {
       }
     })
     for (const c of result.siblingCalls) {
-      log(c.hypothesis === 'refused' ? 'WARN' : 'DONE', `sibling call ${c.where}: ${c.why}`)
+      log(c.hypothesis === 'refused' ? 'WARN' : 'DONE', `sibling call ${c.where}${whereTagOf(result.segments)(c.where)}: ${c.why}`)
     }
   }
 

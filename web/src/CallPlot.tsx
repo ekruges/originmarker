@@ -16,6 +16,7 @@ import {
 import { direction, headline, KIND_WORD, NO_SIGNAL_SAYS, NO_SIGNAL_WORD, type Defect, type Direction } from './defects.ts'
 import { levelWord, saidOf } from './pageSays.ts'
 import { segmentCoords, type Segment } from './segments.ts'
+import { NOT_PLACED_TAG } from './timing.ts'
 import { OTHER_MIN_SPAN_BP } from './otherParentLoss.ts'
 import type { Refusal } from './refusals.ts'
 import { savePdf } from './svgPdf.ts'
@@ -99,6 +100,8 @@ export interface Mark {
   lrr?: number
   /** The call's own numbers as a plain sentence, for the line under its bars. */
   said?: string
+  /** The call is printed on the scan window that found it: its drawn edges are not placed. */
+  unplaced?: boolean
 }
 
 function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
@@ -648,7 +651,7 @@ export function Zoom({ data, mark, marks, number, width, title, caption, saveNam
         <text x={L - 6} y={axisY + 14} textAnchor="end" fontSize={10} fill={DIM}>Mb</text>
         <rect x={x(mark.startBp)} y={axisY + 22} width={Math.max(3, x(mark.endBp) - x(mark.startBp))} height={3} fill={colour} />
         <text x={x(mark.startBp)} y={axisY + 38} fontSize={10} fontWeight={600} fill={colour}>
-          {mark.withheld ? `found, not reported: ${mark.withheld}` : 'called here'}
+          {mark.withheld ? `found, not reported: ${mark.withheld}` : mark.unplaced ? 'scan window, edges not placed' : 'called here'}
         </text>
         {capLines.map((l, i) => (
           <text key={`c${i}`} x={1} y={axisY + 56 + i * 13} fontSize={10} fill={DIM}>{l}</text>
@@ -829,10 +832,12 @@ export function segmentMark(
     parent = sg.absentParent ?? loaded
     what = parent ? `${WHOSE[parent]} copy is missing` : "a parent's alleles are missing"
   }
+  // A piece on its scan window says so wherever its span is printed, and its drawn edges are labelled.
+  const unplaced = !sg.refined && !sg.arm
   return {
     chrom: sg.chrom, startBp: co.start, endBp: co.end, outLoBp: r?.startLoBp, outHiBp: r?.endHiBp, whole: false, gain,
-    parent, sentence: `${where(sg.chrom, co.start, co.end)}: ${what}.`, lines,
-    word: wordOf(gain, parent, !!sg.contested),
+    parent, sentence: `${where(sg.chrom, co.start, co.end)}${unplaced ? `, ${NOT_PLACED_TAG.slice(1, -1)}` : ''}: ${what}.`, lines,
+    word: wordOf(gain, parent, !!sg.contested), ...(unplaced ? { unplaced } : {}),
   }
 }
 
@@ -856,7 +861,7 @@ export function defectMark(
 ): Mark | null {
   // The figure has no X track: a sex-chromosome row is read on the card and in the report.
   if (d.chrom === 'genome' || d.step === 'sex') return null
-  const lines = [`${d.locus}${d.interval ? ` ${d.interval}` : ''}`,
+  const lines = [`${d.locus}${d.interval ? `, edges ${d.interval}` : ''}`,
     ...(d.informative !== undefined ? [`${d.informative.toLocaleString('en-US')} markers`] : []), d.why]
   const origin = d.origin
   const sg = segments.find((s) => s.chrom === d.chrom && segmentCoords(s).start === d.startBp && segmentCoords(s).end === d.endBp)

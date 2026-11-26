@@ -10,7 +10,7 @@
 import { LETTER, Pdf, wrap, type FontName } from './pdf.ts'
 import { BAND_WORD, KIND_WORD, runAlerts, type Defect } from './defects.ts'
 import { unanswerable } from './abnormalities.ts'
-import { directionOf, split, stretchWhere, stretchWord, type Mechanism, type Stretch } from './timing.ts'
+import { directionOf, placedTag, split, stretchWhere, stretchWord, type Mechanism, type Stretch } from './timing.ts'
 import {
   pct,
   type ChromResult, type PairResult, type ParentageResult,
@@ -20,7 +20,7 @@ import { fragileLines } from './fragileSites.ts'
 import {
   aneuploidyCells, cardSays, chromCells, countText, disturbedText, gainCells, kindSeen, notReportable, NOT_REPORTED_SAYS,
   readAgainst, seenHeading, seenLocus, segmentKindText, stateWord, summaryParts, verdictText, kindBesideWord, MEASURED, MEASURED_WHERE, pdfCells,
-  PARENT_SENTENCE, sexLine, WORD,
+  PARENT_SENTENCE, sexLine, whereTagOf, WORD,
   type CardSays, type ChangeRow,
 } from './pageSays.ts'
 import { locus } from './stage.ts'
@@ -238,9 +238,9 @@ function svgPolys(d: string): [number, number][][] {
  * The Where cell of the timing table. A whole-chromosome row carries no coordinates: its end is the
  * chromosome's length only where a parent was loaded, so printed it would read as a measured span.
  */
-export const timingWhere = (u: { chrom: string; startBp: number; endBp: number; whole?: boolean }): string =>
+export const timingWhere = (u: { chrom: string; startBp: number; endBp: number; whole?: boolean; placed?: boolean }): string =>
   (u.whole ? `chr${u.chrom}, whole chromosome`
-    : `chr${u.chrom} ${(u.startBp / 1e6).toFixed(1)}-${(u.endBp / 1e6).toFixed(1)}Mb`)
+    : `chr${u.chrom} ${(u.startBp / 1e6).toFixed(1)}-${(u.endBp / 1e6).toFixed(1)}Mb${placedTag(u)}`)
 
 /**
  * The timing table's lines: one per gain or loss, or one per stretch where its stretches read
@@ -248,7 +248,7 @@ export const timingWhere = (u: { chrom: string; startBp: number; endBp: number; 
  * and listing it here too printed each finding of a sample twice.
  */
 export function timingRows(uniformity: readonly {
-  chrom: string; kind: string; startBp: number; endBp: number; whole?: boolean; mechanism: Mechanism; why: string; stretches?: Stretch[]
+  chrom: string; kind: string; startBp: number; endBp: number; whole?: boolean; placed?: boolean; mechanism: Mechanism; why: string; stretches?: Stretch[]
 }[]): { where: string; mechanism: Mechanism; why: string }[] {
   return uniformity.filter((u) => directionOf(u.kind)).flatMap((u) => (u.stretches && split(u.stretches)
     ? u.stretches.map((s) => ({ where: stretchWhere(u, s), mechanism: s.mechanism, why: s.why }))
@@ -808,7 +808,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
           { head: 'Confidence', w: 108 },
           { head: 'Evidence', w: 152 }],
         r.gains.map((g) => [
-          g.where,
+          `${g.where}${whereTagOf(r.segments)(g.where)}`,
           gainCells(seen, g).kind,
           { v: gainCells(seen, g).origin, colour: g.called ? INK : WARN },
           { v: g.confidence !== undefined && Number.isFinite(g.confidence)
@@ -867,7 +867,8 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
         r.segments.map((sg) => [
           locus(sg.chrom, segmentCoords(sg).start, segmentCoords(sg).end),
           { v: segmentKindText(seen, sg, 'paternal'), colour: sg.kind === 'parental-absence' || seen ? INK : WARN },
-          { v: seen && sg.arm ? seenLocus({ locus: '', chrom: sg.chrom, arm: sg.arm }).replace(/^, /, '') : segmentCoords(sg).interval,
+          { v: seen && sg.arm ? seenLocus({ locus: '', chrom: sg.chrom, arm: sg.arm }).replace(/^, /, '')
+            : segmentCoords(sg).localised ? segmentCoords(sg).interval : `edges ${segmentCoords(sg).interval}`,
             colour: segmentCoords(sg).localised ? GREY : WARN },
           `${(segmentCoords(sg).spanBp / 1e6).toFixed(1)} Mb`,
           int(sg.markers), pct(sg.rate, 1), pct(sg.nullRate, 1), sg.arm ? 'n/a' : sg.score.toFixed(0),
@@ -905,7 +906,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
           { head: 'Exclusive', w: 54, right: true },
           { head: 'Confidence', w: 92 }],
         r.oneParent.map((o) => [
-          o.where,
+          `${o.where}${whereTagOf(r.segments)(o.where)}`,
           { v: seen ? verdictText(true, o.verdict) : o.verdict.replace(/-/g, ' '),
             colour: o.verdict === 'refused' ? GREY : INK },
           { v: o.twoParents
@@ -946,7 +947,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
           { head: 'Fraction', w: 40, right: true },
           { head: 'Window', w: 42, right: true }],
         r.dosageCalls.map((d) => [
-          d.where,
+          `${d.where}${whereTagOf(r.segments)(d.where)}`,
           { v: seen ? verdictText(true, d.verdict) : d.verdict.replace(/-/g, ' '),
             colour: (d.verdict === 'loaded-parent' || d.verdict === 'other-parent')
               ? INK : GREY },

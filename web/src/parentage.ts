@@ -1023,6 +1023,8 @@ export interface ParentageResult {
     why: string
     /** The change's stretches, each read once for the embryo; more than one word where they differ. */
     stretches: import('./timing.ts').Stretch[]
+    /** False on a piece printed on its scan window. */
+    placed?: boolean
   }[]
   /**
    * Whether the parental array matched the role it was declared under. See parentSanity.ts: a
