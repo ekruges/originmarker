@@ -24,10 +24,11 @@ const paths = new Set<string>()
 const ARRAY = /^\/\S+\.(probes|txt|csv)(\.gz)?$/
 for (const l of lists) {
   for (const line of text(l).split('\n')) {
-    if (line.startsWith('{')) {
-      const j = JSON.parse(line)
-      for (const k of ['path', 'parent']) if (typeof j[k] === 'string' && ARRAY.test(j[k])) paths.add(j[k])
-    } else for (const f of line.split('\t')) if (ARRAY.test(f.trim())) paths.add(f.trim())
+    // A field may name several arrays joined by ';'.
+    const fields = line.startsWith('{')
+      ? ['path', 'parent'].map((k) => JSON.parse(line)[k]).filter((v): v is string => typeof v === 'string')
+      : line.split('\t')
+    for (const f of fields) for (const x of f.split(';')) if (ARRAY.test(x.trim())) paths.add(x.trim())
   }
 }
 
