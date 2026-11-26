@@ -425,6 +425,9 @@ export function callOneParentOrigin(
   const sum = w[0] + w[1] + w[2]
   const post = w.map((x) => x / sum)
   const names: OneParentVerdict[] = ['both-present', 'known-parent-lost', 'other-parent-lost']
+  /** Each hypothesis in words, for the sentence: the verdict's name is the code's. */
+  const cap = (x: string): string => `${x[0].toUpperCase()}${x.slice(1)}`
+  const said = ['both copies present', "the loaded parent's copy lost", "the other parent's copy lost"]
   let best = 0
   for (let i = 1; i < 3; i += 1) if (post[i] > post[best]) best = i
 
@@ -465,7 +468,7 @@ export function callOneParentOrigin(
       verdict: 'refused',
       posterior: reported,
       band,
-      why: `${names[best]} is the best hypothesis, at posterior ${post[best].toFixed(4)} over `
+      why: `${cap(said[best])} is the best hypothesis, at posterior ${post[best].toFixed(4)} over `
         + `${n} markers where the loaded parent is homozygous. Reported confidence after the `
         + `systematic bound is ${reported.toFixed(4)}, which is band F. No parent is named there: `
         + 'the evidence is reported and the attribution is withheld',
@@ -478,9 +481,19 @@ export function callOneParentOrigin(
     // not the only thing that can be wrong. See SYSTEMATIC_ERROR_BOUND.
     posterior: reported,
     band,
-    why: `${names[best]} at posterior ${post[best].toFixed(4)} over ${n} markers where the loaded `
+    why: `${cap(said[best])} at posterior ${post[best].toFixed(4)} over ${n} markers where the loaded `
       + `parent is homozygous. ${exclusive} carry the allele that parent does not have `
       + `(${(rate * 100).toFixed(1)}%), which only its absence explains, and ${het} are `
       + `heterozygous, which only both copies being present explains`,
   }
 }
+
+/**
+ * Whether a one-array verdict over a whole chromosome reads otherwise than the chromosome's
+ * copy-state reading (`read`, the absent copy it names), where the verdict itself names nobody and so
+ * the row's parent is the copy-state reading's: then the verdict's line names no parent of its own.
+ * `named` is the absent copy named from the region's allele classes (obligateHet.nameAbsentParent).
+ */
+export const readsOtherwise = (verdict: string, named: string | undefined, read: string | undefined): boolean =>
+  !!read && verdict !== 'known-parent-lost' && verdict !== 'other-parent-lost'
+    && (verdict === 'both-present' || (!!named && named !== read))
