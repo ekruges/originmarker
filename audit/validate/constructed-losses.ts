@@ -15,8 +15,9 @@
  *
  * Recipients are the cells with at least MIN_NORMAL autosomes published normal, on the chromosomes
  * where the cell as read prints no run in either arm. The donor for a chromosome is the cell with that
- * monosomy that has the most chromosomes published normal; a control donor is a recipient read as two
- * genomes, with no drop-in, that prints no run. A stretch starts at a fixed share of the chromosome's markers, so it does not
+ * monosomy that has the most chromosomes published normal among cells read as two genomes with no
+ * drop-in; a control donor is a recipient read the same way that prints no run.
+ * With OM_PLAN=1 nothing is built: the donors and the constructions each recipient would get are listed. A stretch starts at a fixed share of the chromosome's markers, so it does not
  * open in a stretch the array does not cover. Each construction, and each recipient as read, is
  * scored by the shipped scoreSample against the measured father and against the father reconstructed
  * from his pronuclei (OM_FATHER).
@@ -91,10 +92,16 @@ function sistersOf(gsm: string): string[] {
 }
 const CELLS = [...stated.keys()].filter((g) => normals(g) >= MIN_NORMAL && hasFile(g)
   && (!SISTERS || sistersOf(g).length > 0)).sort()
-/** The cell stating `what` on `chrom` with the most chromosomes published normal. */
-function donorOf(chrom: string, what: string, not: string): string | undefined {
-  return [...stated.keys()].filter((g) => g !== not && hasFile(g) && stated.get(g)!.get(chrom) === what)
-    .sort((a, b) => normals(b) - normals(a) || a.localeCompare(b))[0]
+/**
+ * The cell stating `what` on `chrom` with the most chromosomes published normal, among cells read as
+ * two genomes with no drop-in against both fathers: the rule a control donor already meets. An
+ * array read with drop-in can read heterozygous across a stated monosomy at two copies' rate, so
+ * its stretch is not one copy. Filled in before any construction (`readDonors`).
+ */
+const donorFor = new Map<string, string | undefined>()
+const donorOf = (chrom: string, what: string, not: string): string | undefined => {
+  const d = donorFor.get(`${chrom}|${what}`)
+  return d === not ? undefined : d
 }
 /** Chromosomes with a donor of each kind, the two with the most cells stating that monosomy. */
 function chromsOf(parent: 'mat' | 'pat'): string[] {
@@ -197,6 +204,35 @@ for (const gsm of CELLS) {
   if (clean) cleanCells.push(gsm)
 }
 
+const readAs = new Map<string, boolean>()
+async function readsClean(gsm: string): Promise<boolean> {
+  if (!readAs.has(gsm)) {
+    const rs = rows(file(gsm))
+    let clean = true
+    for (const pat of Object.values(fathers)) {
+      const res = await scoreRows(rs, pat, gsm)
+      clean &&= res.zygosity === 'diploid' && res.stage?.dropInCorrected === undefined
+    }
+    readAs.set(gsm, clean)
+  }
+  return readAs.get(gsm)!
+}
+for (const parent of ['mat', 'pat'] as const) {
+  for (const c of chromsOf(parent)) {
+    const what = `monosomy ${c} (${parent})`
+    let pick: string | undefined
+    for (const g of [...stated.keys()].filter((x) => hasFile(x) && stated.get(x)!.get(c) === what)
+      .sort((a, b) => normals(b) - normals(a) || a.localeCompare(b))) {
+      if (await readsClean(g)) { pick = g; break }
+    }
+    donorFor.set(`${c}|${what}`, pick)
+  }
+}
+if (process.env.OM_PLAN === '1') {
+  // The constructions this run would make, counted without scoring any: recipient, chromosome, direction.
+  for (const [k, d] of donorFor) appendFileSync(out, JSON.stringify({ plan: 'donor', chrom: k.split('|')[0], what: k.split('|')[1], donor: d ?? null }) + '\n')
+}
+
 const jobs: { direction: 'other' | 'own' | 'control'; chrom: string; lost: string }[] = [
   ...chromsOf('mat').map((c) => ({ direction: 'other' as const, chrom: c, lost: 'maternal' })),
   ...(SISTERS ? [] : chromsOf('pat').map((c) => ({ direction: 'own' as const, chrom: c, lost: 'paternal' }))),
@@ -219,6 +255,11 @@ for (const gsm of CELLS.filter((_, i) => i % shards === shard)) {
   }
   for (const job of jobs) {
     if (stated.get(gsm)?.get(job.chrom) !== 'normal' || busy.has(job.chrom)) continue
+    if (process.env.OM_PLAN === '1') {
+      const d = donorOf(job.chrom, `monosomy ${job.chrom} (${job.lost === 'maternal' ? 'mat' : 'pat'})`, gsm)
+      appendFileSync(out, JSON.stringify({ plan: 'job', gsm, direction: job.direction, chrom: job.chrom, donor: d ?? null }) + '\n')
+      continue
+    }
     const places = cell.filter((r) => r.chrom === job.chrom).map((r) => r.pos).sort((a, b) => a - b)
     const kinds: { direction: string; from: string | undefined; sizes: number[] }[] = [
       { direction: job.direction, from: donorOf(job.chrom, `monosomy ${job.chrom} (${job.lost === 'maternal' ? 'mat' : 'pat'})`, gsm), sizes: SIZES_MB },
