@@ -14,16 +14,19 @@
  *   COMPLEX_DEVIANT_FRACTION 0.30  the share of deviant autosomes past which self-reference fails,
  *                                  measured on a series where all 70 whole-chromosome losses sat
  *                                  above it and none was assignable.
- *   COMPLEX_CALL_RATE 0.70         the call rate past which the same applies.
  *   stage 'failed'                 the array did not resolve to any material, which the stage
  *                                  inference decides on its own measured quality gates.
- * Adding a fourth number chosen by eye would put this flag in the class of thresholds this project
+ * Adding a third number chosen by eye would put this flag in the class of thresholds this project
  * has repeatedly had to withdraw.
+ *
+ * NO CALL-RATE LINE. A low call rate is not a sample-level failure: the copy reading takes its
+ * intensity from every marker, called or not, and on arrays under 70% the uncalled markers carry
+ * signal. What a low call rate does break is read per chromosome (a chromosome whose calls are at
+ * noise, parentage.ChromResult.noSignal) and per claim (scoreSample's part-gain line).
  */
-import { COMPLEX_DEVIANT_FRACTION, COMPLEX_CALL_RATE } from './abnormalities.ts'
+import { COMPLEX_DEVIANT_FRACTION } from './abnormalities.ts'
 import type { Stage } from './stage.ts'
 import { CAUSE_SAYS, type Cause, type PhysicalCause } from './refusals.ts'
-import { percent } from './fmt.ts'
 
 export type Integrity =
   /** No change found, and the array met its own quality gates. */
@@ -160,23 +163,6 @@ export function assessIntegrity(input: IntegrityInput): IntegrityCall {
         + 'or its counts, and do not include it in any comparison across samples.',
       measures,
       cause,
-    }
-  }
-
-  if (Number.isFinite(callRate) && callRate < COMPLEX_CALL_RATE) {
-    // A STAND-IN. The uncalled markers carry intensity like the called ones on most such arrays, so
-    // the array does not measure missing DNA here: the call-rate line is drawn by the tool.
-    return {
-      level: 'uninterpretable',
-      headline: `DAMAGED SAMPLE: call rate ${percent(callRate)} is below the `
-        + `${percent(COMPLEX_CALL_RATE)} this tool can reference against`,
-      why: 'Every origin statistic here is measured against the rest of this array\'s own genome. '
-        + 'Below this call rate there are not enough calls left for that reference to be stable, '
-        + 'so a measured difference describes the reference as much as the target.',
-      limits: 'Do not read parental calls from this sample. Positions may still be indicative, '
-        + 'because position comes from intensity and needs no genotype, but they are not reportable.',
-      measures,
-      cause: 'proxy',
     }
   }
 

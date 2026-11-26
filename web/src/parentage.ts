@@ -794,6 +794,13 @@ export interface ChromResult {
   /** Whole-chromosome copy change, from the call rate collapsing; see CALL_COLLAPSE. */
   aneuploidy?: 'loss' | 'gain'
   /**
+   * A loss whose calls are at noise: its heterozygous share of calls is at or over NO_TEMPLATE_HET.
+   * The array reads no DNA signal from the chromosome, which is what both copies gone gives and
+   * what a chromosome that did not amplify gives; one array cannot tell them apart. Wording only:
+   * the loss is counted, scored and gated as any other.
+   */
+  noSignal?: boolean
+  /**
    * Whether this chromosome carries one parental contribution or two, from heterozygosity at
    * markers where a parent is homozygous. See obligateHet.ts.
    *
@@ -1611,6 +1618,7 @@ export function classify(
       offPole: offPoleShare(c),
       mosaicZ: mosaicZ.get(c) ?? NaN,
       aneuploidy: aneu,
+      noSignal: aneu === 'loss' && hetShare(c) >= NO_TEMPLATE_HET ? true : undefined,
       // Whose copy went. LOSSES ONLY, and this is the direction of the whole tool. The statistic
       // underneath is absence: how often the sample lacks an allele this parent had to transmit.
       // On a loss that reads whose copy survived. ON A GAIN IT READS NOTHING. A third copy makes
@@ -1715,6 +1723,7 @@ export function classify(
       offPole: offPoleShare(c),
       mosaicZ: mosaicZ.get(c) ?? NaN,
       aneuploidy: aneu,
+      noSignal: aneu === 'loss' && hetShare(c) >= NO_TEMPLATE_HET ? true : undefined,
       callFraction: callFrac.get(c) ?? NaN,
       lrrShift: lrrShift.get(c) ?? NaN,
       lrrZ: lrrZ.get(c) ?? NaN,

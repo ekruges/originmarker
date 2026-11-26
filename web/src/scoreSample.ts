@@ -1651,13 +1651,25 @@ export async function scoreSample(input: {
   // On a drop-in array a gained segment is printed only where the alleles show a normal majority: it
   // is the one copy claim resting on a few megabases of intensity alone.
   const gainSegmentsWithheld = !copyWithheld && dropInCell && !allelesReadable
+  // A GAIN OF PART OF A CHROMOSOME UNDER THE CALL RATE IT HAS BEEN CHECKED AT. Every base cell of the
+  // known-answer list calls at COMPLEX_CALL_RATE or over, and under it the one allele test a part gain
+  // has (two alleles over the stretch, GAIN_OFF_POLE_MIN) is not asked of a one-extra-copy step: an
+  // isodisomic third copy carries one allele too. So the line is the tool's, and recorded as one.
+  const partGainsUnchecked = !copyWithheld && !gainSegmentsWithheld && genomeCallRate < COMPLEX_CALL_RATE
   const copy = copyWithheld ? []
-    : gainSegmentsWithheld ? scannedCopy.filter((sg) => sg.kind !== 'copy-gain') : scannedCopy
+    : gainSegmentsWithheld || partGainsUnchecked ? scannedCopy.filter((sg) => sg.kind !== 'copy-gain') : scannedCopy
   if (gainSegmentsWithheld) {
     for (const sg of scannedCopy) {
       if (sg.kind !== 'copy-gain') continue
       result.refusals!.push({ claim: 'segment', chrom: sg.chrom, gate: 'drop-in.no-alleles',
         cause: 'no-intensity-reference', measured: dropInMeasured, withheld: sg })
+    }
+  }
+  if (partGainsUnchecked) {
+    for (const sg of scannedCopy) {
+      if (sg.kind !== 'copy-gain') continue
+      result.refusals!.push({ claim: 'segment', chrom: sg.chrom, gate: 'call-rate.part-gain',
+        cause: 'proxy', measured: { autosomalCallRate: genomeCallRate }, withheld: sg })
     }
   }
   if (copyWithheld) {
@@ -2348,9 +2360,7 @@ export async function scoreSample(input: {
         // remainder cannot self-reference. The BAF spread is still measured and reported,
         // it just no longer refuses, because noise already reaches the answer through the
         // standard error and earns a lower band rather than a silence.
-        // Or too few calls to form the reference, which is the array's property and not a finding.
-        noSelfReference: !!result.findings?.some((f) => f.cls === 'complex')
-          || genomeCallRate < COMPLEX_CALL_RATE,
+        noSelfReference: !!result.findings?.some((f) => f.cls === 'complex'),
         // INTENSITY DETECTS OR IT SAYS NOTHING. Below the calibrated threshold the SIGN of a shift
         // is close to a coin flip: on 264 event-free chromosomes 59 percent of the old statistic's
         // false positives read POSITIVE, a positive shift resolves the class as a gain, and a gain

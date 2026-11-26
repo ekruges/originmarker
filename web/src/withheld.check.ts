@@ -44,14 +44,14 @@ assert.equal(nm.length, 2)
 assert.ok(nm[0].why.startsWith('Copy number is not read: no normal level is shown, as fewer than 80.0% of the autosomes share one copy state'), nm[0].why)
 const bad = (m: Partial<typeof measures>) => sampleCause({ level: 'uninterpretable', headline: 'DAMAGED SAMPLE', limits: 'Nothing.', measures: { ...measures, ...m } })!
 assert.ok(bad({ stage: 'failed' }).includes('did not resolve to any material'))
-assert.ok(bad({ callRate: 0.5 }).includes('call rate on chromosomes 1 to 22 is under the 70.0%'))
+assert.ok(!bad({ callRate: 0.5 }).includes('call rate'), 'a call rate is no whole-sample cause')
 assert.ok(bad({ affectedAutosomes: 9 }).includes('9 of 22 autosomes read as changed'))
 
 // THE WHOLE-SAMPLE NOTE NAMES ITS PHYSICAL CAUSE. Every branch of the integrity call, under every
 // stage refusal: the call carries a physical cause, or `none` where it withholds nothing, and the
 // printed row says that cause's words. Only the stand-ins named here may carry `proxy`: a stage
-// refused on a test that names no cause (the ceiling, a declared failure, an unread stage) and a
-// call rate under the bar, whose uncalled markers carry intensity. A stand-in row says what was
+// refused on a test that names no cause (the ceiling, a declared failure, an unread stage). A call
+// rate makes no whole-sample call: it is read per chromosome and per claim. A stand-in row says what was
 // measured, never that DNA is missing and never the proxy words. A new branch or stage refusal with
 // no physical cause fails here.
 {
@@ -65,7 +65,7 @@ assert.ok(bad({ affectedAutosomes: 9 }).includes('9 of 22 autosomes read as chan
     ['stage: second genome', { ...ok, stage: 'failed', stageCause: 'second-genome' }, 'second-genome'],
     ['affected autosomes', { ...ok, affectedAutosomes: 9, events: 9 }, 'no-intensity-reference'],
     ['stand-in: stage on a test that names no cause', { ...ok, stage: 'failed', stageCause: 'proxy' }, 'proxy'],
-    ['stand-in: call rate under the bar', { ...ok, callRate: 0.5 }, 'proxy'],
+    ['a call rate under 70% is no branch', { ...ok, callRate: 0.5 }, 'none'],
   ]
   for (const [name, input, cause] of cases) {
     const call = assessIntegrity(input)
@@ -111,11 +111,14 @@ for (const o of src.matchAll(/(?:measured: \{|const (?:stageMeasured|dropInMeasu
   }
 }
 assert.ok(rates >= 2, 'both call rates are recorded where this check looks')
-// ONE FORMAT FOR THE CALL-RATE BAR, on the heading and on the row.
+// A LOW CALL RATE WITHHOLDS NOTHING OF THE SAMPLE; the part-gain line is a claim's, and its row
+// prints the bar as the registry formats it.
 {
   const call = assessIntegrity({ stage: 'single-cell', callRate: 0.5, affectedAutosomes: 0, totalAutosomes: 22, events: 0 })
-  const bar = /below the ([\d.]+%)/.exec(call.headline)![1]
-  assert.ok(sampleCause(call)!.includes(`under the ${bar}`), `${call.headline} | ${sampleCause(call)}`)
+  assert.equal(sampleCause(call), null, call.headline)
+  const [row] = withheldRows({ refusals: [{ claim: 'segment', chrom: '9', gate: 'call-rate.part-gain', cause: 'proxy',
+    measured: { autosomalCallRate: 0.583 } }] }, {})
+  assert.ok(row.why.includes('under the 70.0% at or over which') && row.measured === 'call rate on chromosomes 1 to 22 58.3%', `${row.why} | ${row.measured}`)
 }
 assert.ok(!/^triploidy$/.test(CLAIM_SAYS.triploidy), 'a claim is said in words, not by its name')
 console.log('withheld.check: ok')
