@@ -13,12 +13,301 @@
  * audit/truth/unknown-chip-2026-11-16.txt for the measured shares and why the bar sits where it
  * does. A ratio of the rows present, so an export missing rows reads the same share as a whole one.
  *
- * This is the place a per-chip profile object belongs when chips other than Axiom are proven.
+ * The proven chip's profile (AXIOM below) holds every number of the scoring code that is a fact
+ * about the chip; a second chip is proven by a profile of its own.
  */
 import type { BuildCall, ColumnMap } from './ingest.ts'
+import type { Material } from './dosageOrigin.ts'
+import type { MeasuredBand } from './originPosterior.ts'
 
 /** The chip the tool is proven on. */
 export const PROVEN_CHIP = 'UK Biobank Axiom'
+
+/** A floor pair of dosageOrigin's tables: smallest fraction readable on a whole chromosome and on a
+ *  segment. */
+const F = (chromosome: number, segment: number) => ({ chromosome, segment })
+/** Where a band-F accuracy figure was measured, as originPosterior's table quotes it. */
+/** Shared by two fields below. */
+const HAPLOID_MAX_HET = 0.105
+const DEFAULT_DROPOUT = 0.308
+const F_SERIES = 'the band measurement on real arrays of this platform'
+
+/**
+ * The proven chip's profile: every number of the scoring code that is a fact about the chip.
+ *
+ * A value here was measured on Axiom arrays or holds only on Axiom's scale of heterozygosity, call
+ * rate, drop-out, intensity, allele fraction, marker set or density. The scoring modules read these
+ * through their own named constants, so each constant's documentation stays beside the code that
+ * uses it; a scoring module holds no such number itself (bars.check.ts). Numbers that hold on any
+ * chip stay where they are used, and numbers measurable on the loaded arrays are marked there.
+ * The tables of measured accuracy are this chip's validation and are not another chip's.
+ */
+const AXIOM_FIELDS = {
+  // read by sisterGain.ts
+  SISTER_SHIFT: 0.25,
+  SISTER_AGREE_MIN: 0.86,
+  // read by ingest.ts
+  CALL_RATE_USABLE: 0.75,
+  DEGREE_CALL_FLOOR: 10_000,
+  DROPOUT_MISMATCH_CEILING: 0.05,
+  SIBLING_DISPERSION: 0.045,
+  // read by parentage.ts
+  ABSENCE_ERROR_FLOOR: 0.005,
+  HET_BAND_DIPLOID: 0.08,
+  HET_BAND_EXCESS: 0.05,
+  BAF_CLAMPED_FLOOR: 0.20,
+  CALL_RATE_FLOOR: 0.60,
+  PANEL_HET_FLOOR: 0.10,
+  HET_BAND_IMPLAUSIBLE: 0.30,
+  UNIFORM_CV: 0.35,
+  BAF_EXTREME_FLOOR: 0.40,
+  CALL_COLLAPSE: 0.60,
+  LRR_SHIFT: 1.0,
+  COPY_SHIFT_FLOOR: 0.40,
+  COPY_SHIFT_GAIN_FLOOR: 0.30,
+  GAIN_OFF_POLE_MIN: 0.5,
+  COPY_SHIFT_FLOOR_BULK: 0.14,
+  BULK_SPREAD_MAX: 0.0265,
+  NO_TEMPLATE_HET: 0.5,
+  GAIN_HET_RATIO_MAX: 0.9,
+  // read by intensityNull.ts
+  Z_CHROMOSOME: 5.49,
+  Z_WINDOW: 4.5,
+  STATE_GAP: 0.20,
+  // read by stage.ts
+  HET_SPREAD_LOCALISED: 0.50,
+  MAX_DIPLOID_HET: 0.25,
+  HET_BAF_SD_MAX: 0.11,
+  HAPLOID_MAX_HET,
+  BAND_DIPLOID_CERTAIN: 0.15,
+  PANEL_ANCHOR_CALL_RATE: 0.80,
+  PANEL_SCALE_MAX: 2.0,
+  // read by oneParentState.ts
+  NO_TEMPLATE_BASE: 0.30,
+  OTHER_LOST_MAX: 0.20,
+  PARENT_LOST_MIN: 0.75,
+  PARENT_LOST_LOW: 0.675,
+  DISOMIC_LOW: 0.343,
+  // read by oneParentOrigin.ts
+  DEFAULT_Q: 0.1217,
+  GENOTYPE_ERROR: 0.02,
+  DROP_IN: 0.0435,
+  DROPIN_CEILING: 0.0525,
+  VALIDATION_UNITS: 13,
+  SYSTEMATIC_ERROR_BOUND: 0.206,
+  BULK_HETEROZYGOSITY: 0.168,
+  // read by originPosterior.ts
+  DELIVERED: {
+    bulk: { A: [0.9972, null], B: [0.9599, null], C: [0.8375, null], D: [0.6038, null] },
+    'esc-single': { A: [0.9980, null], B: [0.9481, null], C: [0.8219, null], D: [0.5824, F_SERIES] },
+    trophectoderm: { A: [0.9952, null], B: [0.9491, null], C: [0.8138, null], D: [0.6510, F_SERIES] },
+    blastomere: { A: [0.9971, null], B: [0.9448, null], C: [0.8128, null], D: [0.6775, F_SERIES] },
+  } as Record<Material, Record<MeasuredBand, readonly [number, string | null]>>,
+  BAND_F_AT_CHANCE: {
+    'esc-single': 0.5257,
+    trophectoderm: 0.5088,
+    blastomere: 0.5557,
+  },
+  // read by dosageOrigin.ts
+  F80_CHROMOSOME: {
+    bulk: 0.040, 'esc-single': 0.443, trophectoderm: NaN, blastomere: NaN,
+  },
+  F80_SEGMENT: {
+    bulk: 0.056, 'esc-single': NaN, trophectoderm: NaN, blastomere: NaN,
+  },
+  FLOOR_ONE_PARENT: {
+    loss: {
+      bulk: F(0.050, 0.056),
+      'esc-single': F(0.348, NaN),
+      trophectoderm: F(0.625, NaN),
+      blastomere: F(NaN, NaN),
+    },
+    'cnn-loh': {
+      bulk: F(0.040, 0.040),
+      'esc-single': F(0.399, NaN),
+      trophectoderm: F(0.186, 0.186),
+      blastomere: F(0.399, NaN),
+    },
+    gain: {
+      bulk: F(0.044, 0.044),
+      'esc-single': F(NaN, NaN),
+      trophectoderm: F(0.511, NaN),
+      blastomere: F(0.620, NaN),
+    },
+  },
+  FLOOR_TWO_PARENTS: {
+    loss: {
+      bulk: F(0.040, 0.044),
+      'esc-single': F(0.232, NaN),
+      trophectoderm: F(0.186, 0.327),
+      blastomere: F(0.628, NaN),
+    },
+    'cnn-loh': {
+      bulk: F(0.040, 0.040),
+      'esc-single': F(0.232, NaN),
+      trophectoderm: F(0.135, 0.186),
+      blastomere: F(0.399, NaN),
+    },
+    gain: {
+      bulk: F(0.044, 0.044),
+      'esc-single': F(0.443, NaN),
+      trophectoderm: F(0.511, NaN),
+      blastomere: F(0.620, NaN),
+    },
+  },
+  ORIGIN_WITHOUT_CLASS: {
+    bulk: 0.296, 'esc-single': 0.759, trophectoderm: 1.000, blastomere: 1.000,
+  },
+  RESIDUAL_R: {
+    bulk: -0.058, 'esc-single': 0.508, trophectoderm: 0.633, blastomere: 0.486,
+  },
+  // read by informationRatio.ts
+  INFORMATIVE_MAX: 0.30,
+  MIN_SHARED_HOMOZYGOTES: 500,
+  // read by obligateHet.ts
+  HAPLOID_MAX: 0.20,
+  DIPLOID_MIN: 0.45,
+  ONE_PARENT_HAPLOID_MAX: 0.065,
+  ONE_PARENT_DIPLOID_MIN: 0.085,
+  SURVIVOR_MIN: 0.70,
+  MIXED_SHARE: 0.55,
+  ABSENT_PARENT_OPP_MIN: 0.03,
+  // read by segments.ts
+  SEGMENT_LRT: 250,
+  SEGMENT_LRR_SHIFT: 1.0,
+  // read by refine.ts
+  REFINE_CALL_FLOOR: 0.70,
+  LR_DROP: 12,
+  // read by abnormalities.ts
+  CLUSTERED_DROPOUT_DEPLETION: 0.40,
+  CLUSTERED_DROPOUT_RATE: 0.01,
+  LOH_MIN_BACKGROUND_HET: 0.05,
+  LOH_DEPLETION: 0.65,
+  COMPLEX_CALL_RATE: 0.70,
+  PLOIDY_BAND_HALF_WIDTH: 0.08,
+  TRIPLOID_OCCUPANCY: 0.30,
+  DIPLOID_VACATED: 0.12,
+  SAME_EMBRYO_AGREEMENT: 0.90,
+  // read by gainOrigin.ts
+  HETERO_ABSOLUTE_MIN: 0.10,
+  HET_BACKGROUND_FLOOR: 0.02,
+  ALLELE_GAIN_SHIFT: 0.08,
+  ALLELE_GAIN_SCALE_FLOOR: 0.02,
+  ALLELE_GAIN_LRR_SCALE_FLOOR: 0.04,
+  COMPRESSION_GRID: [0.55, 0.7, 0.85, 1.0],
+  // read by parentGenome.ts
+  RARE_MAX: 0.2,
+  RARE_MIN: 0.02,
+  CONTROL_MAX: 0.15,
+  MIN_ENRICHMENT_HETS: 200,
+  MIN_ENRICHMENT_HET_SHARE: 0.2,
+  // read by motherFromRun.ts
+  SHOWS_OTHER_MIN: 0.19,
+  SAME_MOTHER_MEASURED: 0.272,
+  SAME_MOTHER_REBUILT: 0.100,
+  // read by otherParentLoss.ts
+  OTHER_LRT: 15,
+  // read by answerKeys.ts
+  MIN_SAME_HOM: 10_000,
+  PANEL_DROPIN_SLOPE: 0.932,
+  PANEL_DROPIN_INTERCEPT: 0.0424,
+  MIN_FOUNDERS_CALLED: 100,
+  FOUNDER_PANEL_PATH: 'panel/founders-gse186441.tsv.gz',
+  // read by untransmitted.ts
+  TRISOMY_BAND_HALF_WIDTH: 0.12,
+  F80_UNTRANSMITTED: {
+    onePparent: { bulk: 0.040, 'esc-single': 0.313, trophectoderm: 0.442, blastomere: NaN },
+    twoParents: { bulk: 0.036, 'esc-single': 0.232, trophectoderm: 0.186, blastomere: 0.628 },
+  } as const,
+  // read by relatedness.ts
+  OPPOSITE_HOM_MAX: 0.020,
+  IBD0_SPREAD_MIN: 0.028,
+  IBD0_FLOOR_MAX: 0.012,
+  IBD0_MIN_WINDOWS: 100,
+  // read by sexing.ts
+  Y_CALL_MIN: 0.5,
+  Y_LRR_MIN: -0.5,
+  Y_MIN_PROBES: 20,
+  Y_BAF_READABLE: 0.90,
+  Y_BAF_PRESENT: 0.75,
+  Y_BAF_ABSENT: 0.60,
+  POLE: 0.15,
+  // read by sexChromosome.ts
+  Y_CN_MIN_PROBES: 200,
+  Y_BESIDE_X: -0.9,
+  // read by calibrationMaps.ts
+  SHIPPED_MAPS: {
+    'bulk': {
+      marginal: {
+        raw: [0.506438, 0.518758, 0.569007, 0.619316, 0.693809, 0.719100, 0.730764, 0.743810, 0.755312, 0.819222, 0.843446, 0.856239, 0.893210, 0.931765, 0.943414, 0.981618, 0.999224],
+        calibrated: [0.507858, 0.521298, 0.550688, 0.576874, 0.596591, 0.600000, 0.666667, 0.758065, 0.769509, 0.772519, 0.785714, 0.796610, 0.914298, 0.929577, 0.947679, 0.984000, 1.000000],
+      },
+    },
+    'trophectoderm': {
+      marginal: {
+        raw: [0.506382, 0.518681, 0.568838, 0.589259, 0.606206, 0.618561, 0.643525, 0.668896, 0.693541, 0.768572, 0.831833, 0.844032, 0.919167, 0.956425, 0.969363, 0.981424, 0.999320],
+        calibrated: [0.516811, 0.524834, 0.555586, 0.575758, 0.639175, 0.642801, 0.732707, 0.753127, 0.813960, 0.826741, 0.876712, 0.891209, 0.897684, 0.975610, 1.000000, 1.000000, 1.000000],
+      },
+    },
+    'esc-single': {
+      marginal: {
+        raw: [0.506271, 0.518638, 0.567543, 0.593712, 0.618735, 0.655568, 0.681167, 0.693960, 0.744044, 0.794128, 0.818489, 0.906023, 0.968750, 0.982128, 0.999198],
+        calibrated: [0.513652, 0.527032, 0.555050, 0.647054, 0.675940, 0.783644, 0.791045, 0.803880, 0.816125, 0.885980, 0.918584, 0.961106, 0.978142, 0.987578, 0.997509],
+      },
+    },
+    'blastomere': {
+      marginal: {
+        raw: [0.506244, 0.518893, 0.543468, 0.555764, 0.568584, 0.578486, 0.593651, 0.631099, 0.644326, 0.681215, 0.706378, 0.718793, 0.755937, 0.794093, 0.806063, 0.844407, 0.906711, 0.919178, 0.931329, 0.943813, 0.955693, 0.969078, 0.999234],
+        calibrated: [0.505114, 0.520270, 0.524226, 0.541044, 0.547303, 0.602317, 0.636685, 0.645833, 0.694216, 0.714964, 0.735849, 0.748887, 0.750693, 0.812500, 0.834202, 0.860654, 0.870229, 0.870504, 0.891304, 0.948276, 0.980861, 0.991940, 0.998886],
+      },
+    },
+  } as const,
+  // read by inferredReference.ts
+  AGREEMENT_EXCESS: { 2: 1.24, 3: 1.41, 4: 1.42, 5: 1.28 },
+  MIN_ASCERTAINMENT: 0.90,
+  SAME_PARENT_MAX: 0.105,
+  DIFFERENT_PARENT_MIN: 0.125,
+  // read by productTriage.ts
+  HET_RATE_DIPLOID: 0.14,
+  // read by runlength.ts
+  MAX_CLUSTERING: 2,
+  // bare numbers of the scoring code, named here
+  DEFAULT_DROPOUT,
+  HAPLOID_DROPOUT: 0.02,
+  PB1_HET_MIN: 0.055,
+  DROPOUT_SHRINK: 0.6,
+  HET_SPREAD_MIN_CALL_RATE: 0.60,
+  STAGE_BOUNDS: [
+    { stage: 'bulk', minHet: 0.158, dropout: 0.013, templates: '~10^6', floor: 100 },
+    { stage: 'trophectoderm', minHet: 0.145, dropout: 0.050, templates: '10-20', floor: 100 },
+    { stage: 'single-cell', minHet: 0.126, dropout: 0.199, templates: '2', floor: 200 },
+    { stage: 'blastomere', minHet: HAPLOID_MAX_HET, dropout: DEFAULT_DROPOUT, templates: '2', floor: 200 },
+  ] as const,
+  FATHER_NOCALL_MAX: 0.05,
+  SEX_RATIO_MALE_MAX: 0.15,
+  SEX_RATIO_FEMALE_MIN: 0.55,
+  ID_PREFIX: 'AX-',
+  MARKERS_MIN: 820_000,
+  MARKERS_MAX: 826_500,
+  VENDOR_CALL_RATE: 0.97,
+  HET_RATE_MIN: 0.02,
+  HET_RATE_MAX: 0.50,
+  HET_RATE_MARGINAL: 0.40,
+  CHROM_HET_RATE_MAX: 0.50,
+  CO_CALLED_MIN: 1_000,
+  CONCORDANCE_MIN: 0.90,
+  DISCORDANCE_MAX: 0.02,
+  SHARED_MARKERS_MIN: 1000,
+  PARENT_AGREEMENT_MAX: 0.90,
+  LOH_LOGR_TOLERANCE: 0.15,
+  ROH_TOLERANCE: 0.05,
+  TRIAGE_BAND_DIPLOID: 0.15,
+  TRIAGE_HET_DIPLOID: 0.17,
+  CLASS_GAP: 0.29,
+  OPPOSITE_HOM_MARKERS_MIN: 10_000,
+}
+export const AXIOM = Object.freeze(AXIOM_FIELDS)
+export type ChipProfile = typeof AXIOM
 
 /**
  * Whether the proven chip genotypes its chromosome Y markers. It does: a man's array calls nearly

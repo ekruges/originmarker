@@ -95,6 +95,7 @@
  * band carries its number, including the weakest, because each is calibrated within itself. The one
  * cell where a number is still withheld is narrow and named: see classInvertedRisk.
  */
+import { AXIOM } from './platform.ts'
 import type { AB } from './informativity.ts'
 import {
   originPosterior, classInvertedRisk, BAND_LABEL, VETO_MAX_F, SHIPPED_MAPS,
@@ -150,12 +151,8 @@ export const DRIFT_TAU: Record<Material, number> = {
  * reader: a refusal says this array was bad, not-evaluable says no array of this kind at this
  * width could have answered.
  */
-export const F80_CHROMOSOME: Record<Material, number> = {
-  bulk: 0.040, 'esc-single': 0.443, trophectoderm: NaN, blastomere: NaN,
-}
-export const F80_SEGMENT: Record<Material, number> = {
-  bulk: 0.056, 'esc-single': NaN, trophectoderm: NaN, blastomere: NaN,
-}
+export const F80_CHROMOSOME: Record<Material, number> = AXIOM.F80_CHROMOSOME
+export const F80_SEGMENT: Record<Material, number> = AXIOM.F80_SEGMENT
 
 /**
  * Detection floors by material, STATE and how many parents are loaded.
@@ -178,49 +175,10 @@ export const F80_SEGMENT: Record<Material, number> = {
  * NaN means no floor was reached, which is not-evaluable rather than a refusal of this array.
  */
 export interface Floors { chromosome: number; segment: number }
-const F: (c: number, sg: number) => Floors = (chromosome, segment) => ({ chromosome, segment })
 
-const FLOOR_ONE_PARENT: Record<DosageState, Record<Material, Floors>> = {
-  loss: {
-    bulk: F(0.050, 0.056),
-    'esc-single': F(0.348, NaN),
-    trophectoderm: F(0.625, NaN),
-    blastomere: F(NaN, NaN),
-  },
-  'cnn-loh': {
-    bulk: F(0.040, 0.040),
-    'esc-single': F(0.399, NaN),
-    trophectoderm: F(0.186, 0.186),
-    blastomere: F(0.399, NaN),
-  },
-  gain: {
-    bulk: F(0.044, 0.044),
-    'esc-single': F(NaN, NaN),
-    trophectoderm: F(0.511, NaN),
-    blastomere: F(0.620, NaN),
-  },
-}
+const FLOOR_ONE_PARENT: Record<DosageState, Record<Material, Floors>> = AXIOM.FLOOR_ONE_PARENT
 
-const FLOOR_TWO_PARENTS: Record<DosageState, Record<Material, Floors>> = {
-  loss: {
-    bulk: F(0.040, 0.044),
-    'esc-single': F(0.232, NaN),
-    trophectoderm: F(0.186, 0.327),
-    blastomere: F(0.628, NaN),
-  },
-  'cnn-loh': {
-    bulk: F(0.040, 0.040),
-    'esc-single': F(0.232, NaN),
-    trophectoderm: F(0.135, 0.186),
-    blastomere: F(0.399, NaN),
-  },
-  gain: {
-    bulk: F(0.044, 0.044),
-    'esc-single': F(0.443, NaN),
-    trophectoderm: F(0.511, NaN),
-    blastomere: F(0.620, NaN),
-  },
-}
+const FLOOR_TWO_PARENTS: Record<DosageState, Record<Material, Floors>> = AXIOM.FLOOR_TWO_PARENTS
 
 /**
  * Whether ANY array of this kind, at this width, could name a parent at any mosaic fraction.
@@ -259,9 +217,7 @@ export function floorFor(
  * So a caller that must emit a class refuses most of its own detections. Emitting origin and class
  * as separate fields with separate confidence is what turns those into answers.
  */
-export const ORIGIN_WITHOUT_CLASS: Record<Material, number> = {
-  bulk: 0.296, 'esc-single': 0.759, trophectoderm: 1.000, blastomere: 1.000,
-}
+export const ORIGIN_WITHOUT_CLASS: Record<Material, number> = AXIOM.ORIGIN_WITHOUT_CLASS
 
 /** |z| a shift must reach before an imbalance is reported at all. Two-sided, 1% FPR. */
 export const Z_DETECT = 2.576
@@ -271,7 +227,7 @@ export const Z_DETECT = 2.576
  * heterozygous sites above this and the array is not analysed. It is the one directly reusable
  * gate in a literature that otherwise publishes no floor for this material.
  */
-export const MAX_HET_BAF_SD = 0.11
+export const MAX_HET_BAF_SD = AXIOM.HET_BAF_SD_MAX
 
 /**
  * Residual correlation between the dosage and intensity channels, MEASURED ON THIS STATISTIC.
@@ -300,9 +256,7 @@ export const MAX_HET_BAF_SD = 0.11
  * lower in oriented dosage, because dropout moves readings toward the allele that can always be
  * identified.
  */
-export const RESIDUAL_R: Record<Material, number> = {
-  bulk: -0.058, 'esc-single': 0.508, trophectoderm: 0.633, blastomere: 0.486,
-}
+export const RESIDUAL_R: Record<Material, number> = AXIOM.RESIDUAL_R
 
 export type DosageVerdict =
   /** The loaded parent's copy is the affected one. Named from the posterior, not from the sign. */
@@ -639,7 +593,7 @@ export function callDosageOrigin(
   // THE CLASS IS A SEPARATE QUESTION with its own power, asked after the origin and allowed to
   // fail without taking the origin down with it.
   const sd = opts.windowLogRSd
-  const separable = sd !== undefined && Number.isFinite(sd) && 2 * 2.576 * sd < 0.29
+  const separable = sd !== undefined && Number.isFinite(sd) && 2 * 2.576 * sd < AXIOM.CLASS_GAP
   const cls: ClassVerdict = separable ? state : 'unresolved'
   const share = `${(100 * ORIGIN_WITHOUT_CLASS[material]).toFixed(0)}%`
   const why = sd === undefined

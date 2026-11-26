@@ -33,10 +33,11 @@
  * against an external null, and this only sharpens what the scan already found. Run the other way
  * round it would find an edge in anything.
  */
+import { AXIOM } from './platform.ts'
 
 /** Below this call rate the refinement converges on dropout clusters rather than the true edge:
  *  positional error rises from 6-9 markers to 160-222, and interval coverage falls to 0.81. */
-export const REFINE_CALL_FLOOR = 0.70
+export const REFINE_CALL_FLOOR = AXIOM.REFINE_CALL_FLOOR
 
 /** How far either side of the window edge to look. Beyond this the search costs more than the
  *  answer is worth, and about 2% of edges are mislocalised further out than any radius helps. */
@@ -51,7 +52,7 @@ export const SEARCH_RADIUS = 3_000
  * this platform, this call-rate range and this artefact, and will not transfer to another array or
  * another amplification protocol without recalibration.
  */
-export const LR_DROP = 12
+export const LR_DROP = AXIOM.LR_DROP
 
 /** Below this, an interval would be claiming more precision than the data supports: the measured
  *  median interval is 151 markers and no method reached nominal coverage narrower than that. */

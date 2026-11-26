@@ -32,6 +32,7 @@
  * WHAT IT CANNOT SEE. A gain: an extra copy of P's moves r toward two thirds of disomic and of the
  * other's toward four thirds, both inside the disomic range. Gains need intensity.
  */
+import { AXIOM } from './platform.ts'
 
 export interface ShareTally {
   /** S1: markers where every founder carries P's allele. */
@@ -65,24 +66,24 @@ export function addShare(
 export const MIN_SHARE_MARKERS = 100
 
 /** `base` over which the chromosome carries no template: drop-in and noise fill half the calls. */
-export const NO_TEMPLATE_BASE = 0.30
+export const NO_TEMPLATE_BASE = AXIOM.NO_TEMPLATE_BASE
 /** r under which the other parent's copy is gone, and over which P's is. */
-export const OTHER_LOST_MAX = 0.20
-export const PARENT_LOST_MIN = 0.75
+export const OTHER_LOST_MAX = AXIOM.OTHER_LOST_MAX
+export const PARENT_LOST_MIN = AXIOM.PARENT_LOST_MIN
 /**
  * The low end of where a chromosome missing P's copy reads: the 5% quantile of r over the 59 such
  * chromosomes of Zuccaro 2020 Table S3 (median 0.888, 95% at 0.962), measured by the parity consult.
  * PARENT_LOST_MIN is the call, set high so a disomic chromosome is never called lost; this is the
  * range, for a test that asks whether ANY chromosome could be one.
  */
-export const PARENT_LOST_LOW = 0.675
+export const PARENT_LOST_LOW = AXIOM.PARENT_LOST_LOW
 /**
  * The low end of where a disomic chromosome reads: the 5% quantile of r over the 477 published-normal
  * chromosomes of Table S3 (median 0.442, 95% at 0.611), measured by the parity consult. A chromosome
  * at or over it carries the other parent's alleles as a second copy does, not as rebuild error, which
  * lifts a product's chromosome to 0.21 to 0.33.
  */
-export const DISOMIC_LOW = 0.343
+export const DISOMIC_LOW = AXIOM.DISOMIC_LOW
 
 export type CopyState = 'disomic' | 'other-lost' | 'parent-lost' | 'no-template' | 'undecided'
 

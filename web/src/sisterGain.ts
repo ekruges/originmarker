@@ -60,6 +60,7 @@
  * made the pair. A cell is only asked about intervals a sister shows lost; the gain it reports stands
  * on its own intensity.
  */
+import { AXIOM } from './platform.ts'
 import { agreement } from './parentage.ts'
 import type { AB } from './informativity.ts'
 
@@ -156,7 +157,7 @@ export function readInterval(
 
 /** Spreads of the cell's own runs, and log2 above its reference, before a sister's loss is read as a gain. */
 export const SISTER_Z = 3
-export const SISTER_SHIFT = 0.25
+export const SISTER_SHIFT = AXIOM.SISTER_SHIFT
 
 
 export interface Interval { chrom: string; startBp: number; endBp: number; whole: boolean }
@@ -200,7 +201,7 @@ export interface SisterGain extends Interval, IntervalReading {
  *
  * This rule's own number, deliberately not abnormalities.SAME_EMBRYO_AGREEMENT.
  */
-export const SISTER_AGREE_MIN = 0.86
+export const SISTER_AGREE_MIN = AXIOM.SISTER_AGREE_MIN
 
 /**
  * Whether two cells may be sisters at all by their stage: a cell staged haploid only with another

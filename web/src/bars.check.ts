@@ -6,8 +6,9 @@
 // is a number, arithmetic on numbers, Math functions and names in capitals, or the name of another
 // such constant. Each must be in bars.BARS or bars.NOT_BARS, and every entry must still exist.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
-import { BARS, NOT_BARS, barValue, barsApplied, barIn } from './bars.ts'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { BARS, NOT_BARS, PHYSICS, MEASURED_ON_ARRAY, barValue, barsApplied, barIn } from './bars.ts'
+import { AXIOM } from './platform.ts'
 
 const dir = new URL('./', import.meta.url).pathname
 const closure = new Set<string>()
@@ -19,18 +20,24 @@ while (stack.length) {
   for (const m of readFileSync(dir + f, 'utf8').matchAll(/from '\.\/([\w.]+?)(?:\.ts)?'/g)) stack.push(`${m[1]}.ts`)
 }
 
-const DECL = /^(?:export )?const ([A-Z][A-Z0-9_]*)\s*(?::\s*[A-Za-z.]+\s*)?=\s*(.*?)\s*(?:\/\/.*)?$/
+const DECL = /^(export )?const ([A-Z][A-Z0-9_]*)\s*(?::\s*[A-Za-z.]+\s*)?=\s*(.*?)\s*(?:\/\/.*)?$/
 const VALUE = /^(?:[\d_]+(?:\.\d+)?(?:e[-+]?\d+)?|[A-Z][A-Z0-9_]*|Math\.\w+|[-+*/()\s])+$/
+/** A constant that reads its value from the chip profile: `NAME = AXIOM.FIELD`. */
+const CHIP = /^AXIOM\.[A-Z][A-Z0-9_]*$/
 const raw: { file: string; name: string; value: string }[] = []
 for (const file of closure) {
   for (const line of readFileSync(dir + file, 'utf8').split('\n')) {
     const m = DECL.exec(line)
-    if (m && m[2] && VALUE.test(m[2])) raw.push({ file, name: m[1], value: m[2] })
+    // platform.ts holds the profile: only its exported constants are constants of the scoring.
+    if (file === 'platform.ts' && !m?.[1]) continue
+    if (m && m[3] && (VALUE.test(m[3]) || CHIP.test(m[3]))) raw.push({ file, name: m[2], value: m[3] })
   }
 }
 // A bare name counts only where it names another constant found here: an alias of a number.
-const numeric = new Set(raw.filter((c) => /[\d(*/+-]/.test(c.value) || /Math\./.test(c.value)).map((c) => c.name))
-const found = raw.filter((c) => numeric.has(c.name) || numeric.has(c.value))
+const numeric = new Set(raw.filter((c) => !CHIP.test(c.value) && /[\d(*/+-]/.test(c.value) || /Math\./.test(c.value)).map((c) => c.name))
+const isChipNumber = (v: string) => CHIP.test(v) && typeof (AXIOM as Record<string, unknown>)[v.slice('AXIOM.'.length)] === 'number'
+const chipNamed = new Set(raw.filter((c) => isChipNumber(c.value)).map((c) => c.name))
+const found = raw.filter((c) => numeric.has(c.name) || numeric.has(c.value) || isChipNumber(c.value) || chipNamed.has(c.value))
 const key = (c: { file: string; name: string }) => `${c.file}:${c.name}`
 
 // ---------------------------------------------------------------- every named constant is placed
@@ -62,6 +69,74 @@ const key = (c: { file: string; name: string }) => `${c.file}:${c.name}`
     })
   }
   assert.deepEqual(bare, [], `bare bars left: ${bare.join(', ')}`)
+}
+
+// ---------------------------------------------------------------- every number has a bin
+// A number of the scoring code is one of three things. A fact about the chip it was measured on is
+// a field of the chip's profile (platform.ts) and the module's constant only names it. A number that
+// holds on any chip is in PHYSICS. A number that can be measured on the loaded arrays, and still
+// holds the value measured on the proven chip, is in MEASURED_ON_ARRAY. Nothing else is allowed.
+{
+  const chip = found.filter((c) => CHIP.test(c.value))
+  const literal = found.filter((c) => !CHIP.test(c.value))
+  const binned = new Set([...PHYSICS, ...MEASURED_ON_ARRAY])
+  const unbinned = literal.map(key).filter((k) => !binned.has(k))
+  assert.deepEqual(unbinned, [], `named constants with no bin (physics, measured on the array, or a profile field): ${unbinned.join(', ')}`)
+  const live = new Set(literal.map(key))
+  const staleBin = [...binned].filter((k) => !live.has(k))
+  assert.deepEqual(staleBin, [], `binned names that are not a literal constant of the scoring code: ${staleBin.join(', ')}`)
+  const both = PHYSICS.filter((k) => MEASURED_ON_ARRAY.includes(k))
+  assert.deepEqual(both, [], `in two bins: ${both.join(', ')}`)
+  const fields = new Set(Object.keys(AXIOM))
+  const noField = chip.filter((c) => !fields.has(c.value.slice('AXIOM.'.length))).map(key)
+  assert.deepEqual(noField, [], `constants naming a profile field that does not exist: ${noField.join(', ')}`)
+  console.log(`${chip.length} constants read the profile, ${PHYSICS.length} physics, ${MEASURED_ON_ARRAY.length} measured on the array`)
+}
+
+// ---------------------------------------------------------------- no profile value written bare in the scoring
+// The literal scan: a decimal of three or more places equal to a profile value, in code (not a
+// comment or a string) of a scoring module, outside a named constant's own line, is a second copy of
+// a chip number. Values of two places or fewer (0.5, 0.05, 0.90) recur as plain physics and are left
+// to the registry above: this scan finds the distinctive measured values, not every copy.
+{
+  const files = new Set(closure)
+  const more = ['inferredReference.ts', 'productTriage.ts', 'runlength.ts']
+  while (more.length) {
+    const f = more.pop()!
+    if (files.has(f) || !existsSync(dir + f)) continue
+    files.add(f)
+    for (const m of readFileSync(dir + f, 'utf8').matchAll(/from '\.\/([\w.]+?)(?:\.ts)?'/g)) more.push(`${m[1]}.ts`)
+  }
+  const values = new Set<number>()
+  for (const v of Object.values(AXIOM)) if (typeof v === 'number' && Number.isFinite(v) && !Number.isInteger(v) && String(v).split('.')[1].length > 2) values.add(v)
+  // Physics that equals a profile value by chance, each with its reason.
+  const ALLOWED: Record<string, string> = {
+    'stage.ts:0.005': 'the lower clamp on an implied dropout, a numerical guard',
+  }
+  const hits: string[] = []
+  for (const f of files) {
+    if (f === 'platform.ts' || f.endsWith('.tsx')) continue
+    const code = readFileSync(dir + f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).split('\n')
+    code.forEach((l, i) => {
+      if (DECL.test(l)) return
+      const t = l.replace(/\/\/.*$/, '').replace(/'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|"(?:[^"\\]|\\.)*"/g, "''")
+      for (const m of t.matchAll(/(?<![\w.])\d*\.\d+(?!\w)/g)) {
+        if (values.has(Number(m[0])) && !ALLOWED[`${f}:${m[0]}`]) hits.push(`${f}:${i + 1} ${m[0]}`)
+      }
+    })
+  }
+  assert.deepEqual(hits, [], `a chip value written bare in the scoring: ${hits.join(', ')}`)
+}
+
+// ---------------------------------------------------------------- every profile field is read
+{
+  const read = new Set<string>()
+  for (const f of readdirSync(dir)) {
+    if (!/\.tsx?$/.test(f) || f.endsWith('.check.ts') || f === 'platform.ts') continue
+    for (const m of readFileSync(dir + f, 'utf8').matchAll(/\bAXIOM\.([A-Z][A-Z0-9_]*)/g)) read.add(m[1])
+  }
+  const unread = Object.keys(AXIOM).filter((k) => !read.has(k))
+  assert.deepEqual(unread, [], `profile fields no module reads: ${unread.join(', ')}`)
 }
 
 // ---------------------------------------------------------------- no value is written in the registry

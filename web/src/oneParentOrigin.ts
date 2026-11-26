@@ -33,6 +33,7 @@
  * that mapping. It cannot say anything at all about a marker where the known parent is
  * heterozygous, and those are simply excluded.
  */
+import { AXIOM } from './platform.ts'
 import type { AB } from './informativity.ts'
 import { bandObligateHet, bandOf, type Band } from './originPosterior.ts'
 
@@ -57,10 +58,10 @@ import { bandObligateHet, bandOf, type Band } from './originPosterior.ts'
  * WHY IT MATTERS. The previous value, 0.30, was about 2.5 times this. The error is one-sided:
  * too high manufactures "the other parent's copy is lost" on chromosomes that are intact.
  */
-export const DEFAULT_Q = 0.1217
+export const DEFAULT_Q = AXIOM.DEFAULT_Q
 
 /** Genotyping error: a homozygote read as the other homozygote, or a spurious heterozygote. */
-export const GENOTYPE_ERROR = 0.02
+export const GENOTYPE_ERROR = AXIOM.GENOTYPE_ERROR
 
 /**
  * Drop-in, a heterozygous call at a truly homozygous marker. Measured on this platform across 113
@@ -74,10 +75,10 @@ export const GENOTYPE_ERROR = 0.02
  * spurious AB argues for both copies being present and so masks a real deletion. The sister
  * reading (siblingOrigin.ts) and the stage read this same figure.
  */
-export const DROP_IN = 0.0435
+export const DROP_IN = AXIOM.DROP_IN
 
 /** Top of the same measured drop-in range, which is what a ceiling must be sized against. */
-export const DROPIN_CEILING = 0.0525
+export const DROPIN_CEILING = AXIOM.DROPIN_CEILING
 
 /** Posterior a hypothesis must reach before the region is called. */
 export const CALL_POSTERIOR = 0.95
@@ -182,8 +183,8 @@ export const OBVIOUS_EVENT_ACCURACY = {
   otherParentLost: { accuracy: 0.2890, lo: 0.1273, hi: 0.4506, arrays: 14 },
 } as const
 
-export const VALIDATION_UNITS = 13
-export const SYSTEMATIC_ERROR_BOUND = 0.206
+export const VALIDATION_UNITS = AXIOM.VALIDATION_UNITS
+export const SYSTEMATIC_ERROR_BOUND = AXIOM.SYSTEMATIC_ERROR_BOUND
 
 /**
  * Log-odds at which half the distance from the floor to the cap is reached.
@@ -270,7 +271,7 @@ export const MAX_REGION_HET = DEFAULT_Q + DROPIN_CEILING
  * 0.99 in South Asian, 0.93 in African and 0.81 in East Asian samples, and that last ratio alone
  * biases a shortfall estimate by +0.155.
  */
-export const BULK_HETEROZYGOSITY = 0.168
+export const BULK_HETEROZYGOSITY = AXIOM.BULK_HETEROZYGOSITY
 
 /**
  * Allele dropout for a sample, inferred from the sample itself rather than declared.
@@ -288,7 +289,7 @@ export const BULK_HETEROZYGOSITY = 0.168
  * estimate stops being informative and the caller should be refusing on marker count anyway.
  */
 export function inferDropout(sampleHeterozygosity: number): number {
-  if (!Number.isFinite(sampleHeterozygosity) || sampleHeterozygosity <= 0) return 0.308
+  if (!Number.isFinite(sampleHeterozygosity) || sampleHeterozygosity <= 0) return AXIOM.DEFAULT_DROPOUT
   const shortfall = 1 - sampleHeterozygosity / BULK_HETEROZYGOSITY
   return Math.min(0.6, Math.max(0.01, shortfall))
 }

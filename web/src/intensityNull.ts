@@ -53,6 +53,7 @@
  * The direction of failure is safe either way: contamination inflates the null, so a contaminated
  * null refuses rather than over-calls. It costs power, never specificity.
  */
+import { AXIOM } from './platform.ts'
 import { sortNumbers, kthNumber, kthPair } from './sortNumbers.ts'
 
 /** Median of a list. Returns NaN on an empty one rather than a number nobody measured. */
@@ -83,8 +84,8 @@ export function mad(xs: readonly number[]): number {
  * are 2.56 at the 90th percentile, 3.17 at the 95th and 5.49 at the 99th, so |z| > 2.576 fires on
  * 10.1 percent of chromosomes that carry nothing. These are the measured 99th percentiles.
  */
-export const Z_CHROMOSOME = 5.49
-export const Z_WINDOW = 4.5
+export const Z_CHROMOSOME = AXIOM.Z_CHROMOSOME
+export const Z_WINDOW = AXIOM.Z_WINDOW
 
 export interface NullScale {
   /** Centre of the array's own units. */
@@ -113,7 +114,7 @@ export function nullScale(unitMeans: readonly number[]): NullScale {
  * Distance between neighbouring chromosome medians over which they are not one copy state. Half of
  * the smallest shift a whole chromosome is called at (parentage.COPY_SHIFT_FLOOR).
  */
-export const STATE_GAP = 0.20
+export const STATE_GAP = AXIOM.STATE_GAP
 
 /**
  * The null from the chromosomes sharing the array's commonest copy state: the largest group of

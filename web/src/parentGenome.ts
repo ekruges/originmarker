@@ -15,6 +15,7 @@
  * child or a full sibling, and does not count the genomes of an array that carries none of the
  * adult's. Measurements: audit/truth.
  */
+import { AXIOM } from './platform.ts'
 
 export interface CarryTally {
   /** Adult homozygous for a rare allele: the sample the same homozygote, heterozygous, the other. */
@@ -25,13 +26,13 @@ export interface CarryTally {
 export const emptyCarryTally = (): CarryTally => ({ same: 0, het: 0, opp: 0, ctlSame: 0, ctlHet: 0, ctlOpp: 0 })
 
 /** Founder frequency at or under which the allele the adult is homozygous for is rare. */
-export const RARE_MAX = 0.2
+export const RARE_MAX = AXIOM.RARE_MAX
 /**
  * And at or over which it is tallied. A homozygote for an allele no founder holds is more often a
  * miscall than a genotype, in a reconstructed parent above all, and amplified arrays repeat each
  * other's miscalls.
  */
-export const RARE_MIN = 0.02
+export const RARE_MIN = AXIOM.RARE_MIN
 
 /** One marker into the tally. `freqB` is the founders' B allele frequency. */
 export function addCarry(
@@ -55,7 +56,7 @@ export function addCarry(
 /** Calls needed in each class before a chromosome is read. Chromosome 21 offers a few hundred. */
 export const MIN_CARRY_MARKERS = 50
 /** Share of rare homozygotes, where the adult is the common one, over which the calls are noise. */
-export const CONTROL_MAX = 0.15
+export const CONTROL_MAX = AXIOM.CONTROL_MAX
 /** Standard errors from zero before a chromosome is said to carry the adult's genome, or not to. */
 export const CARRY_Z = 2.5
 
@@ -79,10 +80,10 @@ export const PRESENT_MIN = 3
 /** Enrichment at or over which the array carries the adult's genome whatever D reads. */
 export const ENRICHMENT_MIN = 5
 /** Heterozygous calls at the adult's rare homozygotes before the enrichment is read. */
-export const MIN_ENRICHMENT_HETS = 200
+export const MIN_ENRICHMENT_HETS = AXIOM.MIN_ENRICHMENT_HETS
 /** And their share of the calls there. A near-homozygous array's heterozygous calls are noise, and
  *  a ratio of two noise rates is not a reading. */
-export const MIN_ENRICHMENT_HET_SHARE = 0.2
+export const MIN_ENRICHMENT_HET_SHARE = AXIOM.MIN_ENRICHMENT_HET_SHARE
 /** Chromosomes that must read without it, and none with it, before the array is said to hold none.
  *  Also the chromosomes that must be read before the genome is judged as a whole. */
 export const ABSENT_MIN = 10

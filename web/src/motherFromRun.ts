@@ -21,6 +21,7 @@
  *    >= POSTERIOR_MIN, with rule 2 of oneParentGain.ts for a rebuilt parent.
  * 5. THE TEST: gainOrigin's bars, on a reference of the chromosomes reading both parents.
  */
+import { AXIOM } from './platform.ts'
 import { otherRates, sameGenomeShare, SAME_GENOME_SHARE, type OtherRates } from './otherParentLoss.ts'
 import { NO_TEMPLATE_BASE, MIN_SHARE_MARKERS } from './oneParentState.ts'
 import { DROPIN_CEILING } from './oneParentOrigin.ts'
@@ -34,11 +35,11 @@ import { mad, median } from './intensityNull.ts'
 
 /** Fitted signal a at or over which a unit shows the other parent's alleles: the middle of the measured
  *  gap between units with no mother's genome (0.00 to 0.05) and units with one (0.32 and up). */
-export const SHOWS_OTHER_MIN = 0.19
+export const SHOWS_OTHER_MIN = AXIOM.SHOWS_OTHER_MIN
 /** Same-mother bars: 1.9 times the highest window share any two embryos of different mothers reached
  *  (0.143 against a measured parent, 0.052 against a rebuilt one), the placing of 3.0b rule 6. */
-export const SAME_MOTHER_MEASURED = 0.272
-export const SAME_MOTHER_REBUILT = 0.100
+export const SAME_MOTHER_MEASURED = AXIOM.SAME_MOTHER_MEASURED
+export const SAME_MOTHER_REBUILT = AXIOM.SAME_MOTHER_REBUILT
 /** The window the two bars were measured with. */
 export const WINDOW_BP = 10e6
 /** Window score reading as a shared copy: midway between the shared (2) and unshared (0) levels. */

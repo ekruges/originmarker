@@ -34,6 +34,7 @@
 
 // Explicit extension so this module runs under `node` as well as through the bundler: its
 // self-check executes it directly, and node does not resolve extensionless specifiers.
+import { AXIOM } from './platform.ts'
 import { normChrom } from './genotypes.ts'
 import { binomUpperTail, type SampleProfile } from './ingest.ts'
 
@@ -584,7 +585,7 @@ export function summarizeWindows(markers: Marker[], cohort: Cohort): WindowSumma
         + 'cluster is evidence of a structural event in the FATHER\'s genome, which would '
         + 'invalidate the phase.')
     }
-    if (baseline === undefined && rate > 0.05) {
+    if (baseline === undefined && rate > AXIOM.FATHER_NOCALL_MAX) {
       causes.push(`father no-call rate ${(rate * 100).toFixed(1)}% with no genome-wide baseline `
         + 'supplied, so a local excess cannot be distinguished from the sample\'s chemistry. '
         + 'Supply the phase-0 profile.')
@@ -747,7 +748,7 @@ export function capability(cohort: Cohort): CohortCapability {
   const profiles = [
     cohort.fatherProfile, cohort.motherProfile, ...cohort.subjects.map((s) => s.profile),
   ].filter((p): p is SampleProfile => p !== undefined)
-  const degraded = profiles.filter((p) => p.callRate < 0.60)
+  const degraded = profiles.filter((p) => p.callRate < AXIOM.CALL_RATE_FLOOR)
   if (degraded.length > 0) {
     refusals.push(
       `Call rate below 60% in ${degraded.map((p) => p.id).join(', ')}: the het-to-hom asymmetry `

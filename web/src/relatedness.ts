@@ -13,6 +13,7 @@
  * its own arguments. Direction needs something outside the genotypes: the age of the material, a
  * third relative, or the operator's own knowledge of which sample is the embryo.
  */
+import { AXIOM } from './platform.ts'
 import type { AB } from './informativity.ts'
 import { emptyHet, addOneParent, hetCall } from './obligateHet.ts'
 
@@ -123,7 +124,7 @@ export function secondParent(ref: Map<string, AB>, s: Map<string, AB>) {
  * The command line has exposed this as `--opposite-hom-max` with this default since the linkage
  * command existed. It is here so the scorer and the linkage command share one number.
  */
-export const OPPOSITE_HOM_MAX = 0.020
+export const OPPOSITE_HOM_MAX = AXIOM.OPPOSITE_HOM_MAX
 
 /**
  * Materials whose opposite-homozygote rate separates a true parent from a stranger at all.
@@ -145,9 +146,9 @@ export function relatednessAssessable(material: string | undefined | null): bool
   return !!material && RELATEDNESS_SEPARABLE_MATERIALS.includes(material)
 }
 
-export const IBD0_SPREAD_MIN = 0.028
-export const IBD0_FLOOR_MAX = 0.012
-export const IBD0_MIN_WINDOWS = 100
+export const IBD0_SPREAD_MIN = AXIOM.IBD0_SPREAD_MIN
+export const IBD0_FLOOR_MAX = AXIOM.IBD0_FLOOR_MAX
+export const IBD0_MIN_WINDOWS = AXIOM.IBD0_MIN_WINDOWS
 
 /** Verdicts `relate` can return. Kept as constants because two commands branch on them. */
 export const REL = {
@@ -175,7 +176,7 @@ export function relate(ref: Positioned, s: Positioned, oppMax: number) {
   const link = secondParent(ref.gt, s.gt)
   const win = windowedIbs0(ref, s.gt)
   const verdict = (): string => {
-    if (opp.n < 10_000) return REL.refused
+    if (opp.n < AXIOM.OPPOSITE_HOM_MARKERS_MIN) return REL.refused
     if (!(opp.rate <= oppMax)) return REL.unrelated
     if (link.ploidy === 'uniparental') return REL.oneParent
     if (link.ploidy !== 'biparental') return REL.ambiguous

@@ -19,6 +19,7 @@
  * 0.039 on the same seven. Both need two MEASURED bulk parents; a reconstructed parent is homozygous at
  * markers where the real one is not, and those markers would read as errors that are not.
  */
+import { AXIOM } from './platform.ts'
 import type { AB } from './informativity.ts'
 import { isGzip } from './fileLines.ts'
 
@@ -46,7 +47,7 @@ export const dropIn = (t: SameHomTally): number => (t.n ? t.het / t.n : NaN)
 
 /** Same-homozygote markers needed before drop-in is a measurement. A cell carries hundreds of
  *  thousands; under this the parents barely overlap and the rate is not used. */
-export const MIN_SAME_HOM = 10_000
+export const MIN_SAME_HOM = AXIOM.MIN_SAME_HOM
 
 /**
  * Put a panel drop-in on the scale of the drop-in read between measured parents.
@@ -57,8 +58,8 @@ export const MIN_SAME_HOM = 10_000
  * founders built without its own parents: panel = 0.932 x parents + 0.0424, r = 0.9983. Inverted
  * here, so a reading made with no parent at all is the reading two parents would have given.
  */
-export const PANEL_DROPIN_SLOPE = 0.932
-export const PANEL_DROPIN_INTERCEPT = 0.0424
+export const PANEL_DROPIN_SLOPE = AXIOM.PANEL_DROPIN_SLOPE
+export const PANEL_DROPIN_INTERCEPT = AXIOM.PANEL_DROPIN_INTERCEPT
 
 /** How a panel's drop-in reading maps onto the parent-based one: panel = slope x parents + intercept. */
 export interface PanelCalibration { slope: number; intercept: number }
@@ -96,7 +97,7 @@ export type FounderPanel = Map<string, 'AA' | 'BB'> & {
 
 /** Founders that must be called at a marker before a frequency of exactly 0 or 1 counts as
  *  monomorphic. Under this a shared homozygote is a few people agreeing, not a population. */
-export const MIN_FOUNDERS_CALLED = 100
+export const MIN_FOUNDERS_CALLED = AXIOM.MIN_FOUNDERS_CALLED
 
 export function parsePanel(text: string): FounderPanel {
   const out: FounderPanel = new Map<string, 'AA' | 'BB'>()
@@ -144,7 +145,7 @@ export function parsePanel(text: string): FounderPanel {
  * a 404 included: on the release that first shipped it, the URL answered 404 from cache for minutes
  * after the file was live, and the app would have fallen back to no panel. A new name is a new entry.
  */
-export const FOUNDER_PANEL_PATH = 'panel/founders-gse186441.tsv.gz'
+export const FOUNDER_PANEL_PATH = AXIOM.FOUNDER_PANEL_PATH
 
 /**
  * The panel's text from a fetched body, whether the host sent the gzip bytes or inflated them in

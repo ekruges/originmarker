@@ -61,13 +61,14 @@
  * lab is looking for. 123 of 1,513 diploid chromosome-observations fall below the haploid
  * boundary and 39 of 40 with technical replicates are concordant, so they are real.
  */
+import { AXIOM } from './platform.ts'
 import type { AB } from './informativity.ts'
 
 /** Below this, the cell carries one parent's genome at this locus and nothing else. */
-export const HAPLOID_MAX = 0.20
+export const HAPLOID_MAX = AXIOM.HAPLOID_MAX
 
 /** At or above this, two different parental contributions are present. */
-export const DIPLOID_MIN = 0.45
+export const DIPLOID_MIN = AXIOM.DIPLOID_MIN
 
 /**
  * With one parent only, the diploid signal is diluted to the markers where the unseen parent
@@ -89,8 +90,8 @@ export const DIPLOID_MIN = 0.45
  * against a single-cell reference the same statistic does not separate at all. See the section
  * above and audit/regions/FINDINGS.txt.
  */
-export const ONE_PARENT_HAPLOID_MAX = 0.065
-export const ONE_PARENT_DIPLOID_MIN = 0.085
+export const ONE_PARENT_HAPLOID_MAX = AXIOM.ONE_PARENT_HAPLOID_MAX
+export const ONE_PARENT_DIPLOID_MIN = AXIOM.ONE_PARENT_DIPLOID_MIN
 
 /** Fewest called informative markers before a fraction means anything. The review's per-chromosome
  *  informative minimum was 304 with a median of 918 to 1,362, so this refuses the thin tail. */
@@ -123,7 +124,7 @@ export const informativeEnough = (
   informative: number,
   callRate: number,
   floor = MIN_INFORMATIVE,
-  collapse = 0.60,
+  collapse = AXIOM.CALL_COLLAPSE,
 ): boolean => informative >= floor && (!Number.isFinite(callRate) || callRate >= collapse)
 
 /**
@@ -158,7 +159,7 @@ export const whyNotInformative = (
   } = {},
 ): string | undefined => {
   const floor = opts.floor ?? MIN_INFORMATIVE
-  const collapse = opts.collapse ?? 0.60
+  const collapse = opts.collapse ?? AXIOM.CALL_COLLAPSE
   const { offered, genomeCallRate: genome } = opts
   if (informativeEnough(informative, callRate, floor, collapse)) return undefined
   if (informative < floor) {
@@ -247,7 +248,7 @@ export function hetCallOneParent(
   het: number,
   informative: number,
   ado: number,
-  dropIn = 0.0435,
+  dropIn = AXIOM.DROP_IN,
   posterior = 0.95,
   minMarkers = 50,
 ): HetCall {
@@ -332,7 +333,7 @@ export const emptyHet = (): HetTally => ({ offered: 0, informative: 0, het: 0, o
  * every such marker reads as the other parent's absence. audit/zuccaro-table-s3.ts reproduces the
  * figures.
  */
-export const SURVIVOR_MIN = 0.70
+export const SURVIVOR_MIN = AXIOM.SURVIVOR_MIN
 
 /**
  * One parent's share at which a chromosome reading BETWEEN the boundaries is reported as a mixed
@@ -342,7 +343,7 @@ export const SURVIVOR_MIN = 0.70
  * monosomies, 4 hand-called normal and 1 something else. Below it the two classes mix evenly. The
  * row names no parent: it carries the counts and says it was not called.
  */
-export const MIXED_SHARE = 0.55
+export const MIXED_SHARE = AXIOM.MIXED_SHARE
 
 /**
  * One marker, with one parent known.
@@ -537,7 +538,7 @@ export function lossSignalRate(
  * a contaminated reaction, and `hetCallOneParent` reads two contributions on those so they are
  * never named. `obligateHet.check.ts` pins the plateau.
  */
-export const ABSENT_PARENT_OPP_MIN = 0.03
+export const ABSENT_PARENT_OPP_MIN = AXIOM.ABSENT_PARENT_OPP_MIN
 
 /**
  * Which parent's copy is absent, with only ONE parent array loaded.

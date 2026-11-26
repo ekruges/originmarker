@@ -6,6 +6,7 @@
  * .tsx put it out of reach of every check that runs under node, including the accuracy audit,
  * which then could not exercise the shipped rule at all.
  */
+import { AXIOM } from './platform.ts'
 import { CALL_RATE_FLOOR, HET_BAND_DIPLOID, pct } from './parentage.ts'
 import type { SampleProfile } from './ingest.ts'
 
@@ -37,11 +38,11 @@ import type { SampleProfile } from './ingest.ts'
 export type Ploidy = 'haploid' | 'borderline' | 'diploid'
 
 /** Above this, genotype heterozygosity is diploid rather than a haploid's error rate. */
-export const HET_RATE_DIPLOID = 0.14
+export const HET_RATE_DIPLOID = AXIOM.HET_RATE_DIPLOID
 
 export const ploidyOf = (band: number, hetRate: number): Ploidy => {
   if (!Number.isFinite(band)) return 'borderline'
-  if (band >= 0.15 || hetRate >= 0.17) return 'diploid'
+  if (band >= AXIOM.TRIAGE_BAND_DIPLOID || hetRate >= AXIOM.TRIAGE_HET_DIPLOID) return 'diploid'
   if (band > HET_BAND_DIPLOID || hetRate >= HET_RATE_DIPLOID) return 'borderline'
   return 'haploid'
 }

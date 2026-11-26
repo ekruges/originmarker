@@ -37,10 +37,11 @@
  *
  * Bands and the corpus they were fixed on: audit/noise-information-ratio-2026-11-08.txt.
  */
+import { AXIOM } from './platform.ts'
 import type { AB } from './informativity.ts'
 
 /** At or below this, the calls are informative. Not shipped as a positive claim: see the run note. */
-export const INFORMATIVE_MAX = 0.30
+export const INFORMATIVE_MAX = AXIOM.INFORMATIVE_MAX
 /**
  * At or above this, most of the array's homozygous calls are random. The cut the shipped reason
  * fires on.
@@ -57,7 +58,7 @@ export const NO_INFORMATION_MIN = 0.50
 /** A reference whose A/B coding is flipped against the sample reads near 2, not 1. */
 export const FLIPPED_CODING_MIN = 1.5
 /** Below this many shared homozygous markers the ratio is not estimated. */
-export const MIN_SHARED_HOMOZYGOTES = 500
+export const MIN_SHARED_HOMOZYGOTES = AXIOM.MIN_SHARED_HOMOZYGOTES
 
 /** The four counts the ratio needs, over markers homozygous in BOTH arrays. */
 export interface HomTally {

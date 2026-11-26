@@ -20,6 +20,7 @@
  * (audit/CONSULT-calibrated-origin.txt, section 3). The thresholds carry their sources inline. The
  * arithmetic and the guards are computed here and checked in abnormalities.check.ts.
  */
+import { AXIOM } from './platform.ts'
 import type { Material } from './dosageOrigin.ts'
 
 export type AbnormalityClass =
@@ -188,8 +189,8 @@ export const UPD_NO_STRETCH_RATE = 0.32
  * copy-neutral LOH on one window in a hundred of a clean array. The shipped threshold sits above
  * it, and the gap between them is the whole margin this detector has.
  */
-export const CLUSTERED_DROPOUT_DEPLETION = 0.40
-export const CLUSTERED_DROPOUT_RATE = 0.01
+export const CLUSTERED_DROPOUT_DEPLETION = AXIOM.CLUSTERED_DROPOUT_DEPLETION
+export const CLUSTERED_DROPOUT_RATE = AXIOM.CLUSTERED_DROPOUT_RATE
 
 /** Depletion a window must reach before copy-neutral LOH is called, set clear of the above. */
 /**
@@ -199,7 +200,7 @@ export const CLUSTERED_DROPOUT_RATE = 0.01
  * the ratio the test is built on is dominated by counting noise. Set where the relative error of
  * the rate, about 1/sqrt(called x background), stays under 10% for the window sizes this scans at.
  */
-export const LOH_MIN_BACKGROUND_HET = 0.05
+export const LOH_MIN_BACKGROUND_HET = AXIOM.LOH_MIN_BACKGROUND_HET
 
 /**
  * Least expected heterozygotes in a window before its rate is used at all.
@@ -228,7 +229,7 @@ export const LOH_MIN_BACKGROUND_HET = 0.05
  */
 export const LOH_MIN_EXPECTED_HET = 400
 
-export const LOH_DEPLETION = 0.65
+export const LOH_DEPLETION = AXIOM.LOH_DEPLETION
 
 /**
  * Share of deviant autosomes above which NO origin is called, at any confidence.
@@ -244,16 +245,16 @@ export const COMPLEX_DEVIANT_FRACTION = 0.30
  * rather than the genome: `integrity.ts` reports it as a damaged sample, and it is not a `complex`
  * finding.
  */
-export const COMPLEX_CALL_RATE = 0.70
+export const COMPLEX_CALL_RATE = AXIOM.COMPLEX_CALL_RATE
 
 /** Allele-fraction bands a triploid genome occupies, and the one it vacates. */
 export const TRIPLOID_BANDS = [1 / 3, 2 / 3] as const
 export const DIPLOID_BAND = 0.5
-export const PLOIDY_BAND_HALF_WIDTH = 0.08
+export const PLOIDY_BAND_HALF_WIDTH = AXIOM.PLOIDY_BAND_HALF_WIDTH
 /** Occupancy at the two triploid bands, above which a third set is present. */
-export const TRIPLOID_OCCUPANCY = 0.30
+export const TRIPLOID_OCCUPANCY = AXIOM.TRIPLOID_OCCUPANCY
 /** Occupancy at the half band, below which a diploid genome is excluded. */
-export const DIPLOID_VACATED = 0.12
+export const DIPLOID_VACATED = AXIOM.DIPLOID_VACATED
 /** Markers below which the occupancy statistic is not attempted. */
 export const MIN_MARKERS_PLOIDY = 400
 
@@ -324,7 +325,7 @@ export function detectLoh(
   } = {},
 ): Finding[] {
   const need = opts.depletion ?? LOH_DEPLETION
-  const tol = opts.logRTolerance ?? 0.15
+  const tol = opts.logRTolerance ?? AXIOM.LOH_LOGR_TOLERANCE
   // A GENOME THAT IS HOMOZYGOUS BY CONSTRUCTION HAS NO HETEROZYGOSITY TO LOSE, so "copy-neutral
   // loss of heterozygosity" is not a well-defined event in it and every window is a candidate.
   // This is the first of two guards and the decisive one where the caller knows the zygosity.
@@ -482,7 +483,7 @@ export function runsOfHomozygosity(
   markers: readonly { chrom: string; pos: number; het: boolean }[],
   opts: { tolerance?: number; minMarkers?: number; chromEndBp?: Map<string, number> } = {},
 ): RunOfHomozygosity[] {
-  const tol = opts.tolerance ?? 0.05
+  const tol = opts.tolerance ?? AXIOM.ROH_TOLERANCE
   const minMarkers = opts.minMarkers ?? 100
   const byChrom = new Map<string, { pos: number; het: boolean }[]>()
   for (const m of markers) {
@@ -642,7 +643,7 @@ export type { Material }
  * the replicates. Siblings from the same two parents sit far below, which is what makes this
  * separable without asking the user to label anything.
  */
-export const SAME_EMBRYO_AGREEMENT = 0.90
+export const SAME_EMBRYO_AGREEMENT = AXIOM.SAME_EMBRYO_AGREEMENT
 
 /**
  * Group arrays into embryos by genotype concordance, so nobody has to declare the grouping.

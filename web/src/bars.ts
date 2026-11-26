@@ -332,6 +332,76 @@ export const NOT_BARS: Readonly<Record<string, string>> = {
   'untransmitted.ts:BAND_SPH_HIGH': 'a band centre under the other hypothesis',
 }
 
+/**
+ * Named constants of the scoring code that hold on any chip: significance levels and posterior cuts,
+ * model values (band centres, one third and two thirds), lengths in base pairs, counts of chromosomes
+ * or draws, published figures, numerical guards, and values derived from other constants. A number
+ * that is a fact about the chip is a field of the chip profile (platform.ts) instead.
+ */
+export const PHYSICS: readonly string[] = [
+  'otherParentLoss.ts:EDGE_DROP',
+  'sisterGain.ts:WINDOW_BP', 'sisterGain.ts:MIN_REFERENCE_CHROMS', 'sisterGain.ts:MIN_NULL_RUNS',
+  'sisterGain.ts:MIN_INTERVAL_WINDOWS', 'sisterGain.ts:MAX_RUN_WINDOWS', 'sisterGain.ts:SISTER_Z',
+  'platform.ts:KNOWN_SHARE_MIN', 'originPosterior.ts:BAND_F_MIN', 'originPosterior.ts:BAND_A_MIN',
+  'originPosterior.ts:BAND_B_MIN', 'originPosterior.ts:BAND_C_MIN',
+  'originPosterior.ts:VETO_MAX_F', 'originPosterior.ts:VETO_DIRECTION_Z',
+  'originPosterior.ts:MAX_CLASS_PRIOR', 'dosageOrigin.ts:WINDOW_LO', 'dosageOrigin.ts:WINDOW_HI',
+  'dosageOrigin.ts:Z_DETECT', 'parentage.ts:ABSENCE_MARGIN', 'parentage.ts:HET_BAND_LO',
+  'parentage.ts:HET_BAND_HI', 'parentage.ts:GT_FALLBACK_HAPLOID_MAX',
+  'parentage.ts:GT_FALLBACK_DIPLOID_MIN', 'parentage.ts:OFF_POLE_LO', 'parentage.ts:OFF_POLE_HI',
+  'parentage.ts:ONE_EXTRA_COPY_MAX', 'parentage.ts:OFF_POLE_MIN_REFERENCE',
+  'parentage.ts:GAIN_GROUP_MIN', 'stage.ts:ALLELE_PLOIDY_MIN_STATED',
+  'oneParentState.ts:COMMON_ALLELE_MIN', 'oneParentState.ts:NORMAL_MAJORITY_MIN',
+  'oneParentOrigin.ts:CALL_POSTERIOR', 'oneParentOrigin.ts:HALF_EVIDENCE',
+  'oneParentOrigin.ts:MAX_REGION_HET', 'informationRatio.ts:NO_INFORMATION_MIN',
+  'informationRatio.ts:FLIPPED_CODING_MIN', 'features.ts:MIN_PERMUTATIONS',
+  'features.ts:DEFAULT_PERMUTATIONS', 'features.ts:MIN_REGIONS', 'features.ts:HIT_NAMES',
+  'features.ts:MAX_FEATURE_SPAN', 'segments.ts:GAIN_SHIFT_FRACTION',
+  'segments.ts:SEGMENT_GAIN_SHIFT', 'segments.ts:RECIPROCAL_OVERLAP',
+  'segments.ts:MIN_SEGMENT_SPAN_BP', 'segments.ts:MIN_GAIN_SPAN_BP', 'comparison.ts:ALPHA',
+  'comparison.ts:REGION_JOIN_BP', 'comparison.ts:RELATED_MIN_FOLD',
+  'abnormalities.ts:LCSH_REPORT_MB', 'abnormalities.ts:UPD_NO_STRETCH_RATE',
+  'abnormalities.ts:COMPLEX_DEVIANT_FRACTION', 'abnormalities.ts:DIPLOID_BAND',
+  'abnormalities.ts:CONSANGUINITY_CHROMOSOMES', 'abnormalities.ts:TRIPLOID_LOADED_TWO_THIRDS',
+  'abnormalities.ts:TRIPLOID_LOADED_ONE_THIRD', 'gainOrigin.ts:SHARE_MARGIN',
+  'gainOrigin.ts:EXPECTED_SEPARATION', 'gainOrigin.ts:HETERO_MULTIPLE',
+  'gainOrigin.ts:ALLELE_GAIN_MIN_REFERENCE', 'gainOrigin.ts:PAIR_DIRECTION_P',
+  'scoreSample.ts:BIPARENTAL_AUTOSOMES_MIN', 'parentGenome.ts:CARRY_Z',
+  'parentGenome.ts:PRESENT_MIN', 'parentGenome.ts:ENRICHMENT_MIN', 'parentGenome.ts:ABSENT_MIN',
+  'motherFromRun.ts:WINDOW_BP', 'motherFromRun.ts:SHARED_COPY_K', 'motherFromRun.ts:POSTERIOR_MIN',
+  'motherFromRun.ts:MIN_DRAWS', 'motherFromRun.ts:P_MAX', 'otherParentLoss.ts:OTHER_MIN_SPAN_BP',
+  'otherParentLoss.ts:SAME_GENOME_SHARE', 'otherParentLoss.ts:MIN_BLOCKS',
+  'otherParentLoss.ts:CHI2_MEDIAN', 'untransmitted.ts:BAND_BPH', 'untransmitted.ts:BAND_SPH_LOW',
+  'untransmitted.ts:BAND_SPH_HIGH', 'sexing.ts:FLOOR_STRIDE', 'sexing.ts:LRR_STRIDE',
+  'inferredArray.ts:MARK_BYTES', 'siblingOrigin.ts:PHI_WALL',
+  'siblingOrigin.ts:SISTER_CALL_POSTERIOR', 'siblingOrigin.ts:MIN_SIBLINGS',
+  'timing.ts:SAME_BREAK_BP', 'partLost.ts:RESTATED_SHARE',
+]
+
+/**
+ * Named constants that can be measured on the loaded arrays (a marker count from a length and the
+ * file's density, a cut fitted on the array's own null), holding the value measured on the proven
+ * chip until that measure is shown to give the same value on it.
+ */
+export const MEASURED_ON_ARRAY: readonly string[] = [
+  'sisterGain.ts:MIN_WINDOW_MARKERS', 'parentage.ts:CHROM_MIN_MARKERS', 'parentage.ts:MOSAIC_Z',
+  'parentage.ts:OFF_POLE_MIN_MARKERS', 'oneParentState.ts:MIN_SHARE_MARKERS',
+  'oneParentOrigin.ts:REGION_MIN_MARKERS', 'obligateHet.ts:MIN_INFORMATIVE',
+  'segments.ts:MIN_SEGMENT_MARKERS', 'segments.ts:NULL_FLOOR',
+  'segments.ts:GAIN_NOMINATION_QUANTILE', 'refine.ts:SEARCH_RADIUS',
+  'refine.ts:MIN_INTERVAL_MARKERS', 'abnormalities.ts:LOH_MIN_EXPECTED_HET',
+  'abnormalities.ts:MIN_MARKERS_PLOIDY', 'abnormalities.ts:LOH_SEGMENT_MARKERS',
+  'abnormalities.ts:MIN_MARKERS_TRIPLOID_ORIGIN', 'gainOrigin.ts:MIN_INFORMATIVE_DEFAULT',
+  'gainOrigin.ts:MIN_INFORMATIVE_TROPHECTODERM', 'gainOrigin.ts:MIN_INFORMATIVE_BULK',
+  'gainOrigin.ts:ALLELE_GAIN_Z', 'gainOrigin.ts:ONE_PARENT_ORIENT_Z',
+  'gainOrigin.ts:ALLELE_GAIN_MIN_INFORMATIVE', 'gainOrigin.ts:ALLELE_GAIN_LRR_Z',
+  'parentGenome.ts:MIN_CARRY_MARKERS', 'otherParentLoss.ts:BLOCK_MARKERS',
+  'otherParentLoss.ts:NOISE_FLOOR', 'otherParentLoss.ts:MIN_FIT_MARKERS',
+  'otherParentLoss.ts:MIN_HET_MARKERS', 'otherParentLoss.ts:MIN_OPP_CALLS',
+  'untransmitted.ts:MIN_MARKERS_MECHANISM', 'siblingOrigin.ts:SISTER_MIN_MARKERS',
+  'partLost.ts:REST_MIN_MARKERS',
+]
+
 export const BARS: readonly Bar[] = SPECS.map(([file, name, says, need, unit]) => {
   const value = MODULES[file]?.[name]
   if (typeof value !== 'number') throw new Error(`the registry: ${file} exports no number ${name}`)

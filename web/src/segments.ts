@@ -30,6 +30,7 @@
  *
  * Self-check:  node src/segments.check.ts
  */
+import { AXIOM } from './platform.ts'
 import {
   isAutosome, OFF_POLE_LO, OFF_POLE_HI, offPoleAgainst, keepsOffPole, ONE_EXTRA_COPY_MAX,
 } from './parentage.ts'
@@ -88,7 +89,7 @@ export const NULL_FLOOR = 0.002
  * cohort. A segment scoring just over it is a weak finding and the score is reported beside every
  * one so that reads as what it is.
  */
-export const SEGMENT_LRT = 250
+export const SEGMENT_LRT = AXIOM.SEGMENT_LRT
 
 /**
  * Intensity shift a COPY-NUMBER segment must carry, in log2, on top of its call-rate elevation.
@@ -105,7 +106,7 @@ export const SEGMENT_LRT = 250
  *
  * The sign then gives the direction, exactly as for whole chromosomes.
  */
-export const SEGMENT_LRR_SHIFT = 1.0
+export const SEGMENT_LRR_SHIFT = AXIOM.SEGMENT_LRR_SHIFT
 
 /**
  * The gain gate, as a fraction of the loss gate.

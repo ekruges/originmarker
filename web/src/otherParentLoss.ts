@@ -36,6 +36,7 @@
  *
  * Self-check:  node src/otherParentLoss.check.ts
  */
+import { AXIOM } from './platform.ts'
 import { median } from './intensityNull.ts'
 import { ABSENT_PARENT_OPP_MIN } from './obligateHet.ts'
 import { LR_DROP } from './refine.ts'
@@ -65,7 +66,7 @@ export interface OtherRates {
 }
 
 /** Divided score a run must reach. */
-export const OTHER_LRT = 15
+export const OTHER_LRT = AXIOM.OTHER_LRT
 /**
  * Shortest run reported. Under it, a haplotype two unrelated parents share reads the same, and
  * nothing in one parent's alleles separates the two. A shorter run that passes every other test is

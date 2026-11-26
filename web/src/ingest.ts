@@ -26,8 +26,8 @@ import { CHROM_LEN, GAPS, type Build } from './buildref.ts'
 import { CALL_RATE_FLOOR, CHROM_MIN_MARKERS, HET_BAND_HI, HET_BAND_LO, isAutosome } from './parentage.ts'
 
 /** Call rate at or over which a sample's calls are usable without remark; under it, marginal. */
-export const CALL_RATE_USABLE = 0.75
-import { COLUMN_NAMES, REQUIRED_COLUMNS, SIGNAL_COLUMNS, matches } from './platform.ts'
+export const CALL_RATE_USABLE = AXIOM.CALL_RATE_USABLE
+import { AXIOM, COLUMN_NAMES, REQUIRED_COLUMNS, SIGNAL_COLUMNS, matches } from './platform.ts'
 
 export type { Build }
 
@@ -278,7 +278,7 @@ export function callSex(byChrom: Map<string, ChromStats>): { sex: Sex; ratio: nu
   // ratio sits near 0.02; a female runs 0.7-0.8. The wide gap is deliberate: anything between is
   // a candidate chrX abnormality, a pooled file or contamination, each a finding rather than a
   // female with noise.
-  return { sex: ratio < 0.15 ? 'male' : ratio > 0.55 ? 'female' : 'ambiguous', ratio }
+  return { sex: ratio < AXIOM.SEX_RATIO_MALE_MAX ? 'male' : ratio > AXIOM.SEX_RATIO_FEMALE_MIN ? 'female' : 'ambiguous', ratio }
 }
 
 /**
@@ -289,7 +289,7 @@ export function callSex(byChrom: Map<string, ChromStats>): { sex: Sex; ratio: nu
  * Thermo publishes only inequalities (">900,000") for the rest of the range.
  */
 export function detectProduct(n: number, idPrefix: string): string {
-  if (idPrefix === 'AX-' && n >= 820_000 && n <= 826_500) return 'UK Biobank Axiom Array'
+  if (idPrefix === AXIOM.ID_PREFIX && n >= AXIOM.MARKERS_MIN && n <= AXIOM.MARKERS_MAX) return 'UK Biobank Axiom Array'
   if (idPrefix === 'AX-') return `Axiom array, product unidentified (${n} markers)`
   if (idPrefix === 'rs') return `Illumina or generic rsID panel (${n} markers)`
   if (idPrefix === 'cg' || idPrefix === 'ch') return 'REJECT: methylation array, not genotyping'
@@ -442,7 +442,7 @@ export function gates(p: SampleProfile, inferred = false, role: 'parent' | 'samp
         : 'below 60%: excluded (Natesan 2014, the only published threshold measured on amplified material)')
       : cr < CALL_RATE_USABLE
         ? 'between 60% and 75%: below the published usable band, interpret with care'
-        : cr > 0.97
+        : cr > AXIOM.VENDOR_CALL_RATE
           ? 'inside the vendor bulk-DNA band'
           : 'inside the 75-95% amplified usable band; the Axiom vendor gate of 97% would reject this '
             + 'sample, and that gate was established on unamplified bulk DNA',
@@ -474,11 +474,11 @@ export function gates(p: SampleProfile, inferred = false, role: 'parent' | 'samp
     // sites, so this reads zero on every one of them, and excluding on it stopped the Germline
     // handoff before a single call was made. The signature it is looking for is a property of a
     // fertilised genome, and a reconstruction is not one.
-    verdict: p.hetRate < 0.02 && !inferred ? 'exclude' : 'report_only',
+    verdict: p.hetRate < AXIOM.HET_RATE_MIN && !inferred ? 'exclude' : 'report_only',
     detail: inferred
       ? 'not applicable: a reconstructed reference carries only the homozygous sites its products '
         + 'agree on, so its heterozygosity is zero by construction and says nothing about a genome'
-      : p.hetRate < 0.02
+      : p.hetRate < AXIOM.HET_RATE_MIN
         ? 'heterozygosity near zero genome-wide: candidate abnormal fertilisation or failed genome '
           + 'unification (Turocy 2026 excluded such samples). The published criterion is qualitative '
           + 'and embryo-clustered, which a single unlabelled sample cannot reproduce.'
@@ -497,7 +497,7 @@ export function gates(p: SampleProfile, inferred = false, role: 'parent' | 'samp
     .map(([c, s2]) => [c, s2.het / s2.called] as const)
   const worst = perChrom.reduce<readonly [string, number]>(
     (a, b) => (b[1] > a[1] ? b : a), ['', 0])
-  if (perChrom.length && worst[1] > 0.50) {
+  if (perChrom.length && worst[1] > AXIOM.CHROM_HET_RATE_MAX) {
     out.push({
       name: 'heterozygosity plausible, per chromosome',
       value: worst[1],
@@ -514,11 +514,11 @@ export function gates(p: SampleProfile, inferred = false, role: 'parent' | 'samp
   out.push({
     name: 'heterozygosity plausible',
     value: p.hetRate,
-    verdict: p.hetRate > 0.50 ? 'exclude' : p.hetRate > 0.40 ? 'marginal' : 'usable',
-    detail: p.hetRate > 0.50
+    verdict: p.hetRate > AXIOM.HET_RATE_MAX ? 'exclude' : p.hetRate > AXIOM.HET_RATE_MARGINAL ? 'marginal' : 'usable',
+    detail: p.hetRate > AXIOM.HET_RATE_MAX
       ? `heterozygosity ${(100 * p.hetRate).toFixed(1)}% is not attainable by a diploid genome: `
         + 'spurious heterozygous calls, contamination, or a chimeric sample. Excluded.'
-      : p.hetRate > 0.40
+      : p.hetRate > AXIOM.HET_RATE_MARGINAL
         ? `heterozygosity ${(100 * p.hetRate).toFixed(1)}% is above the plausible range for a `
           + 'single diploid genome on this array; treat allelic calls with suspicion'
         : 'within the plausible range for one diploid genome',
@@ -800,7 +800,7 @@ export interface RelatednessCall {
 }
 
 /** READv2 refuses below this many expected mismatches, and so does this. */
-const DEGREE_CALL_FLOOR = 10_000
+const DEGREE_CALL_FLOOR = AXIOM.DEGREE_CALL_FLOOR
 
 /**
  * Maximum fitted-dropout difference between two samples before the degree call is refused.
@@ -810,7 +810,7 @@ const DEGREE_CALL_FLOOR = 10_000
  * as well, which was supposed to be the dropout-robust statistic. 0.05 keeps the comparison to
  * pairs whose chemistry is genuinely comparable.
  */
-const DROPOUT_MISMATCH_CEILING = 0.05
+const DROPOUT_MISMATCH_CEILING = AXIOM.DROPOUT_MISMATCH_CEILING
 
 /**
  * Per-window IBS0 dispersion above which a pair has mixed IBD states and is therefore not
@@ -827,7 +827,7 @@ const DROPOUT_MISMATCH_CEILING = 0.05
  * dispersion is always reported so a caller can compare pairs within their own cohort rather
  * than rely on this constant.
  */
-const SIBLING_DISPERSION = 0.045
+const SIBLING_DISPERSION = AXIOM.SIBLING_DISPERSION
 
 /**
  * Compare two samples. Verification only.
@@ -878,13 +878,13 @@ export function assessRelatedness(
     windows: perWindow.length,
   }
 
-  if (coCalled < 1_000) {
+  if (coCalled < AXIOM.CO_CALLED_MIN) {
     return { ...base, relationship: 'indeterminate', note: `only ${coCalled} co-called markers` }
   }
   // Excluded before any role logic, or a duplicate reads as a first-degree relative. 0.90, not
   // 0.99: real replicates of the same bulk DNA concord at 95.8%, while a parent-offspring pair on
   // the same data concords at 54.9%.
-  if (concordance > 0.90 && rate < 0.02) {
+  if (concordance > AXIOM.CONCORDANCE_MIN && rate < AXIOM.DISCORDANCE_MAX) {
     return { ...base, relationship: 'same_individual',
              note: `concordance ${(100 * concordance).toFixed(2)}% with essentially no opposite `
                + 'homozygotes: the same individual, a replicate, or monozygotic twins' }

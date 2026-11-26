@@ -64,6 +64,7 @@
  * fraction ceiling, but NOISE CARRIES TRUE GAINS ABOVE IT, so gating there demotes zero rows and
  * catches zero errors. That is the identifiability limit, confirmed rather than assumed.
  */
+import { AXIOM } from './platform.ts'
 import type { Material } from './dosageOrigin.ts'
 
 /** The three copy-number states an event can be, which is what decides how the sign reads. */
@@ -273,7 +274,6 @@ export type MeasuredBand = Exclude<Band, 'F'>
  * back to the code that produced it. It expects the tab-separated probe export, not the
  * comma-separated GEO one, so re-running it needs the matching format.
  */
-const F_SERIES = 'the band measurement on real arrays of this platform'
 
 /**
  * Band accuracy per material, PAIRED WITH THE PRODUCER THAT MAKES IT, or with nothing.
@@ -297,12 +297,7 @@ const F_SERIES = 'the band measurement on real arrays of this platform'
  * graded rows to score a band against. An unproduced cell resolves to NaN in BAND_ACCURACY below,
  * which is the honest state, not a placeholder waiting for a guess.
  */
-const DELIVERED: Record<Material, Record<MeasuredBand, readonly [number, string | null]>> = {
-  bulk: { A: [0.9972, null], B: [0.9599, null], C: [0.8375, null], D: [0.6038, null] },
-  'esc-single': { A: [0.9980, null], B: [0.9481, null], C: [0.8219, null], D: [0.5824, F_SERIES] },
-  trophectoderm: { A: [0.9952, null], B: [0.9491, null], C: [0.8138, null], D: [0.6510, F_SERIES] },
-  blastomere: { A: [0.9971, null], B: [0.9448, null], C: [0.8128, null], D: [0.6775, F_SERIES] },
-}
+const DELIVERED: Record<Material, Record<MeasuredBand, readonly [number, string | null]>> = AXIOM.DELIVERED
 
 const mapCells = <T>(f: (cell: readonly [number, string | null]) => T) =>
   Object.fromEntries(Object.entries(DELIVERED).map(([m, row]) =>
@@ -358,11 +353,7 @@ export const BAND_ACCURACY: Record<Material, Record<MeasuredBand, number>> =
  * Kept out of BAND_ACCURACY, as before, because a number meaning "this is a coin flip" does not
  * belong in a column of numbers meaning "this is how often it is right".
  */
-export const BAND_F_AT_CHANCE: Partial<Record<Material, number>> = {
-  'esc-single': 0.5257,
-  trophectoderm: 0.5088,
-  blastomere: 0.5557,
-}
+export const BAND_F_AT_CHANCE: Partial<Record<Material, number>> = AXIOM.BAND_F_AT_CHANCE
 
 // ---------------------------------------------------------------------------------------------
 // The one cell where a number is still withheld.

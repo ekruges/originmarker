@@ -30,6 +30,7 @@
  * this platform, and are inherited rather than re-derived. That distinction is kept explicit
  * because the two carry different warranties.
  */
+import { AXIOM } from './platform.ts'
 import type { AB } from './informativity.ts'
 
 /**
@@ -38,10 +39,7 @@ import type { AB } from './informativity.ts'
  * The blastomere entry is the reason this module exists: the obligate-het channel has no floor
  * there at all, in either parent configuration.
  */
-export const F80_UNTRANSMITTED = {
-  onePparent: { bulk: 0.040, 'esc-single': 0.313, trophectoderm: 0.442, blastomere: NaN },
-  twoParents: { bulk: 0.036, 'esc-single': 0.232, trophectoderm: 0.186, blastomere: 0.628 },
-} as const
+export const F80_UNTRANSMITTED = AXIOM.F80_UNTRANSMITTED
 
 /** Measured advantage over the obligate-het channel, for reporting rather than for computing. */
 export const SNR_GAIN_RANGE = [1.40, 1.98] as const
@@ -169,7 +167,7 @@ export const BAND_BPH = 2 / 3
 export const BAND_SPH_LOW = 1 / 3
 export const BAND_SPH_HIGH = 1.0
 /** Half-width around a band centre. Wide, since only the OCCUPANCY has to be right. */
-export const TRISOMY_BAND_HALF_WIDTH = 0.12
+export const TRISOMY_BAND_HALF_WIDTH = AXIOM.TRISOMY_BAND_HALF_WIDTH
 /** Markers below which the occupancy statistic is not attempted. AUC reaches 1.000 from here. */
 export const MIN_MARKERS_MECHANISM = 400
 
