@@ -26,7 +26,8 @@
  *
  * `genomeVerdicts` holds the loaded parent's genome-wide verdict and, with both parents, the
  * mother's, read as the page reads it; `changes` holds each printed change as the result card lists
- * it, with its band and the second test's verdict over it (pageSays.ts).
+ * it, with its band, the second test's verdict over it (pageSays.ts) and its printed interval text,
+ * null where the piece prints its window edges.
  *
  * `copyReference` is the result's own. Where the row names other arrays of its run, `sisterGains` is
  * the page's sister reading (sisterGain.ts) over this array and those others, each other scored as
@@ -339,7 +340,8 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
     genomeVerdicts: { loaded: res.verdict ?? null, mother: maternal?.verdict ?? null },
     // Each printed change with the band it carries and the second test's verdict over it.
     changes: pageSays.defectsForResult(res).map((d: any) => ({ chrom: d.chrom, start: d.startBp, end: d.endBp,
-      kind: d.kind, origin: d.origin, step: d.step ?? null, band: d.band ?? null, second: d.second?.verdict ?? null })),
+      kind: d.kind, origin: d.origin, step: d.step ?? null, band: d.band ?? null, second: d.second?.verdict ?? null,
+      interval: d.interval ?? null })),
     ...(res.motherFromRun ? { motherFromRun: { ...res.motherFromRun,
       drawArrays: res.motherFromRun.drawArrays.map((i: number) => run[i]) } } : {}),
     copyReference: res.copyReference ?? null,

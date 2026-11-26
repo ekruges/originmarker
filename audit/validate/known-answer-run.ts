@@ -120,7 +120,7 @@ async function scoreRows(rs: readonly Row[], pat: any, mat: any, role: string, n
     sibs: [], sampleName: name, log: () => {} } as never) as any
 }
 const changesOf = (res: any) => pageSays.defectsForResult(res).map((d: any) => ({ chrom: d.chrom, start: d.startBp,
-  end: d.endBp, kind: d.kind, origin: d.origin, step: d.step ?? null }))
+  end: d.endBp, kind: d.kind, origin: d.origin, step: d.step ?? null, interval: d.interval ?? null }))
 const chromOf = (res: any, c: string) => {
   const x = (res.chroms ?? []).find((y: any) => y.chrom === c)
   return x ? { aneuploidy: x.aneuploidy ?? '', lostParent: x.lostParent ?? '', lrrShift: x.lrrShift ?? null,
