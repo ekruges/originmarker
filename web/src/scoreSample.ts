@@ -49,7 +49,7 @@ import { accumulateSex, emptySex, sexCall, type SexCall, type SexTally } from '.
 import type { InferredBanner } from './inferredArray.ts'
 import { callSexChromosomes } from './sexChromosome.ts'
 import { sexMaterial } from './sexMaterial.ts'
-import { AXIOM, PROVEN_CHIP_GENOTYPES_Y } from './platform.ts'
+import { CHIP, PROVEN_CHIP_GENOTYPES_Y } from './platform.ts'
 import { reconcileParentSex } from './parentSanity.ts'
 import {
   relate, OPPOSITE_HOM_MAX, relatednessAssessable, REL,
@@ -2634,7 +2634,7 @@ export async function scoreSample(input: {
       // Dropout comes from the inferred stage. A failed array carries no usable figure
       // rather than a flattering one, so it gets the most conservative dropout measured
       // on any stage instead of NaN, which would silently void every likelihood below.
-      const ado = Number.isFinite(result.stage!.dropout) ? result.stage!.dropout : AXIOM.DEFAULT_DROPOUT
+      const ado = Number.isFinite(result.stage!.dropout) ? result.stage!.dropout : CHIP.DEFAULT_DROPOUT
       const c = callOneParentOrigin(pairs as never, ado)
       if (!mat) {
         // ARM (b). With one array the parent used to be left unnamed, because the only statistic

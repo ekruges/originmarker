@@ -64,7 +64,7 @@
  * fraction ceiling, but NOISE CARRIES TRUE GAINS ABOVE IT, so gating there demotes zero rows and
  * catches zero errors. That is the identifiability limit, confirmed rather than assumed.
  */
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import type { Material } from './dosageOrigin.ts'
 
 /** The three copy-number states an event can be, which is what decides how the sign reads. */
@@ -297,7 +297,7 @@ export type MeasuredBand = Exclude<Band, 'F'>
  * graded rows to score a band against. An unproduced cell resolves to NaN in BAND_ACCURACY below,
  * which is the honest state, not a placeholder waiting for a guess.
  */
-const DELIVERED: Record<Material, Record<MeasuredBand, readonly [number, string | null]>> = AXIOM.DELIVERED
+let DELIVERED: Record<Material, Record<MeasuredBand, readonly [number, string | null]>> = CHIP.DELIVERED
 
 const mapCells = <T>(f: (cell: readonly [number, string | null]) => T) =>
   Object.fromEntries(Object.entries(DELIVERED).map(([m, row]) =>
@@ -310,7 +310,7 @@ const mapCells = <T>(f: (cell: readonly [number, string | null]) => T) =>
  * Exported so a caller that wants to show a number can be required to show where it came from, and
  * so a reader auditing the table does not have to take a docstring's word for which half is which.
  */
-export const BAND_ACCURACY_PROVENANCE: Record<Material, Record<MeasuredBand, string | null>> =
+export let BAND_ACCURACY_PROVENANCE: Record<Material, Record<MeasuredBand, string | null>> =
   mapCells(([, producer]) => producer)
 
 /**
@@ -322,7 +322,7 @@ export const BAND_ACCURACY_PROVENANCE: Record<Material, Record<MeasuredBand, str
  * that legitimately wants the delivered value must go through BAND_ACCURACY_PROVENANCE first and
  * find the null, which is exactly the check that was missing.
  */
-export const BAND_ACCURACY: Record<Material, Record<MeasuredBand, number>> =
+export let BAND_ACCURACY: Record<Material, Record<MeasuredBand, number>> =
   mapCells(([acc, producer]) => (producer ? acc : NaN))
 
 /**
@@ -353,7 +353,7 @@ export const BAND_ACCURACY: Record<Material, Record<MeasuredBand, number>> =
  * Kept out of BAND_ACCURACY, as before, because a number meaning "this is a coin flip" does not
  * belong in a column of numbers meaning "this is how often it is right".
  */
-export const BAND_F_AT_CHANCE: Partial<Record<Material, number>> = AXIOM.BAND_F_AT_CHANCE
+export let BAND_F_AT_CHANCE: Partial<Record<Material, number>> = CHIP.BAND_F_AT_CHANCE
 
 // ---------------------------------------------------------------------------------------------
 // The one cell where a number is still withheld.
@@ -720,3 +720,11 @@ export const SATURATING_CHANNEL_NOTE =
   'this channel\'s posterior saturates, so the band is the meaningful output and the digits are '
   + 'not: the same number is returned across a wide range of evidence. It is capped below the top '
   + 'band and reported as uncalibrated for that reason'
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  DELIVERED = p.DELIVERED
+  BAND_ACCURACY_PROVENANCE = mapCells(([, producer]) => producer)
+  BAND_ACCURACY = mapCells(([acc, producer]) => (producer ? acc : NaN))
+  BAND_F_AT_CHANCE = p.BAND_F_AT_CHANCE
+})

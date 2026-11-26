@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { BARS, NOT_BARS, PHYSICS, SAMPLE_SIZE, MEASURED_ON_ARRAY, barValue, barsApplied, barIn } from './bars.ts'
-import { AXIOM } from './platform.ts'
+import { AXIOM, useChip } from './platform.ts'
 
 const dir = new URL('./', import.meta.url).pathname
 const closure = new Set<string>()
@@ -20,10 +20,10 @@ while (stack.length) {
   for (const m of readFileSync(dir + f, 'utf8').matchAll(/from '\.\/([\w.]+?)(?:\.ts)?'/g)) stack.push(`${m[1]}.ts`)
 }
 
-const DECL = /^(export )?const ([A-Z][A-Z0-9_]*)\s*(?::\s*[A-Za-z.]+\s*)?=\s*(.*?)\s*(?:\/\/.*)?$/
+const DECL = /^(export )?(?:const|let) ([A-Z][A-Z0-9_]*)\s*(?::\s*[A-Za-z.]+\s*)?=\s*(.*?)\s*(?:\/\/.*)?$/
 const VALUE = /^(?:[\d_]+(?:\.\d+)?(?:e[-+]?\d+)?|[A-Z][A-Z0-9_]*|Math\.\w+|[-+*/()\s])+$/
-/** A constant that reads its value from the chip profile: `NAME = AXIOM.FIELD`. */
-const CHIP = /^AXIOM\.[A-Z][A-Z0-9_]*$/
+/** A constant that reads its value from the chip profile: `NAME = CHIP.FIELD`. */
+const CHIP = /^CHIP\.[A-Z][A-Z0-9_]*$/
 const raw: { file: string; name: string; value: string }[] = []
 for (const file of closure) {
   for (const line of readFileSync(dir + file, 'utf8').split('\n')) {
@@ -35,7 +35,7 @@ for (const file of closure) {
 }
 // A bare name counts only where it names another constant found here: an alias of a number.
 const numeric = new Set(raw.filter((c) => !CHIP.test(c.value) && /[\d(*/+-]/.test(c.value) || /Math\./.test(c.value)).map((c) => c.name))
-const isChipNumber = (v: string) => CHIP.test(v) && typeof (AXIOM as Record<string, unknown>)[v.slice('AXIOM.'.length)] === 'number'
+const isChipNumber = (v: string) => CHIP.test(v) && typeof (AXIOM as Record<string, unknown>)[v.slice('CHIP.'.length)] === 'number'
 const chipNamed = new Set(raw.filter((c) => isChipNumber(c.value)).map((c) => c.name))
 const found = raw.filter((c) => numeric.has(c.name) || numeric.has(c.value) || isChipNumber(c.value) || chipNamed.has(c.value))
 const key = (c: { file: string; name: string }) => `${c.file}:${c.name}`
@@ -89,7 +89,7 @@ const key = (c: { file: string; name: string }) => `${c.file}:${c.name}`
   const both = all.filter((k, i) => all.indexOf(k) !== i)
   assert.deepEqual(both, [], `in two bins: ${both.join(', ')}`)
   const fields = new Set(Object.keys(AXIOM))
-  const noField = chip.filter((c) => !fields.has(c.value.slice('AXIOM.'.length))).map(key)
+  const noField = chip.filter((c) => !fields.has(c.value.slice('CHIP.'.length))).map(key)
   assert.deepEqual(noField, [], `constants naming a profile field that does not exist: ${noField.join(', ')}`)
   console.log(`${chip.length} constants read the profile, ${PHYSICS.length} physics, ${SAMPLE_SIZE.length} sample sizes, ${MEASURED_ON_ARRAY.length} lengths in markers`)
 }
@@ -134,10 +134,51 @@ const key = (c: { file: string; name: string }) => `${c.file}:${c.name}`
   const read = new Set<string>()
   for (const f of readdirSync(dir)) {
     if (!/\.tsx?$/.test(f) || f.endsWith('.check.ts') || f === 'platform.ts') continue
-    for (const m of readFileSync(dir + f, 'utf8').matchAll(/\bAXIOM\.([A-Z][A-Z0-9_]*)/g)) read.add(m[1])
+    for (const m of readFileSync(dir + f, 'utf8').matchAll(/\b(?:CHIP|p)\.([A-Z][A-Z0-9_]*)/g)) read.add(m[1])
   }
   const unread = Object.keys(AXIOM).filter((k) => !read.has(k))
   assert.deepEqual(unread, [], `profile fields no module reads: ${unread.join(', ')}`)
+}
+
+// ---------------------------------------------------------------- the profile follows the run's chip
+// Every constant that names a profile field is set again when the run's chip changes, and so is every
+// value derived from one, so a second chip's run reads none of the proven chip's numbers.
+{
+  const scaled = Object.fromEntries(Object.entries(AXIOM).map(([k, v]) => [k, typeof v === 'number' ? v * 1.37 + 0.011 : v])) as typeof AXIOM
+  const mods: Record<string, Record<string, unknown>> = {}
+  for (const f of closure) mods[f] = await import(dir + f)
+  useChip(scaled)
+  try {
+    // An exported constant is read back; one the module keeps to itself is read from its setter.
+    const follows = (c: { file: string; name: string; value: string }) => (c.name in mods[c.file]
+      ? mods[c.file][c.name] === (scaled as Record<string, unknown>)[c.value.slice('CHIP.'.length)]
+      : readFileSync(dir + c.file, 'utf8').includes(`  ${c.name} = p.${c.value.slice('CHIP.'.length)}\n`))
+    const stale = found.filter((c) => isChipNumber(c.value) && !follows(c)).map(key)
+    assert.deepEqual(stale, [], `constants that do not follow the run's chip: ${stale.join(', ')}`)
+    assert.equal(mods['oneParentOrigin.ts'].MAX_REGION_HET, scaled.DEFAULT_Q + scaled.DROPIN_CEILING)
+    assert.equal(mods['otherParentLoss.ts'].EDGE_DROP, scaled.LR_DROP)
+    assert.equal(mods['segments.ts'].SEGMENT_GAIN_SHIFT, scaled.SEGMENT_LRR_SHIFT * (Math.log2(3) - 1))
+    assert.notEqual(barsApplied({ parents: 0, run: false, comparison: false }).find((b) => b.name === 'HAPLOID_MAX_HET')?.value, AXIOM.HAPLOID_MAX_HET, 'the bars printed follow the chip')
+  } finally { useChip(AXIOM) }
+  assert.equal(barsApplied({ parents: 0, run: false, comparison: false }).find((b) => b.name === 'HAPLOID_MAX_HET')?.value, AXIOM.HAPLOID_MAX_HET)
+  // A value computed once, at load, from a chip constant would not follow: none is left.
+  const names = found.filter((c) => isChipNumber(c.value)).map((c) => c.name).join('|')
+  const atLoad = new RegExp(`^(?:export )?const [A-Za-z_0-9]+[^=]*=[^>]*\\b(?:${names})\\b`)
+  const fixed: string[] = []
+  for (const f of closure) readFileSync(dir + f, 'utf8').split('\n').forEach((l, i) => { if (atLoad.test(l) && !/=>/.test(l)) fixed.push(`${f}:${i + 1}`) })
+  assert.deepEqual(fixed, [], `values computed at load from a chip constant: ${fixed.join(', ')}`)
+  // A profile read kept in a const (a table or a name) is read once: every one is a let the module's
+  // onChip sets again.
+  const once: string[] = []
+  for (const f of readdirSync(dir)) {
+    if (!/\.tsx?$/.test(f) || f.endsWith('.check.ts') || f === 'platform.ts') continue
+    const src = readFileSync(dir + f, 'utf8')
+    src.split('\n').forEach((l, i) => {
+      const m = /^(?:export )?(const|let) ([A-Za-z_0-9]+)[^=]*= CHIP\.([A-Z_0-9]+)/.exec(l)
+      if (m && (m[1] === 'const' || !src.includes(`  ${m[2]} = p.${m[3]}\n`))) once.push(`${f}:${i + 1}`)
+    })
+  }
+  assert.deepEqual(once, [], `profile reads that do not follow the run's chip: ${once.join(', ')}`)
 }
 
 // ---------------------------------------------------------------- no value is written in the registry

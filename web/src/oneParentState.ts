@@ -32,7 +32,7 @@
  * WHAT IT CANNOT SEE. A gain: an extra copy of P's moves r toward two thirds of disomic and of the
  * other's toward four thirds, both inside the disomic range. Gains need intensity.
  */
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 
 export interface ShareTally {
   /** S1: markers where every founder carries P's allele. */
@@ -66,24 +66,24 @@ export function addShare(
 export const MIN_SHARE_MARKERS = 100
 
 /** `base` over which the chromosome carries no template: drop-in and noise fill half the calls. */
-export const NO_TEMPLATE_BASE = AXIOM.NO_TEMPLATE_BASE
+export let NO_TEMPLATE_BASE = CHIP.NO_TEMPLATE_BASE
 /** r under which the other parent's copy is gone, and over which P's is. */
-export const OTHER_LOST_MAX = AXIOM.OTHER_LOST_MAX
-export const PARENT_LOST_MIN = AXIOM.PARENT_LOST_MIN
+export let OTHER_LOST_MAX = CHIP.OTHER_LOST_MAX
+export let PARENT_LOST_MIN = CHIP.PARENT_LOST_MIN
 /**
  * The low end of where a chromosome missing P's copy reads: the 5% quantile of r over the 59 such
  * chromosomes of Zuccaro 2020 Table S3 (median 0.888, 95% at 0.962), measured by the parity consult.
  * PARENT_LOST_MIN is the call, set high so a disomic chromosome is never called lost; this is the
  * range, for a test that asks whether ANY chromosome could be one.
  */
-export const PARENT_LOST_LOW = AXIOM.PARENT_LOST_LOW
+export let PARENT_LOST_LOW = CHIP.PARENT_LOST_LOW
 /**
  * The low end of where a disomic chromosome reads: the 5% quantile of r over the 477 published-normal
  * chromosomes of Table S3 (median 0.442, 95% at 0.611), measured by the parity consult. A chromosome
  * at or over it carries the other parent's alleles as a second copy does, not as rebuild error, which
  * lifts a product's chromosome to 0.21 to 0.33.
  */
-export const DISOMIC_LOW = AXIOM.DISOMIC_LOW
+export let DISOMIC_LOW = CHIP.DISOMIC_LOW
 
 export type CopyState = 'disomic' | 'other-lost' | 'parent-lost' | 'no-template' | 'undecided'
 
@@ -130,3 +130,12 @@ export function normalFraction(calls: readonly ShareCall[]): number {
 
 /** Normal fraction at or over which a normal majority is shown and copy number can be read. */
 export const NORMAL_MAJORITY_MIN = 0.80
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  NO_TEMPLATE_BASE = p.NO_TEMPLATE_BASE
+  OTHER_LOST_MAX = p.OTHER_LOST_MAX
+  PARENT_LOST_MIN = p.PARENT_LOST_MIN
+  PARENT_LOST_LOW = p.PARENT_LOST_LOW
+  DISOMIC_LOW = p.DISOMIC_LOW
+})

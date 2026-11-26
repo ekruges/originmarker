@@ -43,7 +43,7 @@
  * i.e. a false paternal gain. Recentring puts it at +0.0000. It is valid only while less than about half the genome carries a gain, which is stated
  * rather than checked because a sample past that point is not one this tool can reason about.
  */
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import type { AB } from './informativity.ts'
 import { twoPointPosterior, bandOf, type Band } from './originPosterior.ts'
 import { mad, median as medianOf } from './intensityNull.ts'
@@ -402,7 +402,7 @@ export const HETERO_MULTIPLE = 2.0
  * set, requiring both a doubling AND this floor removes every such call while keeping the ones
  * that read at 55-61%.
  */
-export const HETERO_ABSOLUTE_MIN = AXIOM.HETERO_ABSOLUTE_MIN
+export let HETERO_ABSOLUTE_MIN = CHIP.HETERO_ABSOLUTE_MIN
 
 /**
  * The heterozygosity a region is judged against: the median over the OTHER chromosomes.
@@ -418,7 +418,7 @@ export const HETERO_ABSOLUTE_MIN = AXIOM.HETERO_ABSOLUTE_MIN
  * genome-wide heterozygosity 69.2% against per-chromosome values of 40-51%, so every one of the
  * five reads BELOW its own background and all five refuse.
  */
-export const HET_BACKGROUND_FLOOR = AXIOM.HET_BACKGROUND_FLOOR
+export let HET_BACKGROUND_FLOOR = CHIP.HET_BACKGROUND_FLOOR
 
 export function externalHetBackground(
   byChrom: ReadonlyMap<string, { informative: number; het: number }>,
@@ -548,7 +548,7 @@ export function callHomologue(
  * audit/gain-origin-mosaic.txt. A row from this channel is a candidate for that reason as much as
  * for any other.
  */
-export const ALLELE_GAIN_Z = AXIOM.ALLELE_GAIN_Z
+export let ALLELE_GAIN_Z = CHIP.ALLELE_GAIN_Z
 /**
  * With one parent loaded, how far a chromosome's share must sit from the cell's disomic chromosomes,
  * in their own spread, before the direction of a gain intensity has already called names a parent.
@@ -557,20 +557,20 @@ export const ALLELE_GAIN_Z = AXIOM.ALLELE_GAIN_Z
  * direction was right on 55 of 57 constructed gains, the two wrong at |z| 0.40 and 0.51; unmodified
  * chromosomes reached 3.01.
  */
-export const ONE_PARENT_ORIENT_Z = AXIOM.ONE_PARENT_ORIENT_Z
+export let ONE_PARENT_ORIENT_Z = CHIP.ONE_PARENT_ORIENT_Z
 /** The smallest shift that is a gain however wide the cell's own scale is. A third of the 0.167
  *  an extra copy moves a clean median, about half of what WGA leaves of it. */
-export const ALLELE_GAIN_SHIFT = AXIOM.ALLELE_GAIN_SHIFT
+export let ALLELE_GAIN_SHIFT = CHIP.ALLELE_GAIN_SHIFT
 export const ALLELE_GAIN_MIN_INFORMATIVE = 200
 /** Other biparental chromosomes a cell must have before it can be its own null. */
 export const ALLELE_GAIN_MIN_REFERENCE = 6
 /** Floor on the cell's own scale. The cleanest cells measure 0.005 and would otherwise read a
  *  shift of 0.03 as six sigma. */
-export const ALLELE_GAIN_SCALE_FLOOR = AXIOM.ALLELE_GAIN_SCALE_FLOOR
+export let ALLELE_GAIN_SCALE_FLOOR = CHIP.ALLELE_GAIN_SCALE_FLOOR
 /** The same floor for the intensity spread. The cleanest cell measured here is 0.042, so this binds
  *  on nothing observed and exists so a cell with an implausibly tight intensity cannot manufacture a
  *  large z from a small shift. */
-export const ALLELE_GAIN_LRR_SCALE_FLOOR = AXIOM.ALLELE_GAIN_LRR_SCALE_FLOOR
+export let ALLELE_GAIN_LRR_SCALE_FLOOR = CHIP.ALLELE_GAIN_LRR_SCALE_FLOOR
 /**
  * How far above the cell's own intensity level an extra copy must read, in units of that cell's own
  * intensity spread.
@@ -592,7 +592,7 @@ export const ALLELE_GAIN_LRR_SCALE_FLOOR = AXIOM.ALLELE_GAIN_LRR_SCALE_FLOOR
  * a full extra copy at +0.30 absolute, which is 3.3 spreads in a median cell, and a half loss at
  * -0.21, which is -2.3.
  */
-export const ALLELE_GAIN_LRR_Z = AXIOM.ALLELE_GAIN_LRR_Z
+export let ALLELE_GAIN_LRR_Z = CHIP.ALLELE_GAIN_LRR_Z
 
 export interface ChromShare {
   /** The chromosome this sits on. Two entries sharing it are the same DNA and never serve as each
@@ -824,7 +824,7 @@ export type PairState = 'disomy' | 'gain-paternal' | 'gain-maternal' | 'loss-pat
 export const PAIR_DIRECTION_P = 0.995
 
 /** The chemistry factor on one copy of intensity, over the range measured across two chips. */
-export const COMPRESSION_GRID = AXIOM.COMPRESSION_GRID
+export let COMPRESSION_GRID = CHIP.COMPRESSION_GRID
 /** Cell fractions considered. A whole-cell event is 1; below 0.1 nothing here can see anything. */
 export const FRACTION_GRID = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
 
@@ -900,3 +900,16 @@ export function callPair(
     tiltPosterior: tilt ? sorted.reduce((a, [s, p]) => a + (TILT[s] === tilt ? p : 0), 0) : 0,
   }
 }
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  HETERO_ABSOLUTE_MIN = p.HETERO_ABSOLUTE_MIN
+  HET_BACKGROUND_FLOOR = p.HET_BACKGROUND_FLOOR
+  ALLELE_GAIN_Z = p.ALLELE_GAIN_Z
+  ONE_PARENT_ORIENT_Z = p.ONE_PARENT_ORIENT_Z
+  ALLELE_GAIN_SHIFT = p.ALLELE_GAIN_SHIFT
+  ALLELE_GAIN_SCALE_FLOOR = p.ALLELE_GAIN_SCALE_FLOOR
+  ALLELE_GAIN_LRR_SCALE_FLOOR = p.ALLELE_GAIN_LRR_SCALE_FLOOR
+  ALLELE_GAIN_LRR_Z = p.ALLELE_GAIN_LRR_Z
+  COMPRESSION_GRID = p.COMPRESSION_GRID
+})

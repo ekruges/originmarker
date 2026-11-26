@@ -28,7 +28,7 @@
  * layer IS pinned that way (`runlength.check.ts` loads the shared fixture); the parentage layer
  * is not. Do not restate the guarantee until there is a test behind it.
  */
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import type { Refusal } from './refusals.ts'
 import type { ShareCall } from './oneParentState.ts'
 import { type ProbeRow } from './ingest.ts'
@@ -44,7 +44,7 @@ import { calibratedZ, intensityDetects, nullScale, majorityScale, median as medi
 import { kthNumber } from './sortNumbers.ts'
 
 /** Residual absence on clean data, from genotyping error alone. Measured at 0.03% and 0.05%. */
-export const ABSENCE_ERROR_FLOOR = AXIOM.ABSENCE_ERROR_FLOOR
+export let ABSENCE_ERROR_FLOOR = CHIP.ABSENCE_ERROR_FLOOR
 
 /** How far above the explainable level an absence must sit before it is called. */
 export const ABSENCE_MARGIN = 3.0
@@ -57,7 +57,7 @@ export const ABSENCE_MARGIN = 3.0
  * which is the same band measured against the same array's own homozygous clusters; see there for
  * what a flat threshold does to amplified material.
  */
-export const HET_BAND_DIPLOID = AXIOM.HET_BAND_DIPLOID
+export let HET_BAND_DIPLOID = CHIP.HET_BAND_DIPLOID
 
 /** The heterozygous allele-fraction band: a B allele frequency from HET_BAND_LO to HET_BAND_HI. */
 export const HET_BAND_LO = 0.35
@@ -114,7 +114,7 @@ export const CHROM_MIN_MARKERS = 200
  *
  * See audit/zygosity-boundary.ts, which prints the table and runs the wrong-parent arm.
  */
-export const HET_BAND_EXCESS = AXIOM.HET_BAND_EXCESS
+export let HET_BAND_EXCESS = CHIP.HET_BAND_EXCESS
 
 /**
  * Share of homozygous calls pinned to an exact 0 or 1 above which the file's BAF is CLAMPED and
@@ -136,7 +136,7 @@ export const HET_BAND_EXCESS = AXIOM.HET_BAND_EXCESS
  * A continuous BAF essentially never lands on an exact endpoint, so anything above a few percent
  * already means clamping. The floor sits well clear of both measurements rather than beside either.
  */
-export const BAF_CLAMPED_FLOOR = AXIOM.BAF_CLAMPED_FLOOR
+export let BAF_CLAMPED_FLOOR = CHIP.BAF_CLAMPED_FLOOR
 
 /**
  * How far from a parent's own heterozygosity the GENOTYPE fallback needs to be before it calls.
@@ -185,7 +185,7 @@ export const GT_FALLBACK_DIPLOID_MIN = 0.75
  * at 0.166, 0.192 and 0.239 above their own clusters, against a 0.05 boundary, so they would be
  * called biparental by that route too. This gate is what withholds them; see HET_BAND_EXCESS.
  */
-export const CALL_RATE_FLOOR = AXIOM.CALL_RATE_FLOOR
+export let CALL_RATE_FLOOR = CHIP.CALL_RATE_FLOOR
 
 /**
  * Parent heterozygosity below which the marker set is not a polymorphic panel.
@@ -201,7 +201,7 @@ export const CALL_RATE_FLOOR = AXIOM.CALL_RATE_FLOOR
  * it. Nothing is adjusted on the strength of it; the run is annotated so the number is read
  * against the right calibration.
  */
-export const PANEL_HET_FLOOR = AXIOM.PANEL_HET_FLOOR
+export let PANEL_HET_FLOOR = CHIP.PANEL_HET_FLOOR
 
 /**
  * Above this the heterozygous band is not measuring zygosity, and the noise ceiling built from
@@ -215,7 +215,7 @@ export const PANEL_HET_FLOOR = AXIOM.PANEL_HET_FLOOR
  * The bound is on the band rather than the call rate, because the call rate does not separate
  * those two cases: A8 and the failed arrays sit within three points of each other on it.
  */
-export const HET_BAND_IMPLAUSIBLE = AXIOM.HET_BAND_IMPLAUSIBLE
+export let HET_BAND_IMPLAUSIBLE = CHIP.HET_BAND_IMPLAUSIBLE
 
 /**
  * Coefficient of variation of the per-chromosome absence rate below which the difference is
@@ -243,7 +243,7 @@ export const HET_BAND_IMPLAUSIBLE = AXIOM.HET_BAND_IMPLAUSIBLE
  * easiest control in the set. It is reported for completeness and carries no weight: the lower
  * edge of the gap this threshold sits in is the 0.762 degraded true pair, which does not.
  */
-export const UNIFORM_CV = AXIOM.UNIFORM_CV
+export let UNIFORM_CV = CHIP.UNIFORM_CV
 
 /**
  * Fraction of a chromosome's B-allele frequencies that must sit at an extreme, outside 0.15 to
@@ -269,7 +269,7 @@ export const UNIFORM_CV = AXIOM.UNIFORM_CV
  * gains are refused on this platform in both channels, so the alternative to withholding is a
  * wrong answer rather than a right one.
  */
-export const BAF_EXTREME_FLOOR = AXIOM.BAF_EXTREME_FLOOR
+export let BAF_EXTREME_FLOOR = CHIP.BAF_EXTREME_FLOOR
 
 /**
  * How far a chromosome's allelic ratio has to sit from the rest of the genome, in standard
@@ -302,7 +302,7 @@ export const BAF_EXTREME_FLOOR = AXIOM.BAF_EXTREME_FLOOR
  * low by roughly half, because the truncation that hides the mosaic from the genotype also removes
  * the most-shifted markers from the mean.
  */
-export const MOSAIC_Z = AXIOM.MOSAIC_Z
+export let MOSAIC_Z = CHIP.MOSAIC_Z
 
 /**
  * Fraction of the genome's median call rate below which a chromosome is not merely noisy: it is
@@ -336,7 +336,7 @@ export const MOSAIC_Z = AXIOM.MOSAIC_Z
  * is absent from the cell. Intensity is what sees the rest, against the array's own null; see
  * intensityNull.ts.
  */
-export const CALL_COLLAPSE = AXIOM.CALL_COLLAPSE
+export let CALL_COLLAPSE = CHIP.CALL_COLLAPSE
 
 /**
  * The direction of a COLLAPSED chromosome where the array has no usable null of its own.
@@ -354,7 +354,7 @@ export const CALL_COLLAPSE = AXIOM.CALL_COLLAPSE
  * as a loss, 0 of 235 constructed, because a trisomy is log2(3/2) = 0.585 and only a four-copy
  * state clears 1.0.
  */
-export const LRR_SHIFT = AXIOM.LRR_SHIFT
+export let LRR_SHIFT = CHIP.LRR_SHIFT
 
 /**
  * The smallest intensity shift that can BE a whole-chromosome copy change, in log2 ratio.
@@ -387,7 +387,7 @@ export const LRR_SHIFT = AXIOM.LRR_SHIFT
  * call rate and is not asked to clear this, because a chromosome absent from the array is not
  * being measured by intensity in the first place.
  */
-export const COPY_SHIFT_FLOOR = AXIOM.COPY_SHIFT_FLOOR
+export let COPY_SHIFT_FLOOR = CHIP.COPY_SHIFT_FLOOR
 
 /**
  * The same floor for a GAIN, which is a smaller event than a loss and must not be held to a loss's
@@ -415,7 +415,7 @@ export const COPY_SHIFT_FLOOR = AXIOM.COPY_SHIFT_FLOOR
  *
  * See audit/truth/gains-called-2026-11-18.txt, rule 2.
  */
-export const COPY_SHIFT_GAIN_FLOOR = AXIOM.COPY_SHIFT_GAIN_FLOOR
+export let COPY_SHIFT_GAIN_FLOOR = CHIP.COPY_SHIFT_GAIN_FLOOR
 
 /**
  * The window a B-allele frequency sits in when it is OFF the two homozygous poles, so the marker
@@ -467,7 +467,7 @@ export const OFF_POLE_HI = 0.8
  * See GAIN_HET_RATIO_MAX, which is the same guard at the other end and on a group rather than a
  * chromosome, and audit/truth/gains-called-2026-11-18.txt, rule 1.
  */
-export const GAIN_OFF_POLE_MIN = AXIOM.GAIN_OFF_POLE_MIN
+export let GAIN_OFF_POLE_MIN = CHIP.GAIN_OFF_POLE_MIN
 
 /**
  * The intensity step up to which a raised stretch is read as ONE extra copy, so the off-pole test
@@ -535,7 +535,7 @@ export const keepsOffPole = (ratio: number): boolean => !(ratio < GAIN_OFF_POLE_
  * the whole class. This is twice the largest drift measured on a normal bulk array, and less than
  * half the weakest positive.
  */
-export const COPY_SHIFT_FLOOR_BULK = AXIOM.COPY_SHIFT_FLOOR_BULK
+export let COPY_SHIFT_FLOOR_BULK = CHIP.COPY_SHIFT_FLOOR_BULK
 
 /**
  * The array's own spread between chromosomes above which it is not treated as unamplified.
@@ -559,13 +559,13 @@ export const COPY_SHIFT_FLOOR_BULK = AXIOM.COPY_SHIFT_FLOOR_BULK
  * array just above it loses the smaller floor, which misses a gain, while an amplified array just
  * below it would gain one, which invents a gain.
  */
-export const BULK_SPREAD_MAX = AXIOM.BULK_SPREAD_MAX
+export let BULK_SPREAD_MAX = CHIP.BULK_SPREAD_MAX
 
 /**
  * Heterozygous share of a chromosome's calls at or over which it holds no template: noise calls
  * read about two thirds heterozygous. Such a chromosome is not a copy state.
  */
-export const NO_TEMPLATE_HET = AXIOM.NO_TEMPLATE_HET
+export let NO_TEMPLATE_HET = CHIP.NO_TEMPLATE_HET
 /** Chromosomes above the majority's group, at or over which the heterozygosity test is asked. */
 export const GAIN_GROUP_MIN = 4
 /**
@@ -573,7 +573,7 @@ export const GAIN_GROUP_MIN = 4
  * they are not reported as gained. A third copy lowers the share of heterozygous calls; two copies
  * over a majority at one raise it. Intensity reads both as one step up.
  */
-export const GAIN_HET_RATIO_MAX = AXIOM.GAIN_HET_RATIO_MAX
+export let GAIN_HET_RATIO_MAX = CHIP.GAIN_HET_RATIO_MAX
 
 export type OriginClass = 'androgenetic' | 'gynogenetic' | 'biparental' | 'unclear'
 
@@ -1846,7 +1846,7 @@ export function agreement(
     shared += 1
     if (v === w) same += 1
   }
-  return shared > AXIOM.SHARED_MARKERS_MIN ? same / shared : NaN
+  return shared > CHIP.SHARED_MARKERS_MIN ? same / shared : NaN
 }
 
 /**
@@ -1873,7 +1873,7 @@ export function pair(
   // 0.90, not 0.99, matching `ingest.relatedness`: real replicate arrays of one person concord
   // at 95.8% and a parent-offspring pair at 54.9%, so 0.99 sat above the thing it was meant to
   // catch and missed every genuine duplicate.
-  if (parentAgreement > AXIOM.PARENT_AGREEMENT_MAX) {
+  if (parentAgreement > CHIP.PARENT_AGREEMENT_MAX) {
     notes.push(`The two declared parents agree at ${pct(parentAgreement, 1)} of shared markers, `
       + 'which is a duplicate or a relabelled file rather than two people. Every conclusion here '
       + 'rests on them being different, so resolve this before reading it.')
@@ -1913,3 +1913,26 @@ export function pair(
 /** Percentages are formatted here so the figure, the table and the prose cannot disagree. */
 export const pct = (x: number, dp = 2): string =>
   Number.isFinite(x) ? `${(x * 100).toFixed(dp)}%` : 'n/a'
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  ABSENCE_ERROR_FLOOR = p.ABSENCE_ERROR_FLOOR
+  HET_BAND_DIPLOID = p.HET_BAND_DIPLOID
+  HET_BAND_EXCESS = p.HET_BAND_EXCESS
+  BAF_CLAMPED_FLOOR = p.BAF_CLAMPED_FLOOR
+  CALL_RATE_FLOOR = p.CALL_RATE_FLOOR
+  PANEL_HET_FLOOR = p.PANEL_HET_FLOOR
+  HET_BAND_IMPLAUSIBLE = p.HET_BAND_IMPLAUSIBLE
+  UNIFORM_CV = p.UNIFORM_CV
+  BAF_EXTREME_FLOOR = p.BAF_EXTREME_FLOOR
+  MOSAIC_Z = p.MOSAIC_Z
+  CALL_COLLAPSE = p.CALL_COLLAPSE
+  LRR_SHIFT = p.LRR_SHIFT
+  COPY_SHIFT_FLOOR = p.COPY_SHIFT_FLOOR
+  COPY_SHIFT_GAIN_FLOOR = p.COPY_SHIFT_GAIN_FLOOR
+  GAIN_OFF_POLE_MIN = p.GAIN_OFF_POLE_MIN
+  COPY_SHIFT_FLOOR_BULK = p.COPY_SHIFT_FLOOR_BULK
+  BULK_SPREAD_MAX = p.BULK_SPREAD_MAX
+  NO_TEMPLATE_HET = p.NO_TEMPLATE_HET
+  GAIN_HET_RATIO_MAX = p.GAIN_HET_RATIO_MAX
+})

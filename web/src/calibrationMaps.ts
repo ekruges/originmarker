@@ -25,5 +25,10 @@
  *
  * A file that is here rather than a threshold in code, because a calibration is data.
  */
-import { AXIOM } from './platform.ts'
-export const SHIPPED_MAPS = AXIOM.SHIPPED_MAPS
+import { CHIP, onChip } from './platform.ts'
+export let SHIPPED_MAPS = CHIP.SHIPPED_MAPS
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  SHIPPED_MAPS = p.SHIPPED_MAPS
+})

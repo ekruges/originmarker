@@ -37,11 +37,11 @@
  *
  * Bands and the corpus they were fixed on: audit/noise-information-ratio-2026-11-08.txt.
  */
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import type { AB } from './informativity.ts'
 
 /** At or below this, the calls are informative. Not shipped as a positive claim: see the run note. */
-export const INFORMATIVE_MAX = AXIOM.INFORMATIVE_MAX
+export let INFORMATIVE_MAX = CHIP.INFORMATIVE_MAX
 /**
  * At or above this, most of the array's homozygous calls are random. The cut the shipped reason
  * fires on.
@@ -58,7 +58,7 @@ export const NO_INFORMATION_MIN = 0.50
 /** A reference whose A/B coding is flipped against the sample reads near 2, not 1. */
 export const FLIPPED_CODING_MIN = 1.5
 /** Below this many shared homozygous markers the ratio is not estimated. */
-export const MIN_SHARED_HOMOZYGOTES = AXIOM.MIN_SHARED_HOMOZYGOTES
+export let MIN_SHARED_HOMOZYGOTES = CHIP.MIN_SHARED_HOMOZYGOTES
 
 /** The four counts the ratio needs, over markers homozygous in BOTH arrays. */
 export interface HomTally {
@@ -126,3 +126,9 @@ export const whyNoInformation = (r: number, reference: string): string | undefin
     + 'the markers, which are there. Where the same amplified material has been run twice, the '
     + 'failure reproduced every time, so running that product again is unlikely to help'
 }
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  INFORMATIVE_MAX = p.INFORMATIVE_MAX
+  MIN_SHARED_HOMOZYGOTES = p.MIN_SHARED_HOMOZYGOTES
+})

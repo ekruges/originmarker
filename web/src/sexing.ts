@@ -27,39 +27,39 @@
  * the normalized-intensity export reads chrY at -0.16 to -0.02 against her autosomes, and a
  * haploid maternal cell at +0.04 to +0.26.
  */
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import type { ProbeRow } from './ingest.ts'
 import { isAutosome } from './parentage.ts'
 
 /** Y call rate, as a fraction of the array's own autosomal call rate. A whole Y genotypes about
  *  as well as an autosome does; the arrays that clear this reach 1.03 to 1.11. */
-export const Y_CALL_MIN = AXIOM.Y_CALL_MIN
+export let Y_CALL_MIN = CHIP.Y_CALL_MIN
 
 /** Y intensity, relative to the array's own autosomal median. A single-copy Y in a haploid cell
  *  sits at its autosomal level; an absent one sits about a log2 below. */
-export const Y_LRR_MIN = AXIOM.Y_LRR_MIN
+export let Y_LRR_MIN = CHIP.Y_LRR_MIN
 
 /**
  * Fewest Y probes that can say "no Y". A whole Y genotypes 93.7% to 97.3% of its probes, so a
  * handful of them all failing is not evidence of absence, it is a panel too thin to ask. The
  * bundled example subsets carry 51 and answer; a file carrying five does not.
  */
-export const Y_MIN_PROBES = AXIOM.Y_MIN_PROBES
+export let Y_MIN_PROBES = CHIP.Y_MIN_PROBES
 
 /** Share of this array's own homozygous autosomal calls at a pole for its allele fractions to read
  *  a Y. Under it the arrays are noisy enough that a chrY share reads noise whatever the Y. */
-export const Y_BAF_READABLE = AXIOM.Y_BAF_READABLE
+export let Y_BAF_READABLE = CHIP.Y_BAF_READABLE
 
 /** Share of chrY markers at a pole that is a Y, where allele fractions are readable: a present Y
  *  reads 0.75 or more on 80 of 85 arrays with a known Y. */
-export const Y_BAF_PRESENT = AXIOM.Y_BAF_PRESENT
+export let Y_BAF_PRESENT = CHIP.Y_BAF_PRESENT
 
 /** Share of chrY markers at a pole that is no Y: arrays with no Y read 0.60 or less on 118 of 122,
  *  and every known no-Y parent and maternal haploid cell 0.38 to 0.57. */
-export const Y_BAF_ABSENT = AXIOM.Y_BAF_ABSENT
+export let Y_BAF_ABSENT = CHIP.Y_BAF_ABSENT
 
 /** A B allele fraction under this, or over one less it, sits at a pole: one allele. */
-export const POLE = AXIOM.POLE
+export let POLE = CHIP.POLE
 
 /** Every tenth autosomal marker measures how polarised this array's homozygous calls are. */
 const FLOOR_STRIDE = 10
@@ -203,3 +203,14 @@ export function paternalGroup(
     .filter((i) => i >= 0)
   return withY.length === 1 ? withY[0] : null
 }
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  Y_CALL_MIN = p.Y_CALL_MIN
+  Y_LRR_MIN = p.Y_LRR_MIN
+  Y_MIN_PROBES = p.Y_MIN_PROBES
+  Y_BAF_READABLE = p.Y_BAF_READABLE
+  Y_BAF_PRESENT = p.Y_BAF_PRESENT
+  Y_BAF_ABSENT = p.Y_BAF_ABSENT
+  POLE = p.POLE
+})

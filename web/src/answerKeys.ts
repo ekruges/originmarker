@@ -19,7 +19,7 @@
  * 0.039 on the same seven. Both need two MEASURED bulk parents; a reconstructed parent is homozygous at
  * markers where the real one is not, and those markers would read as errors that are not.
  */
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import type { AB } from './informativity.ts'
 import { isGzip } from './fileLines.ts'
 
@@ -47,7 +47,7 @@ export const dropIn = (t: SameHomTally): number => (t.n ? t.het / t.n : NaN)
 
 /** Same-homozygote markers needed before drop-in is a measurement. A cell carries hundreds of
  *  thousands; under this the parents barely overlap and the rate is not used. */
-export const MIN_SAME_HOM = AXIOM.MIN_SAME_HOM
+export let MIN_SAME_HOM = CHIP.MIN_SAME_HOM
 
 /**
  * Put a panel drop-in on the scale of the drop-in read between measured parents.
@@ -58,8 +58,8 @@ export const MIN_SAME_HOM = AXIOM.MIN_SAME_HOM
  * founders built without its own parents: panel = 0.932 x parents + 0.0424, r = 0.9983. Inverted
  * here, so a reading made with no parent at all is the reading two parents would have given.
  */
-export const PANEL_DROPIN_SLOPE = AXIOM.PANEL_DROPIN_SLOPE
-export const PANEL_DROPIN_INTERCEPT = AXIOM.PANEL_DROPIN_INTERCEPT
+export let PANEL_DROPIN_SLOPE = CHIP.PANEL_DROPIN_SLOPE
+export let PANEL_DROPIN_INTERCEPT = CHIP.PANEL_DROPIN_INTERCEPT
 
 /** How a panel's drop-in reading maps onto the parent-based one: panel = slope x parents + intercept. */
 export interface PanelCalibration { slope: number; intercept: number }
@@ -97,7 +97,7 @@ export type FounderPanel = Map<string, 'AA' | 'BB'> & {
 
 /** Founders that must be called at a marker before a frequency of exactly 0 or 1 counts as
  *  monomorphic. Under this a shared homozygote is a few people agreeing, not a population. */
-export const MIN_FOUNDERS_CALLED = AXIOM.MIN_FOUNDERS_CALLED
+export let MIN_FOUNDERS_CALLED = CHIP.MIN_FOUNDERS_CALLED
 
 export function parsePanel(text: string): FounderPanel {
   const out: FounderPanel = new Map<string, 'AA' | 'BB'>()
@@ -183,7 +183,7 @@ export function panelThrough(panel: FounderPanel, map: PanelIdMap | null): Found
  * a 404 included: on the release that first shipped it, the URL answered 404 from cache for minutes
  * after the file was live, and the app would have fallen back to no panel. A new name is a new entry.
  */
-export const FOUNDER_PANEL_PATH = AXIOM.FOUNDER_PANEL_PATH
+export let FOUNDER_PANEL_PATH = CHIP.FOUNDER_PANEL_PATH
 
 /**
  * The panel's text from a fetched body, whether the host sent the gzip bytes or inflated them in
@@ -220,10 +220,19 @@ export function loadFounderPanel(base = ''): Promise<FounderPanel | null> {
     try {
       const res = await fetch(base + FOUNDER_PANEL_PATH)
       if (!res.ok) return null
-      return panelThrough(parsePanel(await panelText(await res.arrayBuffer())), AXIOM.PANEL_ID_MAP)
+      return panelThrough(parsePanel(await panelText(await res.arrayBuffer())), CHIP.PANEL_ID_MAP)
     } catch {
       return null
     }
   })()
   return panelPromise
 }
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  MIN_SAME_HOM = p.MIN_SAME_HOM
+  PANEL_DROPIN_SLOPE = p.PANEL_DROPIN_SLOPE
+  PANEL_DROPIN_INTERCEPT = p.PANEL_DROPIN_INTERCEPT
+  MIN_FOUNDERS_CALLED = p.MIN_FOUNDERS_CALLED
+  FOUNDER_PANEL_PATH = p.FOUNDER_PANEL_PATH
+})

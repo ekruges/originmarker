@@ -23,7 +23,7 @@
  * mapped to integers once and each product becomes one Uint8Array of allele codes, so eight
  * products cost about 6.6 MB in total and every operation is a linear scan over typed arrays.
  */
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import { isAutosome } from './parentage.ts'
 import type { AB } from './informativity.ts'
 import type { ProbeRow } from './ingest.ts'
@@ -54,7 +54,7 @@ const B = 2
  *
  * The excess vanishes by m=6, so a reference deep enough to be usable needs no correction.
  */
-const AGREEMENT_EXCESS: Record<number, number> = AXIOM.AGREEMENT_EXCESS
+let AGREEMENT_EXCESS: Record<number, number> = CHIP.AGREEMENT_EXCESS
 
 /** P(all m products show the same allele | the parent is heterozygous). */
 export const pAgree = (m: number): number =>
@@ -77,7 +77,7 @@ export const pAgree = (m: number): number =>
  *
  * Recovery plateaus at m=4 while everything else keeps degrading, so 0.90 sits at the knee.
  */
-export const MIN_ASCERTAINMENT = AXIOM.MIN_ASCERTAINMENT
+export let MIN_ASCERTAINMENT = CHIP.MIN_ASCERTAINMENT
 
 /** Below this many products the method inverts: true offspring read as decisively absent. */
 export const MIN_PRODUCTS = 5
@@ -659,8 +659,8 @@ export function judgeProducts(
   return out
 }
 
-export const SAME_PARENT_MAX = AXIOM.SAME_PARENT_MAX
-export const DIFFERENT_PARENT_MIN = AXIOM.DIFFERENT_PARENT_MIN
+export let SAME_PARENT_MAX = CHIP.SAME_PARENT_MAX
+export let DIFFERENT_PARENT_MIN = CHIP.DIFFERENT_PARENT_MIN
 
 export type Kinship = 'same parent' | 'different parents' | 'ambiguous'
 
@@ -739,3 +739,10 @@ export function groupByParent(
   return groups.sort((a, b) => b.length - a.length || a[0] - b[0])
 }
 
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  AGREEMENT_EXCESS = p.AGREEMENT_EXCESS
+  MIN_ASCERTAINMENT = p.MIN_ASCERTAINMENT
+  SAME_PARENT_MAX = p.SAME_PARENT_MAX
+  DIFFERENT_PARENT_MIN = p.DIFFERENT_PARENT_MIN
+})

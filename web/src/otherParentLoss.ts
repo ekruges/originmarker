@@ -36,7 +36,7 @@
  *
  * Self-check:  node src/otherParentLoss.check.ts
  */
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import { median } from './intensityNull.ts'
 import { ABSENT_PARENT_OPP_MIN } from './obligateHet.ts'
 import { LR_DROP } from './refine.ts'
@@ -66,7 +66,7 @@ export interface OtherRates {
 }
 
 /** Divided score a run must reach. */
-export const OTHER_LRT = AXIOM.OTHER_LRT
+export let OTHER_LRT = CHIP.OTHER_LRT
 /**
  * Shortest run reported. Under it, a haplotype two unrelated parents share reads the same, and
  * nothing in one parent's alleles separates the two. A shorter run that passes every other test is
@@ -77,7 +77,7 @@ export const OTHER_MIN_SPAN_BP = 3_000_000
  * Fall in the divided score that bounds an edge: every place the run could start, or end, and score
  * within this of its best. The window scan's own bound, on this scan's scale.
  */
-export const EDGE_DROP = LR_DROP
+export let EDGE_DROP = LR_DROP
 /**
  * Share of blocks at or over which another array reads as the same genome as this one: midway
  * between the most arrays of two embryos of one couple reach and the least arrays of one embryo give.
@@ -88,7 +88,7 @@ export const BLOCK_MARKERS = 500
 /** Blocks needed before the clustering is read. */
 export const MIN_BLOCKS = 20
 /** Lowest `b` taken from a fit. A fitted intercept at or under zero is the fit's error. */
-export const NOISE_FLOOR = AXIOM.NOISE_FLOOR
+export let NOISE_FLOOR = CHIP.NOISE_FLOOR
 /** Homozygous-class markers a reference chromosome needs before its line is fitted. */
 export const MIN_FIT_MARKERS = 500
 /** Heterozygous-class markers a reference chromosome needs before its share is read. */
@@ -375,3 +375,10 @@ export function presentScore(
   }
   return sum / rates.inflation
 }
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  OTHER_LRT = p.OTHER_LRT
+  NOISE_FLOOR = p.NOISE_FLOOR
+  EDGE_DROP = LR_DROP
+})

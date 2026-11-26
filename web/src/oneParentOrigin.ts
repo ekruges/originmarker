@@ -33,7 +33,7 @@
  * that mapping. It cannot say anything at all about a marker where the known parent is
  * heterozygous, and those are simply excluded.
  */
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import type { AB } from './informativity.ts'
 import { bandObligateHet, bandOf, type Band } from './originPosterior.ts'
 
@@ -58,10 +58,10 @@ import { bandObligateHet, bandOf, type Band } from './originPosterior.ts'
  * WHY IT MATTERS. The previous value, 0.30, was about 2.5 times this. The error is one-sided:
  * too high manufactures "the other parent's copy is lost" on chromosomes that are intact.
  */
-export const DEFAULT_Q = AXIOM.DEFAULT_Q
+export let DEFAULT_Q = CHIP.DEFAULT_Q
 
 /** Genotyping error: a homozygote read as the other homozygote, or a spurious heterozygote. */
-export const GENOTYPE_ERROR = AXIOM.GENOTYPE_ERROR
+export let GENOTYPE_ERROR = CHIP.GENOTYPE_ERROR
 
 /**
  * Drop-in, a heterozygous call at a truly homozygous marker. Measured on this platform across 113
@@ -75,10 +75,10 @@ export const GENOTYPE_ERROR = AXIOM.GENOTYPE_ERROR
  * spurious AB argues for both copies being present and so masks a real deletion. The sister
  * reading (siblingOrigin.ts) and the stage read this same figure.
  */
-export const DROP_IN = AXIOM.DROP_IN
+export let DROP_IN = CHIP.DROP_IN
 
 /** Top of the same measured drop-in range, which is what a ceiling must be sized against. */
-export const DROPIN_CEILING = AXIOM.DROPIN_CEILING
+export let DROPIN_CEILING = CHIP.DROPIN_CEILING
 
 /** Posterior a hypothesis must reach before the region is called. */
 export const CALL_POSTERIOR = 0.95
@@ -183,8 +183,8 @@ export const OBVIOUS_EVENT_ACCURACY = {
   otherParentLost: { accuracy: 0.2890, lo: 0.1273, hi: 0.4506, arrays: 14 },
 } as const
 
-export const VALIDATION_UNITS = AXIOM.VALIDATION_UNITS
-export const SYSTEMATIC_ERROR_BOUND = AXIOM.SYSTEMATIC_ERROR_BOUND
+export let VALIDATION_UNITS = CHIP.VALIDATION_UNITS
+export let SYSTEMATIC_ERROR_BOUND = CHIP.SYSTEMATIC_ERROR_BOUND
 
 /**
  * Log-odds at which half the distance from the floor to the cap is reached.
@@ -259,7 +259,7 @@ export const REGION_MIN_MARKERS = 50
  * present at posterior 1.000 on genotypes that carried no information at all. A confident verdict
  * from meaningless input is worse than a refusal, because only the refusal is visible.
  */
-export const MAX_REGION_HET = DEFAULT_Q + DROPIN_CEILING
+export let MAX_REGION_HET = DEFAULT_Q + DROPIN_CEILING
 
 /**
  * Heterozygosity of a diploid genome on this platform, measured on bulk gDNA under this project's
@@ -271,7 +271,7 @@ export const MAX_REGION_HET = DEFAULT_Q + DROPIN_CEILING
  * 0.99 in South Asian, 0.93 in African and 0.81 in East Asian samples, and that last ratio alone
  * biases a shortfall estimate by +0.155.
  */
-export const BULK_HETEROZYGOSITY = AXIOM.BULK_HETEROZYGOSITY
+export let BULK_HETEROZYGOSITY = CHIP.BULK_HETEROZYGOSITY
 
 /**
  * Allele dropout for a sample, inferred from the sample itself rather than declared.
@@ -289,7 +289,7 @@ export const BULK_HETEROZYGOSITY = AXIOM.BULK_HETEROZYGOSITY
  * estimate stops being informative and the caller should be refusing on marker count anyway.
  */
 export function inferDropout(sampleHeterozygosity: number): number {
-  if (!Number.isFinite(sampleHeterozygosity) || sampleHeterozygosity <= 0) return AXIOM.DEFAULT_DROPOUT
+  if (!Number.isFinite(sampleHeterozygosity) || sampleHeterozygosity <= 0) return CHIP.DEFAULT_DROPOUT
   const shortfall = 1 - sampleHeterozygosity / BULK_HETEROZYGOSITY
   return Math.min(0.6, Math.max(0.01, shortfall))
 }
@@ -485,3 +485,15 @@ export function callOneParentOrigin(
       + `heterozygous, which only both copies being present explains`,
   }
 }
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  DEFAULT_Q = p.DEFAULT_Q
+  GENOTYPE_ERROR = p.GENOTYPE_ERROR
+  DROP_IN = p.DROP_IN
+  DROPIN_CEILING = p.DROPIN_CEILING
+  VALIDATION_UNITS = p.VALIDATION_UNITS
+  SYSTEMATIC_ERROR_BOUND = p.SYSTEMATIC_ERROR_BOUND
+  BULK_HETEROZYGOSITY = p.BULK_HETEROZYGOSITY
+  MAX_REGION_HET = DEFAULT_Q + DROPIN_CEILING
+})

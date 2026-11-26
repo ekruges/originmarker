@@ -30,7 +30,7 @@
  * this platform, and are inherited rather than re-derived. That distinction is kept explicit
  * because the two carry different warranties.
  */
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import type { AB } from './informativity.ts'
 
 /**
@@ -39,7 +39,7 @@ import type { AB } from './informativity.ts'
  * The blastomere entry is the reason this module exists: the obligate-het channel has no floor
  * there at all, in either parent configuration.
  */
-export const F80_UNTRANSMITTED = AXIOM.F80_UNTRANSMITTED
+export let F80_UNTRANSMITTED = CHIP.F80_UNTRANSMITTED
 
 /** Measured advantage over the obligate-het channel, for reporting rather than for computing. */
 export const SNR_GAIN_RANGE = [1.40, 1.98] as const
@@ -167,7 +167,7 @@ export const BAND_BPH = 2 / 3
 export const BAND_SPH_LOW = 1 / 3
 export const BAND_SPH_HIGH = 1.0
 /** Half-width around a band centre. Wide, since only the OCCUPANCY has to be right. */
-export const TRISOMY_BAND_HALF_WIDTH = AXIOM.TRISOMY_BAND_HALF_WIDTH
+export let TRISOMY_BAND_HALF_WIDTH = CHIP.TRISOMY_BAND_HALF_WIDTH
 /** Markers below which the occupancy statistic is not attempted. AUC reaches 1.000 from here. */
 export const MIN_MARKERS_MECHANISM = 400
 
@@ -253,3 +253,9 @@ export function callMechanism(
       + 'distal to the centromere, so the absence of them excludes only the recombinant case',
   }
 }
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  F80_UNTRANSMITTED = p.F80_UNTRANSMITTED
+  TRISOMY_BAND_HALF_WIDTH = p.TRISOMY_BAND_HALF_WIDTH
+})

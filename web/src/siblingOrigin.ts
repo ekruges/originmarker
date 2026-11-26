@@ -43,7 +43,7 @@
 /** Genotype as this codebase writes it elsewhere. */
 export type AB = 'AA' | 'AB' | 'BB' | 'NC'
 
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import { DROP_IN } from './oneParentOrigin.ts'
 
 /** Drop-in on this platform, the one measured figure the genotype channel also reads. */
@@ -54,7 +54,7 @@ export { DROP_IN }
  * genotype channel's GENOTYPE_ERROR, which also counts a spurious heterozygote; the two are equal
  * today and bound different things.
  */
-export const WRONG_HOMOZYGOTE_RATE = AXIOM.GENOTYPE_ERROR
+export let WRONG_HOMOZYGOTE_RATE = CHIP.GENOTYPE_ERROR
 
 /**
  * False-het fraction above which no call is made.
@@ -249,3 +249,8 @@ export function callSiblingOrigin(
       + `${siblings} siblings agreeing ${agreement}, false-het fraction ${phi.toFixed(3)}`,
   }
 }
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  WRONG_HOMOZYGOTE_RATE = p.GENOTYPE_ERROR
+})

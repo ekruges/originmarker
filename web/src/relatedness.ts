@@ -13,7 +13,7 @@
  * its own arguments. Direction needs something outside the genotypes: the age of the material, a
  * third relative, or the operator's own knowledge of which sample is the embryo.
  */
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import type { AB } from './informativity.ts'
 import { emptyHet, addOneParent, hetCall } from './obligateHet.ts'
 
@@ -124,7 +124,7 @@ export function secondParent(ref: Map<string, AB>, s: Map<string, AB>) {
  * The command line has exposed this as `--opposite-hom-max` with this default since the linkage
  * command existed. It is here so the scorer and the linkage command share one number.
  */
-export const OPPOSITE_HOM_MAX = AXIOM.OPPOSITE_HOM_MAX
+export let OPPOSITE_HOM_MAX = CHIP.OPPOSITE_HOM_MAX
 
 /**
  * Materials whose opposite-homozygote rate separates a true parent from a stranger at all.
@@ -146,9 +146,9 @@ export function relatednessAssessable(material: string | undefined | null): bool
   return !!material && RELATEDNESS_SEPARABLE_MATERIALS.includes(material)
 }
 
-export const IBD0_SPREAD_MIN = AXIOM.IBD0_SPREAD_MIN
-export const IBD0_FLOOR_MAX = AXIOM.IBD0_FLOOR_MAX
-export const IBD0_MIN_WINDOWS = AXIOM.IBD0_MIN_WINDOWS
+export let IBD0_SPREAD_MIN = CHIP.IBD0_SPREAD_MIN
+export let IBD0_FLOOR_MAX = CHIP.IBD0_FLOOR_MAX
+export let IBD0_MIN_WINDOWS = CHIP.IBD0_MIN_WINDOWS
 
 /** Verdicts `relate` can return. Kept as constants because two commands branch on them. */
 export const REL = {
@@ -176,7 +176,7 @@ export function relate(ref: Positioned, s: Positioned, oppMax: number) {
   const link = secondParent(ref.gt, s.gt)
   const win = windowedIbs0(ref, s.gt)
   const verdict = (): string => {
-    if (opp.n < AXIOM.OPPOSITE_HOM_MARKERS_MIN) return REL.refused
+    if (opp.n < CHIP.OPPOSITE_HOM_MARKERS_MIN) return REL.refused
     if (!(opp.rate <= oppMax)) return REL.unrelated
     if (link.ploidy === 'uniparental') return REL.oneParent
     if (link.ploidy !== 'biparental') return REL.ambiguous
@@ -185,3 +185,11 @@ export function relate(ref: Positioned, s: Positioned, oppMax: number) {
   }
   return { opp, link, win, relationship: verdict() }
 }
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  OPPOSITE_HOM_MAX = p.OPPOSITE_HOM_MAX
+  IBD0_SPREAD_MIN = p.IBD0_SPREAD_MIN
+  IBD0_FLOOR_MAX = p.IBD0_FLOOR_MAX
+  IBD0_MIN_WINDOWS = p.IBD0_MIN_WINDOWS
+})

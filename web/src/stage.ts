@@ -58,7 +58,7 @@
  * genomes no matter how few heterozygous calls survived, and that is the one path by which a
  * heavily dropped-out diploid was still being called haploid after the quality gate.
  */
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import type { SampleProfile } from './ingest.ts'
 import { NO_INFORMATION_MIN } from './informationRatio.ts'
 import { BULK_HETEROZYGOSITY, DROP_IN } from './oneParentOrigin.ts'
@@ -191,7 +191,7 @@ export function allelePloidy(states?: readonly CopyState[]): 'one genome' | 'two
  * statistic, which excludes collapsed chromosomes and can therefore only lower a cell's reading.
  * The direction is safe and the magnitude is not measured.
  */
-export const HET_SPREAD_LOCALISED = AXIOM.HET_SPREAD_LOCALISED
+export let HET_SPREAD_LOCALISED = CHIP.HET_SPREAD_LOCALISED
 
 /**
  * Coefficient of variation of the heterozygous rate across autosomes.
@@ -202,7 +202,7 @@ export const HET_SPREAD_LOCALISED = AXIOM.HET_SPREAD_LOCALISED
  */
 export const hetSpread = (
   byChrom: Map<string, { markers: number; called: number; het: number }>,
-  minCallRate = AXIOM.HET_SPREAD_MIN_CALL_RATE,
+  minCallRate = CHIP.HET_SPREAD_MIN_CALL_RATE,
   minCalled = 500,
 ): number => {
   // ONLY CHROMOSOMES THAT ARE BEING GENOTYPED. A chromosome whose call rate has collapsed has
@@ -221,7 +221,7 @@ export const hetSpread = (
   return sd / mean
 }
 
-export const MAX_DIPLOID_HET = AXIOM.MAX_DIPLOID_HET
+export let MAX_DIPLOID_HET = CHIP.MAX_DIPLOID_HET
 
 /**
  * BAF spread at heterozygous calls above which a sample is NOT unamplified genomic DNA.
@@ -246,7 +246,7 @@ export const MAX_DIPLOID_HET = AXIOM.MAX_DIPLOID_HET
  * decides which one. Nothing is lost and the confident parameter set stops being handed out on the
  * strength of the wrong measurement.
  */
-export const BULK_MAX_BAF_SD = AXIOM.HET_BAF_SD_MAX
+export let BULK_MAX_BAF_SD = CHIP.HET_BAF_SD_MAX
 
 /**
  * Below this the sample carries one genome rather than a heavily dropped-out two.
@@ -256,7 +256,7 @@ export const BULK_MAX_BAF_SD = AXIOM.HET_BAF_SD_MAX
  * it falls to 0.1090, effectively on it; at 0.40 dropout it crosses and is called haploid. A PB1 at
  * expected h 0.074 is below the line, but its upper tail reaches 0.092 before drop-in is added.
  */
-export const HAPLOID_MAX_HET = AXIOM.HAPLOID_MAX_HET
+export let HAPLOID_MAX_HET = CHIP.HAPLOID_MAX_HET
 
 /**
  * BAF band at or above which the sample carries two genomes whatever its genotype calls say.
@@ -265,7 +265,7 @@ export const HAPLOID_MAX_HET = AXIOM.HAPLOID_MAX_HET
  * cannot drift apart. Used ONLY to veto a haploid call: see the header for why the converse fails
  * on amplified material.
  */
-export const BAND_DIPLOID_CERTAIN = AXIOM.BAND_DIPLOID_CERTAIN
+export let BAND_DIPLOID_CERTAIN = CHIP.BAND_DIPLOID_CERTAIN
 
 /**
  * Dropout from two independent amplifications of ONE genome, which needs no population anchor.
@@ -317,9 +317,9 @@ export function dropoutFromReplicates(discordantFraction: number): number {
  * failed reaction, certifies itself as ordinary. Bulk arrays across the four panels measured here
  * call 0.81 to 0.99; the arrays that wrongly inflated the anchor called 0.53 to 0.59.
  */
-export const PANEL_ANCHOR_CALL_RATE = AXIOM.PANEL_ANCHOR_CALL_RATE
+export let PANEL_ANCHOR_CALL_RATE = CHIP.PANEL_ANCHOR_CALL_RATE
 
-export const PANEL_SCALE_MAX = AXIOM.PANEL_SCALE_MAX
+export let PANEL_SCALE_MAX = CHIP.PANEL_SCALE_MAX
 export const panelScale = (panelHeterozygosity?: number): number => (
   Number.isFinite(panelHeterozygosity as number) && (panelHeterozygosity as number) > 0
     ? Math.min(PANEL_SCALE_MAX, Math.max(1, (panelHeterozygosity as number) / BULK_HETEROZYGOSITY))
@@ -342,7 +342,7 @@ export const panelScale = (panelHeterozygosity?: number): number => (
 export const parentOverCeiling = (het: number, panelHet: number): boolean =>
   Number.isFinite(het) && Number.isFinite(panelHet) && het > MAX_DIPLOID_HET * panelScale(panelHet)
 
-const BOUNDS: readonly { stage: Stage, minHet: number, dropout: number, templates: string, floor: number }[] = AXIOM.STAGE_BOUNDS
+let BOUNDS: readonly { stage: Stage, minHet: number, dropout: number, templates: string, floor: number }[] = CHIP.STAGE_BOUNDS
 
 /**
  * The shipped parameters for a NAMED stage, with no array to read them off.
@@ -367,7 +367,7 @@ export function stageDefaults(stage: Stage): StageCall {
   }
   if (stage === 'haploid') {
     return {
-      stage, ploidy: 'haploid', dropout: AXIOM.HAPLOID_DROPOUT, basis: 'stage-default',
+      stage, ploidy: 'haploid', dropout: CHIP.HAPLOID_DROPOUT, basis: 'stage-default',
       templates: '1 chromatid', markerFloor: 200,
       caveat: 'a heavily dropped-out or consanguineous diploid can also read this way',
       why: 'haploid parameters, from the shipped table',
@@ -378,7 +378,7 @@ export function stageDefaults(stage: Stage): StageCall {
   return {
     // 'failed' here is a declared absence rather than the measured ceiling breach inferStage
     // reports, so it claims nothing about how many genomes are present.
-    stage, ploidy: 'unknown', dropout: stage === 'failed' ? NaN : AXIOM.DEFAULT_DROPOUT, basis: 'none',
+    stage, ploidy: 'unknown', dropout: stage === 'failed' ? NaN : CHIP.DEFAULT_DROPOUT, basis: 'none',
     templates: stage === 'failed' ? 'not applicable' : 'unknown', markerFloor: 200,
     caveat: '', why: `${stage} carries no stage parameters`,
     ...(stage === 'failed' ? { refusedBy: 'declared' as const } : {}),
@@ -444,7 +444,7 @@ export function inferStage(
 
   if (!Number.isFinite(h) || !Number.isFinite(call)) {
     return {
-      stage: 'unknown', ploidy: 'unknown', dropout: AXIOM.DEFAULT_DROPOUT, basis: 'none', templates: 'unknown', markerFloor: 200,
+      stage: 'unknown', ploidy: 'unknown', dropout: CHIP.DEFAULT_DROPOUT, basis: 'none', templates: 'unknown', markerFloor: 200,
       caveat: 'no usable profile',
       why: 'the array does not report a heterozygous rate and a call rate, so no stage is inferred',
     }
@@ -527,13 +527,13 @@ export function inferStage(
     // PB2, pronuclei and sperm carry one chromatid and are homozygous throughout. A FIRST polar
     // body carries a dyad and is genuinely heterozygous distal to each crossover, expected h about
     // 0.074, so the two are distinguished by where in the band the sample sits rather than lumped.
-    const looksPB1 = h >= AXIOM.PB1_HET_MIN
+    const looksPB1 = h >= CHIP.PB1_HET_MIN
     return {
       stage: 'haploid',
       ploidy: 'haploid',
       // One chromatid has no heterozygote to drop, so the residual is genotyping error. A PB1's
       // heterozygosity is largely real, so no dropout is inferred from it either.
-      dropout: AXIOM.HAPLOID_DROPOUT,
+      dropout: CHIP.HAPLOID_DROPOUT,
       basis: 'stage-default',
       templates: looksPB1 ? '1 homologue, 2 chromatids' : '1 chromatid',
       markerFloor: 200,
@@ -572,7 +572,7 @@ export function inferStage(
     const hc = Math.max(0, (h - d) / (1 - d))
     if (hc <= haploidMax) {
       return {
-        stage: 'haploid', ploidy: 'haploid', dropout: AXIOM.HAPLOID_DROPOUT, basis: 'stage-default',
+        stage: 'haploid', ploidy: 'haploid', dropout: CHIP.HAPLOID_DROPOUT, basis: 'stage-default',
         templates: '1 chromatid', markerFloor: 200,
         caveat: 'staged by its alleles against the loaded parent and its heterozygosity with drop-in removed',
         why: `${(h * 100).toFixed(1)}% heterozygous as read, ${(hc * 100).toFixed(1)}% with this array's `
@@ -613,7 +613,7 @@ export function inferStage(
   // cannot add the other parent's alleles: the four drop-in paternal pronuclei of GSE148488 read so.
   if (dropInCorrected !== undefined && alleles === 'one genome') {
     return {
-      stage: 'haploid', ploidy: 'haploid', dropInCorrected, dropout: AXIOM.HAPLOID_DROPOUT, basis: 'stage-default',
+      stage: 'haploid', ploidy: 'haploid', dropInCorrected, dropout: CHIP.HAPLOID_DROPOUT, basis: 'stage-default',
       templates: '1 chromatid', markerFloor: 200,
       caveat: 'staged by its alleles against the loaded parent, since drop-in hides ploidy from '
         + 'heterozygosity and the BAF band',
@@ -629,7 +629,7 @@ export function inferStage(
       // drop-in corrupts both. The alleles do where a parent is loaded; otherwise unknown.
       ploidy: alleles === 'two genomes' ? 'diploid' : 'unknown',
       dropInCorrected,
-      dropout: Math.max(implied, hit.dropout * AXIOM.DROPOUT_SHRINK),
+      dropout: Math.max(implied, hit.dropout * CHIP.DROPOUT_SHRINK),
       basis: 'heterozygosity-shortfall',
       templates: hit.templates,
       markerFloor: hit.floor,
@@ -645,7 +645,7 @@ export function inferStage(
   return {
     stage: hit.stage,
     ploidy: 'diploid',
-    dropout: Math.max(implied, hit.dropout * AXIOM.DROPOUT_SHRINK),
+    dropout: Math.max(implied, hit.dropout * CHIP.DROPOUT_SHRINK),
     basis: 'heterozygosity-shortfall',
     templates: hit.templates,
     markerFloor: hit.floor,
@@ -740,3 +740,15 @@ export const amplificationWord = (f: StageFacts): string => {
     ? `whole-genome amplified, a spread over the ${f.amplifiedOver} bar for unamplified DNA`
     : `unamplified, a spread at or under the ${f.amplifiedOver} bar for unamplified DNA`
 }
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  HET_SPREAD_LOCALISED = p.HET_SPREAD_LOCALISED
+  MAX_DIPLOID_HET = p.MAX_DIPLOID_HET
+  BULK_MAX_BAF_SD = p.HET_BAF_SD_MAX
+  HAPLOID_MAX_HET = p.HAPLOID_MAX_HET
+  BAND_DIPLOID_CERTAIN = p.BAND_DIPLOID_CERTAIN
+  PANEL_ANCHOR_CALL_RATE = p.PANEL_ANCHOR_CALL_RATE
+  PANEL_SCALE_MAX = p.PANEL_SCALE_MAX
+  BOUNDS = p.STAGE_BOUNDS
+})

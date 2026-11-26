@@ -25,7 +25,7 @@
  * Self-check:  node src/runlength.check.ts
  */
 
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import { WINDOWS, type AB, type Marker } from './informativity.ts'
 
 /**
@@ -182,7 +182,7 @@ export const MIN_EXPECTED_RUNS = 5
 
 /** Measured: 2.0x on the cleanest material in hand. Anything at or above this is clustered
  *  enough that the Erdos-Renyi tail is not the null. */
-export const MAX_CLUSTERING = AXIOM.MAX_CLUSTERING
+export let MAX_CLUSTERING = CHIP.MAX_CLUSTERING
 
 export interface Clustering {
   n: number
@@ -412,3 +412,8 @@ export function parseLocus(text: string): { chrom: string; pos: number } | null 
   const pos = Number(m[2].replace(/[,_ ]/g, ''))
   return Number.isFinite(pos) && pos > 0 ? { chrom: m[1].toUpperCase(), pos } : null
 }
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  MAX_CLUSTERING = p.MAX_CLUSTERING
+})

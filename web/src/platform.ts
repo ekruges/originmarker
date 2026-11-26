@@ -335,6 +335,26 @@ export const AXIOM = Object.freeze(AXIOM_FIELDS)
 export type ChipProfile = typeof AXIOM
 
 /**
+ * The profile of the run being read: the chip its arrays were recognised as. Every scoring module
+ * reads its chip numbers from here (CHIP.FIELD, or a named constant onChip keeps in step), so a
+ * run on another chip is scored with that chip's numbers and never with the proven chip's.
+ *
+ * One chip per run: the parents and cells of a run are matched marker by marker, so they are read
+ * as one chip, and the page, the command line and the gate set the profile once, before scoring.
+ * A profile is changed only between runs, never while a sample is being scored.
+ */
+export let CHIP: ChipProfile = AXIOM
+const followers: ((p: ChipProfile) => void)[] = []
+/** A module's chip-dependent constants, set now and again whenever the run's chip changes. */
+export function onChip(set: (p: ChipProfile) => void): void { followers.push(set); set(CHIP) }
+/** Score the next run with this chip's profile. */
+export function useChip(p: ChipProfile): void {
+  if (p === CHIP) return
+  CHIP = p
+  for (const set of followers) set(p)
+}
+
+/**
  * Whether the proven chip genotypes its chromosome Y markers. It does: a man's array calls nearly
  * all of its 812 and a woman's none. Its calls follow the X, not the Y: a cell with two X and a Y
  * calls none either, so the Y is read from its markers' allele fractions (sexing.ts sexCall). A chip

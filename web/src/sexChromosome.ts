@@ -28,7 +28,7 @@
  * triploid 69,XXX reads as two X here. Triploidy is a whole-genome state and is reported by its
  * own channel.
  */
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import { intensityDetects } from './intensityNull.ts'
 import { CALL_COLLAPSE, COPY_SHIFT_FLOOR } from './parentage.ts'
 import type { Sex } from './ingest.ts'
@@ -41,7 +41,7 @@ import { sexCall, yAlleles, type SexCall, type SexTally } from './sexing.ts'
  * A file carrying a handful of chrY probes is a panel too thin to ask. The platforms this path
  * exists for carry thousands: the CytoScan 750K writes 4,135.
  */
-export const Y_CN_MIN_PROBES = AXIOM.Y_CN_MIN_PROBES
+export let Y_CN_MIN_PROBES = CHIP.Y_CN_MIN_PROBES
 
 /**
  * How far below the array's own chrX level a chrY may sit and still be a chrY.
@@ -50,7 +50,7 @@ export const Y_CN_MIN_PROBES = AXIOM.Y_CN_MIN_PROBES
  * -1.78 on 20 stated 45,X, -2.25 on 33 normal females. The cut sits in the middle of that gap with
  * about a log2 of margin on each side.
  */
-export const Y_BESIDE_X = AXIOM.Y_BESIDE_X
+export let Y_BESIDE_X = CHIP.Y_BESIDE_X
 
 /** What the sex chromosomes were found to be. */
 export type Constitution = 'XX' | 'XY' | '45,X' | '47,XXY' | '47,XXX' | 'one X' | 'XX or one X'
@@ -440,3 +440,9 @@ export function sexRow(c: SexChromosomeCall, m?: SexMaterial): SexRow | null {
     : { dir: 'none', says: 'no X, and chrY not read: a loss unless this cell is one genome with a Y',
       head: 'No X found, and chrY not read', word: 'not read: no X was found and chrY was not read', badge: null }
 }
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  Y_CN_MIN_PROBES = p.Y_CN_MIN_PROBES
+  Y_BESIDE_X = p.Y_BESIDE_X
+})

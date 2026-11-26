@@ -30,7 +30,7 @@
  *
  * Self-check:  node src/segments.check.ts
  */
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import {
   isAutosome, OFF_POLE_LO, OFF_POLE_HI, offPoleAgainst, keepsOffPole, ONE_EXTRA_COPY_MAX,
 } from './parentage.ts'
@@ -71,7 +71,7 @@ export const MIN_SEGMENT_MARKERS = 2_400
  * those would make any window look catastrophic. The floor is the residual absence genotyping
  * error alone produces, measured at 0.03% and 0.05% on clean data.
  */
-export const NULL_FLOOR = AXIOM.NULL_FLOOR
+export let NULL_FLOOR = CHIP.NULL_FLOOR
 
 /**
  * Log-likelihood ratio a segment must clear.
@@ -89,7 +89,7 @@ export const NULL_FLOOR = AXIOM.NULL_FLOOR
  * cohort. A segment scoring just over it is a weak finding and the score is reported beside every
  * one so that reads as what it is.
  */
-export const SEGMENT_LRT = AXIOM.SEGMENT_LRT
+export let SEGMENT_LRT = CHIP.SEGMENT_LRT
 
 /**
  * Intensity shift a COPY-NUMBER segment must carry, in log2, on top of its call-rate elevation.
@@ -106,7 +106,7 @@ export const SEGMENT_LRT = AXIOM.SEGMENT_LRT
  *
  * The sign then gives the direction, exactly as for whole chromosomes.
  */
-export const SEGMENT_LRR_SHIFT = AXIOM.SEGMENT_LRR_SHIFT
+export let SEGMENT_LRR_SHIFT = CHIP.SEGMENT_LRR_SHIFT
 
 /**
  * The gain gate, as a fraction of the loss gate.
@@ -128,7 +128,7 @@ export const SEGMENT_LRR_SHIFT = AXIOM.SEGMENT_LRR_SHIFT
  */
 export const GAIN_SHIFT_FRACTION = Math.log2(3) - 1
 
-export const SEGMENT_GAIN_SHIFT = SEGMENT_LRR_SHIFT * GAIN_SHIFT_FRACTION
+export let SEGMENT_GAIN_SHIFT = SEGMENT_LRR_SHIFT * GAIN_SHIFT_FRACTION
 
 /**
  * THE PIECE ARM KEEPS THE WHOLE MAGNITUDE OF A THIRD COPY, and here is the measurement that says so.
@@ -520,7 +520,7 @@ export function scanChromosome(
  * the resulting rate self-calibrating, and the null is then the median rate over the sample's
  * other autosomes exactly as the no-call arm does it.
  */
-export const GAIN_NOMINATION_QUANTILE = AXIOM.GAIN_NOMINATION_QUANTILE
+export let GAIN_NOMINATION_QUANTILE = CHIP.GAIN_NOMINATION_QUANTILE
 
 /**
  * Smallest span a SEGMENTAL call may claim, in base pairs.
@@ -714,3 +714,12 @@ export function scanCopyNumber(
   }
   return out
 }
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  NULL_FLOOR = p.NULL_FLOOR
+  SEGMENT_LRT = p.SEGMENT_LRT
+  SEGMENT_LRR_SHIFT = p.SEGMENT_LRR_SHIFT
+  GAIN_NOMINATION_QUANTILE = p.GAIN_NOMINATION_QUANTILE
+  SEGMENT_GAIN_SHIFT = SEGMENT_LRR_SHIFT * GAIN_SHIFT_FRACTION
+})

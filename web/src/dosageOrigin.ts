@@ -95,7 +95,7 @@
  * band carries its number, including the weakest, because each is calibrated within itself. The one
  * cell where a number is still withheld is narrow and named: see classInvertedRisk.
  */
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import type { AB } from './informativity.ts'
 import {
   originPosterior, classInvertedRisk, BAND_LABEL, VETO_MAX_F, SHIPPED_MAPS,
@@ -122,8 +122,8 @@ export const WINDOW_HI = 0.80
  * independent blocks whatever its marker density, and effective independent markers saturate near
  * 250 per chromosome out of a nominal 900 to 1,100. Adding markers past that buys nothing.
  */
-export const VIF_CHROMOSOME: Record<Material, number> = AXIOM.VIF_CHROMOSOME
-export const VIF_SEGMENT: Record<Material, number> = AXIOM.VIF_SEGMENT
+export let VIF_CHROMOSOME: Record<Material, number> = CHIP.VIF_CHROMOSOME
+export let VIF_SEGMENT: Record<Material, number> = CHIP.VIF_SEGMENT
 
 /**
  * Systematic within-array drift, in BAF units, which is the FLOOR on the standard error.
@@ -133,7 +133,7 @@ export const VIF_SEGMENT: Record<Material, number> = AXIOM.VIF_SEGMENT
  * uncertainty is set by how much the array wanders rather than by how many markers it carries.
  * Omitting it is how a z of 15 arrives on a chromosome that is independently verified diploid.
  */
-export const DRIFT_TAU: Record<Material, number> = AXIOM.DRIFT_TAU
+export let DRIFT_TAU: Record<Material, number> = CHIP.DRIFT_TAU
 
 /**
  * Smallest mosaic fraction detectable at 80% power and a 1% false-positive rate, by material and
@@ -145,8 +145,8 @@ export const DRIFT_TAU: Record<Material, number> = AXIOM.DRIFT_TAU
  * reader: a refusal says this array was bad, not-evaluable says no array of this kind at this
  * width could have answered.
  */
-export const F80_CHROMOSOME: Record<Material, number> = AXIOM.F80_CHROMOSOME
-export const F80_SEGMENT: Record<Material, number> = AXIOM.F80_SEGMENT
+export let F80_CHROMOSOME: Record<Material, number> = CHIP.F80_CHROMOSOME
+export let F80_SEGMENT: Record<Material, number> = CHIP.F80_SEGMENT
 
 /**
  * Detection floors by material, STATE and how many parents are loaded.
@@ -170,9 +170,9 @@ export const F80_SEGMENT: Record<Material, number> = AXIOM.F80_SEGMENT
  */
 export interface Floors { chromosome: number; segment: number }
 
-const FLOOR_ONE_PARENT: Record<DosageState, Record<Material, Floors>> = AXIOM.FLOOR_ONE_PARENT
+let FLOOR_ONE_PARENT: Record<DosageState, Record<Material, Floors>> = CHIP.FLOOR_ONE_PARENT
 
-const FLOOR_TWO_PARENTS: Record<DosageState, Record<Material, Floors>> = AXIOM.FLOOR_TWO_PARENTS
+let FLOOR_TWO_PARENTS: Record<DosageState, Record<Material, Floors>> = CHIP.FLOOR_TWO_PARENTS
 
 /**
  * Whether ANY array of this kind, at this width, could name a parent at any mosaic fraction.
@@ -211,7 +211,7 @@ export function floorFor(
  * So a caller that must emit a class refuses most of its own detections. Emitting origin and class
  * as separate fields with separate confidence is what turns those into answers.
  */
-export const ORIGIN_WITHOUT_CLASS: Record<Material, number> = AXIOM.ORIGIN_WITHOUT_CLASS
+export let ORIGIN_WITHOUT_CLASS: Record<Material, number> = CHIP.ORIGIN_WITHOUT_CLASS
 
 /** |z| a shift must reach before an imbalance is reported at all. Two-sided, 1% FPR. */
 export const Z_DETECT = 2.576
@@ -221,7 +221,7 @@ export const Z_DETECT = 2.576
  * heterozygous sites above this and the array is not analysed. It is the one directly reusable
  * gate in a literature that otherwise publishes no floor for this material.
  */
-export const MAX_HET_BAF_SD = AXIOM.HET_BAF_SD_MAX
+export let MAX_HET_BAF_SD = CHIP.HET_BAF_SD_MAX
 
 /**
  * Residual correlation between the dosage and intensity channels, MEASURED ON THIS STATISTIC.
@@ -250,7 +250,7 @@ export const MAX_HET_BAF_SD = AXIOM.HET_BAF_SD_MAX
  * lower in oriented dosage, because dropout moves readings toward the allele that can always be
  * identified.
  */
-export const RESIDUAL_R: Record<Material, number> = AXIOM.RESIDUAL_R
+export let RESIDUAL_R: Record<Material, number> = CHIP.RESIDUAL_R
 
 export type DosageVerdict =
   /** The loaded parent's copy is the affected one. Named from the posterior, not from the sign. */
@@ -587,7 +587,7 @@ export function callDosageOrigin(
   // THE CLASS IS A SEPARATE QUESTION with its own power, asked after the origin and allowed to
   // fail without taking the origin down with it.
   const sd = opts.windowLogRSd
-  const separable = sd !== undefined && Number.isFinite(sd) && 2 * 2.576 * sd < AXIOM.CLASS_GAP
+  const separable = sd !== undefined && Number.isFinite(sd) && 2 * 2.576 * sd < CHIP.CLASS_GAP
   const cls: ClassVerdict = separable ? state : 'unresolved'
   const share = `${(100 * ORIGIN_WITHOUT_CLASS[material]).toFixed(0)}%`
   const why = sd === undefined
@@ -716,3 +716,17 @@ export function materialOf(stage: string): Material {
   // which are the more conservative of the two remaining sets on every parameter.
   return 'esc-single'
 }
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  VIF_CHROMOSOME = p.VIF_CHROMOSOME
+  VIF_SEGMENT = p.VIF_SEGMENT
+  DRIFT_TAU = p.DRIFT_TAU
+  F80_CHROMOSOME = p.F80_CHROMOSOME
+  F80_SEGMENT = p.F80_SEGMENT
+  FLOOR_ONE_PARENT = p.FLOOR_ONE_PARENT
+  FLOOR_TWO_PARENTS = p.FLOOR_TWO_PARENTS
+  ORIGIN_WITHOUT_CLASS = p.ORIGIN_WITHOUT_CLASS
+  MAX_HET_BAF_SD = p.HET_BAF_SD_MAX
+  RESIDUAL_R = p.RESIDUAL_R
+})

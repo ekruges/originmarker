@@ -6,7 +6,7 @@
  * .tsx put it out of reach of every check that runs under node, including the accuracy audit,
  * which then could not exercise the shipped rule at all.
  */
-import { AXIOM } from './platform.ts'
+import { CHIP, onChip } from './platform.ts'
 import { CALL_RATE_FLOOR, HET_BAND_DIPLOID, pct } from './parentage.ts'
 import type { SampleProfile } from './ingest.ts'
 
@@ -38,11 +38,11 @@ import type { SampleProfile } from './ingest.ts'
 export type Ploidy = 'haploid' | 'borderline' | 'diploid'
 
 /** Above this, genotype heterozygosity is diploid rather than a haploid's error rate. */
-export const HET_RATE_DIPLOID = AXIOM.HET_RATE_DIPLOID
+export let HET_RATE_DIPLOID = CHIP.HET_RATE_DIPLOID
 
 export const ploidyOf = (band: number, hetRate: number): Ploidy => {
   if (!Number.isFinite(band)) return 'borderline'
-  if (band >= AXIOM.TRIAGE_BAND_DIPLOID || hetRate >= AXIOM.TRIAGE_HET_DIPLOID) return 'diploid'
+  if (band >= CHIP.TRIAGE_BAND_DIPLOID || hetRate >= CHIP.TRIAGE_HET_DIPLOID) return 'diploid'
   if (band > HET_BAND_DIPLOID || hetRate >= HET_RATE_DIPLOID) return 'borderline'
   return 'haploid'
 }
@@ -84,3 +84,8 @@ export function triage(id: string, name: string, p: SampleProfile): Triage {
   }
   return { id, name, profile: p, ploidy, usable: true, why: '' }
 }
+
+/** These constants follow the chip of the run: see platform.useChip. */
+onChip((p) => {
+  HET_RATE_DIPLOID = p.HET_RATE_DIPLOID
+})

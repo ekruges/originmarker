@@ -407,11 +407,13 @@ export const MEASURED_ON_ARRAY: readonly string[] = [
   'refine.ts:MIN_INTERVAL_MARKERS',
 ]
 
-export const BARS: readonly Bar[] = SPECS.map(([file, name, says, need, unit]) => {
+/** The bars with the values of the run's chip, read now. */
+const readBars = (): Bar[] => SPECS.map(([file, name, says, need, unit]) => {
   const value = MODULES[file]?.[name]
   if (typeof value !== 'number') throw new Error(`the registry: ${file} exports no number ${name}`)
   return { file, name, value, says, ...(need ? { need } : {}), ...(unit ? { unit } : {}) }
 })
+export const BARS: readonly Bar[] = readBars()
 
 /** A bar's value as every surface prints it. */
 export function barValue(b: Pick<Bar, 'value' | 'unit'>): string {
@@ -434,7 +436,7 @@ const fits = (n: Need | undefined, s: Setup): boolean => !n || (
   && (!n.run || s.run) && (!n.comparison || s.comparison))
 
 /** The bars a sample in this setup was decided by, in registry order. */
-export const barsApplied = (s: Setup): Bar[] => BARS.filter((b) => fits(b.need, s))
+export const barsApplied = (s: Setup): Bar[] => readBars().filter((b) => fits(b.need, s))
 
 /** One bar by name, applied in this setup; throws where it was not, so no text can quote it. */
 export function barIn(applied: readonly Bar[], name: string, file?: string): Bar {
