@@ -242,5 +242,11 @@ console.log('oneParentOrigin.check.ts: dropout inference pinned across four stag
   assert.equal(readsOtherwise('refused', 'maternal', 'maternal'), false)
   assert.equal(readsOtherwise('known-parent-lost', 'paternal', 'maternal'), false)
   assert.equal(readsOtherwise('both-present', undefined, undefined), false)
+  // A verdict that names a copy itself: an allele-class naming of the other copy is said to disagree.
+  const { classesDisagree } = await import('./oneParentOrigin.ts')
+  assert.equal(classesDisagree('other-parent-lost', 'paternal', 'paternal', 'maternal'), true)
+  assert.equal(classesDisagree('known-parent-lost', 'maternal', 'paternal', 'maternal'), true)
+  assert.equal(classesDisagree('other-parent-lost', 'maternal', 'paternal', 'maternal'), false)
+  assert.equal(classesDisagree('both-present', 'paternal', 'paternal', 'maternal'), false)
   console.log('oneParentOrigin: a line that reads otherwise than its row names no parent')
 }

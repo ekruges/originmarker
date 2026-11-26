@@ -42,7 +42,7 @@ import {
 import { originBlockedByClass, namedAParent } from './defects.ts'
 import { changeLogLines, classWord, listChroms, whereTagOf } from './pageSays.ts'
 import { callSiblingOrigin, hetRule, type AB as SibAB } from './siblingOrigin.ts'
-import { callOneParentOrigin, readsOtherwise } from './oneParentOrigin.ts'
+import { callOneParentOrigin, classesDisagree, readsOtherwise } from './oneParentOrigin.ts'
 import { callDosageOrigin, materialOf, originUnreachable } from './dosageOrigin.ts'
 import { uniparentalOrigin } from './uniparentalOrigin.ts'
 import { accumulateSex, emptySex, sexCall, type SexCall, type SexTally } from './sexing.ts'
@@ -2660,6 +2660,7 @@ export async function scoreSample(input: {
         const whole = sg.label === `chr${sg.chrom}` ? (result.chroms ?? []).find((x) => x.chrom === sg.chrom) : undefined
         const read = whole && whole.aneuploidy !== 'gain' ? whole.lostParent : undefined
         const otherwise = readsOtherwise(c.verdict, named, read)
+        const disagree = classesDisagree(c.verdict, named, soloRole, otherRole)
         return {
           where: sg.label,
           verdict: c.verdict,
@@ -2667,7 +2668,10 @@ export async function scoreSample(input: {
           band: c.band,
           markers: c.markers,
           exclusive: c.exclusive,
-          why: otherwise
+          why: disagree
+            ? `${c.why}. The allele classes of this region name the ${named} copy as the absent one instead; `
+              + 'the two readings disagree, so the allele classes name no parent here.'
+            : otherwise
             ? `${c.why}. The copy-state reading of this chromosome names the ${read} copy as the one `
               + 'missing and these allele classes read otherwise, so this test names no parent here: the '
               + "row's parent is the copy-state reading's."

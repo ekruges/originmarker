@@ -494,6 +494,14 @@ export function callOneParentOrigin(
  * the row's parent is the copy-state reading's: then the verdict's line names no parent of its own.
  * `named` is the absent copy named from the region's allele classes (obligateHet.nameAbsentParent).
  */
+/**
+ * Whether the allele-class naming (`named`) names the other absent copy than a verdict that names one
+ * itself (`known-parent-lost` names `loaded`, `other-parent-lost` the other role): the line then says
+ * the two disagree and the allele classes name no parent.
+ */
+export const classesDisagree = (verdict: string, named: string | undefined, loaded: string, other: string): boolean =>
+  !!named && ((verdict === 'known-parent-lost' && named !== loaded) || (verdict === 'other-parent-lost' && named !== other))
+
 export const readsOtherwise = (verdict: string, named: string | undefined, read: string | undefined): boolean =>
   !!read && verdict !== 'known-parent-lost' && verdict !== 'other-parent-lost'
     && (verdict === 'both-present' || (!!named && named !== read))
