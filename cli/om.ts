@@ -35,6 +35,7 @@ import { gunzipSync } from 'node:zlib'
 
 const W = new URL('../web/src/', import.meta.url).pathname
 const ingest = await import(`${W}ingest.ts`)
+const reader = await import(`${W}reader.ts`)
 const parentage = await import(`${W}parentage.ts`)
 const stageMod = await import(`${W}stage.ts`)
 const oneParent = await import(`${W}oneParentOrigin.ts`)
@@ -145,15 +146,7 @@ interface Loaded {
  * read at stride 1.
  */
 function load(path: string, stride = 1, full = true): Loaded {
-  const raw = readFileSync(path)
-  const text = (path.endsWith('.gz') ? gunzipSync(raw) : raw).toString('utf8')
-  const lines = text.split('\n')
-  let h = -1
-  for (let i = 0; i < 60; i += 1) if (lines[i] && !lines[i].startsWith('#')) { h = i; break }
-  if (h < 0) die(`${path}: no header found in the first 60 lines`)
-  const map = ingest.headerMap(lines[h])
-  if (!map) die(`${path}: ${platform.unreadableLines(lines, shippedKnown())}`)
-  provenChip(path, lines, h, map)
+  const all = readArray(path)
 
   const gt = new Map<string, AB>()
   const pos = new Map<string, { chrom: string, pos: number }>()
@@ -165,9 +158,8 @@ function load(path: string, stride = 1, full = true): Loaded {
   let first = ''
   let rows = 0
 
-  for (let i = h + 1; i < lines.length; i += stride) {
-    const r = ingest.parseRow(lines[i], map)
-    if (!r) continue
+  for (let i = 0; i < all.length; i += stride) {
+    const r = all[i]
     rows += 1
     if (!first) first = r.probesetId
     ingest.accumulate(r as never, byChrom as never)
@@ -229,21 +221,21 @@ const stageOpts = () => ({
 
 /** One array's marker rows, as the shipped ingest parses them. */
 function readRows(path: string) {
+  const all = readArray(path)
+  return function* () { yield* all }
+}
+
+/** Every row of one array through the reader layer (web/src/reader.ts), refused unless it is one
+ *  sample from the proven chip. */
+function readArray(path: string) {
   const raw = readFileSync(path)
-  const text = (path.endsWith('.gz') ? gunzipSync(raw) : raw).toString('utf8')
-  const lines = text.split('\n')
-  let h = -1
-  for (let i = 0; i < 60; i += 1) if (lines[i] && !lines[i].startsWith('#')) { h = i; break }
-  if (h < 0) die(`${path}: no header found in the first 60 lines`)
-  const map = ingest.headerMap(lines[h])
-  if (!map) die(`${path}: ${platform.unreadableLines(lines, shippedKnown())}`)
-  provenChip(path, lines, h, map)
-  return function* () {
-    for (let i = h + 1; i < lines.length; i += 1) {
-      const r = ingest.parseRow(lines[i], map)
-      if (r) yield r
-    }
-  }
+  const lines = (path.endsWith('.gz') ? gunzipSync(raw) : raw).toString('utf8').split('\n')
+  const { reader: rd, rows } = reader.readLines(lines)
+  if (!rd.format) die(`${path}: ${platform.unreadableLines(lines, shippedKnown())}`)
+  const many = reader.manySamples(rd)
+  if (many) die(`${path}: ${many}`)
+  provenChip(path, rows, rd.missing)
+  return rows
 }
 
 const idOf = (path: string) => basename(path).replace(/_\d+\.CEL\.probes$/, '')
@@ -290,18 +282,12 @@ function shippedKnown(): Map<string, number> | null {
 }
 
 /** Every array read here is refused, with the page's words, unless it is from the proven chip. */
-function provenChip(path: string, lines: string[], h: number, map: NonNullable<ReturnType<typeof ingest.headerMap>>): void {
+function provenChip(path: string, rows: { probesetId: string; chrom: string; pos: number }[], missing: readonly string[]): void {
   const known = shippedKnown()
   if (!known) { process.stderr.write(`${path}: the founder panel is not on disk, so the chip is not checked\n`); return }
-  const rows: { probesetId: string; chrom: string }[] = []
   const builds = ingest.emptyBuildSums()
-  for (let i = h + 1; i < lines.length; i += 1) {
-    const r = ingest.parseRow(lines[i], map)
-    if (!r) continue
-    rows.push(r)
-    ingest.accumulateBuild(r as never, builds as never)
-  }
-  const call = platform.recogniseRows(rows, ingest.buildVerdict(builds as never), map, known)
+  for (const r of rows) ingest.accumulateBuild(r as never, builds as never)
+  const call = platform.recogniseRows(rows, ingest.buildVerdict(builds as never), missing, known)
   if (!call.proven) die(`${path}: ${call.text}`)
 }
 

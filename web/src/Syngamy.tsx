@@ -6,9 +6,10 @@ import {
 } from './scoreSample'
 import { loadFounderPanel } from './answerKeys'
 import {
-  emptyChipTally, idAt, idColumn, missingRequired, missingSignals, PANEL_UNREADABLE, recogniseChip,
+  emptyChipTally, idAt, idColumn, missingRequired, PANEL_UNREADABLE, recogniseChip,
   tallyChip, unreadableRefusal,
 } from './platform'
+import { FORMAT_NAME, lineReader, manySamples } from './reader'
 import { syngamyTable, tableSampleOf } from './syngamyTable'
 import { ParentalBalancePanel } from './ParentalBalancePanel'
 import { OverviewPanel } from './OverviewPanel'
@@ -25,7 +26,7 @@ import {
 } from '@mantine/core'
 import {
   accumulate, accumulateBaf, accumulateBuild, buildVerdict, emptyBafSums, emptyBuildSums,
-  finishProfile, gates, headerMap, parseRow,
+  finishProfile, gates,
   type ChromStats, type Gate, type ProbeRow, type SampleProfile,
 } from './ingest'
 import { type AB } from './informativity'
@@ -227,7 +228,7 @@ async function profileFile(
   const byChrom = new Map<string, ChromStats>()
   const baf = emptyBafSums()
   const builds = emptyBuildSums()
-  let map: ReturnType<typeof headerMap> = null
+  const reader = lineReader()
   let firstId = ''
   let n = 0
   let skipped = 0
@@ -243,19 +244,21 @@ async function profileFile(
   const ids = emptyChipTally()
   log('READ', `${file.name}  ${mb(file.size)}`)
   await eachLine(file, (line) => {
-    if (!map) {
+    if (!reader.format) {
       if (!firstHeader && line.trim() && !line.startsWith('#')) firstHeader = line
-      map = headerMap(line)
-      if (map) {
-        log('PARSE', `header resolved, ${Object.keys(map).length - 1} columns mapped`)
-        for (const m of missingSignals(map)) log('WARN', `${file.name}: ${m}`)
+      reader.push(line)
+      if (reader.format) {
+        log('PARSE', reader.format === 'axiom'
+          ? `header resolved, ${Object.keys(reader.map ?? {}).length - 1} columns mapped`
+          : `header resolved: ${FORMAT_NAME[reader.format]}`)
+        for (const m of reader.missing) log('WARN', `${file.name}: ${m}`)
       } else if (idCol) {
         const id = idAt(line, idCol)
         if (id && known) { ids.markers += 1; if (known.has(id)) ids.known += 1 }
       } else if ((idCol = idColumn(line))) firstHeader = line
       return
     }
-    const r = parseRow(line, map)
+    const r = reader.push(line)
     if (!r) { skipped += 1; return }
     if (known) tallyChip(chip, r.probesetId, r.chrom, known)
     if (!firstId) firstId = r.probesetId
@@ -266,14 +269,16 @@ async function profileFile(
     n += 1
     if (n % 100_000 === 0) { tick({ markers: n }); log('PARSE', `${int(n)} markers`) }
   }, (bytes) => tick({ bytes }))
-  if (!map) throw new Error(unreadableRefusal(missingRequired(firstHeader), idCol && known ? ids : null))
+  if (!reader.format) throw new Error(unreadableRefusal(missingRequired(firstHeader), idCol && known ? ids : null))
+  const many = manySamples(reader)
+  if (many) throw new Error(many)
   tick({ markers: n })
   if (skipped) log('WARN', `${int(skipped)} rows unparseable, skipped`)
 
   const profile: SampleProfile = {
     ...finishProfile(file.name, byChrom, baf, firstId, builds), build: buildVerdict(builds),
   }
-  const call = recogniseChip(chip, profile.build, missingSignals(map))
+  const call = recogniseChip(chip, profile.build, [...reader.missing])
   if (!call.proven) throw new Error(call.text)
   const g = gates(profile, inferred, role)
   log('PARSE', `${int(n)} markers, ${byChrom.size} chromosomes`)

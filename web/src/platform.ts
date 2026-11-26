@@ -442,11 +442,11 @@ export const unreadableText = (missing: string[]): string =>
 
 /** The proven-chip verdict for rows already parsed, as every reader that holds a whole file uses it. */
 export function recogniseRows(
-  rows: Iterable<{ probesetId: string; chrom: string }>, build: BuildCall, map: ColumnMap, known: Known,
+  rows: Iterable<{ probesetId: string; chrom: string }>, build: BuildCall, missing: readonly string[], known: Known,
 ): ChipCall {
   const t = emptyChipTally()
   for (const r of rows) tallyChip(t, r.probesetId, r.chrom, known)
-  return recogniseChip(t, build, missingSignals(map))
+  return recogniseChip(t, build, [...missing])
 }
 
 /**

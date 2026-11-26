@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Button, Group, Paper, Progress, Table, Text } from '@mantine/core'
 import {
   accumulate, accumulateBaf, accumulateBuild, buildVerdict, emptyBafSums, emptyBuildSums,
-  finishProfile, headerMap, parseRow,
+  finishProfile,
   type ChromStats, type ProbeRow, type SampleProfile,
 } from './ingest'
 import {
@@ -10,9 +10,10 @@ import {
 } from './inferredReference'
 import { loadFounderPanel } from './answerKeys'
 import {
-  emptyChipTally, idAt, idColumn, missingRequired, missingSignals, PANEL_UNREADABLE, recogniseChip,
+  emptyChipTally, idAt, idColumn, missingRequired, PANEL_UNREADABLE, recogniseChip,
   tallyChip, unreadableRefusal,
 } from './platform'
+import { lineReader, manySamples } from './reader'
 import {
   emptySex, accumulateSex, sexCall, paternalGroup, type SexCall,
 } from './sexing'
@@ -130,30 +131,32 @@ async function chipRefusal(file: File): Promise<string | null> {
   // the group and every rate quoted after it rest on that. See platform.PANEL_UNREADABLE.
   const known = (await loadFounderPanel())?.freqB
   if (!known) return PANEL_UNREADABLE
-  let map: ReturnType<typeof headerMap> = null
+  const reader = lineReader()
   let header = ''
   let idCol: ReturnType<typeof idColumn> = null
   const chip = emptyChipTally()
   const ids = emptyChipTally()
   const builds = emptyBuildSums()
   await eachLine(file, (line) => {
-    if (!map) {
+    if (!reader.format) {
       if (!header && line.trim() && !line.startsWith('#')) header = line
-      map = headerMap(line)
-      if (map) return
+      reader.push(line)
+      if (reader.format) return
       if (idCol) {
         const id = idAt(line, idCol)
         if (id) { ids.markers += 1; if (known.has(id)) ids.known += 1 }
       } else if ((idCol = idColumn(line))) header = line
       return
     }
-    const r = parseRow(line, map)
+    const r = reader.push(line)
     if (!r) return
     tallyChip(chip, r.probesetId, r.chrom, known)
     accumulateBuild(r, builds)
   })
-  if (!map) return unreadableRefusal(missingRequired(header), idCol ? ids : null)
-  const call = recogniseChip(chip, buildVerdict(builds), missingSignals(map))
+  if (!reader.format) return unreadableRefusal(missingRequired(header), idCol ? ids : null)
+  const many = manySamples(reader)
+  if (many) return many
+  const call = recogniseChip(chip, buildVerdict(builds), [...reader.missing])
   return call.proven ? null : call.text
 }
 
@@ -372,12 +375,11 @@ export function GermlinePage() {
         const byChrom = new Map<string, ChromStats>()
         const bafSums = emptyBafSums()
         const builds = emptyBuildSums()
-        let map: ReturnType<typeof headerMap> = null
+        const reader = lineReader()
         let firstId = ''
         let n = 0
         await eachLine(f, (line) => {
-          if (!map) { map = headerMap(line); return }
-          const r: ProbeRow | null = parseRow(line, map)
+          const r: ProbeRow | null = reader.push(line)
           if (!r) return
           if (!firstId) firstId = r.probesetId
           accumulate(r, byChrom)
@@ -387,7 +389,7 @@ export function GermlinePage() {
           ps.add(slot, r, baf)
           n += 1
         }, (bytes) => setPctDone(Math.round((bytes / f.size) * 100)))
-        if (!map) throw new Error('no recognisable header row')
+        if (!reader.format) throw new Error('no recognisable header row')
         ps.end(slot, baf)
         const profile: SampleProfile = {
           ...finishProfile(f.name, byChrom, bafSums, firstId, builds),
@@ -706,10 +708,9 @@ export function GermlinePage() {
             + `${int(ref1.markers)} markers`)
         }
         const t = emptyTally()
-        let map: ReturnType<typeof headerMap> = null
+        const reader = lineReader()
         await eachLine(load.file, (line) => {
-          if (!map) { map = headerMap(line); return }
-          const r = parseRow(line, map)
+          const r = reader.push(line)
           if (r) tallyRow(ref1.genotype.get(r.probesetId) ?? 'NC', r, t)
         }, (bytes) => setPctDone(Math.round((bytes / load.file.size) * 100)))
         // The leave-one-out reference is built from one fewer product, so it is dirtier than the

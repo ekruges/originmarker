@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import {
-  headerMap, parseRow, emptyBuildSums, accumulateBuild, buildVerdict, accumulate, accumulateBaf, emptyBafSums,
+  emptyBuildSums, accumulateBuild, buildVerdict, accumulate, accumulateBaf, emptyBafSums,
   finishProfile,
 } from '../../web/src/ingest.ts'
 import { noParent, emptyParent, collectParentRow, finishParent, emptyCollected, collectRow, scoreSample } from '../../web/src/scoreSample.ts'
@@ -16,19 +16,19 @@ import { parsePanel, FOUNDER_PANEL_PATH, emptySameHom, addSameHom } from '../../
 import { parseInferredBanner, MARK_BYTES } from '../../web/src/inferredArray.ts'
 import { emptyHomTally, addHomozygous } from '../../web/src/informationRatio.ts'
 import { unreadableLines, missingRequired, recogniseRows } from '../../web/src/platform.ts'
+import { readLines, manySamples } from '../../web/src/reader.ts'
 import { sexCall } from '../../web/src/sexing.ts'
 import { classify } from '../../web/src/parentage.ts'
 
 export const text = (p: string) => { const raw = readFileSync(p); return (p.endsWith('.gz') ? gunzipSync(raw) : raw).toString('utf8') }
 export function rows(path: string): any[] {
   const lines = text(path).split('\n')
-  let h = 0; while (!lines[h] || lines[h].startsWith('#')) h++
-  const map = headerMap(lines[h])
-  if (!map) throw new ChipRefused(path, { text: unreadableLines(lines, panel.freqB),
-    causes: missingRequired(lines[h]) })
-  const o: any[] = []
-  for (let i = h + 1; i < lines.length; i++) { const r = parseRow(lines[i], map); if (r) o.push(r) }
-  checkChip(path, o, map)
+  const { reader, rows: o } = readLines(lines)
+  if (!reader.format) throw new ChipRefused(path, { text: unreadableLines(lines, panel.freqB),
+    causes: missingRequired(reader.firstHeader) })
+  const many = manySamples(reader)
+  if (many) throw new ChipRefused(path, { text: many, causes: [many] })
+  checkChip(path, o, reader.missing)
   return o
 }
 export const panel = parsePanel(text(new URL(`../../web/public/${FOUNDER_PANEL_PATH}`, import.meta.url).pathname))
@@ -37,10 +37,10 @@ export class ChipRefused extends Error {
   constructor(file: string, call: any) { super(call.text); this.file = file; this.call = call }
 }
 /** The same recognition the page runs, from the rows already read. Throws on another chip. */
-function checkChip(path: string, rs: any[], map: any) {
+function checkChip(path: string, rs: any[], missing: readonly string[]) {
   const b = emptyBuildSums()
   for (const r of rs) accumulateBuild(r, b)
-  const call = recogniseRows(rs, buildVerdict(b), map, panel.freqB)
+  const call = recogniseRows(rs, buildVerdict(b), missing, panel.freqB)
   if (!call.proven) throw new ChipRefused(path, call)
 }
 const parents = new Map<string, any>()

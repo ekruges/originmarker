@@ -50,6 +50,7 @@ const score = await import(`${W}scoreSample.ts`)
 const keys = await import(`${W}answerKeys.ts`)
 const inferredArray = await import(`${W}inferredArray.ts`)
 const platform = await import(`${W}platform.ts`)
+const reader = await import(`${W}reader.ts`)
 const pageSays = await import(`${W}pageSays.ts`)
 
 const [jobFile, shard, shards, out] = [process.argv[2], Number(process.argv[3]), Number(process.argv[4]), process.argv[5]]
@@ -77,14 +78,12 @@ function rows(path: string): Row[] {
   const s = text(path)
   const a = performance.now()
   const lines = s.split('\n')
-  let h = 0; while (!lines[h] || lines[h].startsWith('#')) h++
-  const map = ingest.headerMap(lines[h])
-  if (!map) throw new Error(`no header map: ${path.split('/').pop()}`)
-  const o: Row[] = []
-  for (let i = h + 1; i < lines.length; i++) { const r = ingest.parseRow(lines[i], map); if (r) o.push(r) }
+  const { reader: rd, rows: o } = reader.readLines(lines)
+  if (!rd.format) throw new Error(`no header map: ${path.split('/').pop()}`)
+  if (reader.manySamples(rd)) throw new Error(`more than one sample: ${path.split('/').pop()}`)
   const b = ingest.emptyBuildSums()
   for (const r of o) ingest.accumulateBuild(r, b)
-  const call = platform.recogniseRows(o, ingest.buildVerdict(b), map, panel.freqB)
+  const call = platform.recogniseRows(o, ingest.buildVerdict(b), rd.missing, panel.freqB)
   if (!call.proven) throw new Error(`chip not proven: ${path.split('/').pop()}`)
   t.parse += performance.now() - a
   return o
