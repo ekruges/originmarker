@@ -19,6 +19,7 @@
 import type { BuildCall, ColumnMap } from './ingest.ts'
 import type { Material } from './dosageOrigin.ts'
 import type { MeasuredBand } from './originPosterior.ts'
+import type { PanelIdMap } from './answerKeys.ts'
 
 /** The chip the tool is proven on. */
 export const PROVEN_CHIP = 'UK Biobank Axiom'
@@ -305,6 +306,8 @@ const AXIOM_FIELDS = {
   TRIAGE_HET_DIPLOID: 0.17,
   CLASS_GAP: 0.29,
   OPPOSITE_HOM_MARKERS_MIN: 10_000,
+  // The panel is this chip's own: its markers read it by their own ids, through no map.
+  PANEL_ID_MAP: null as PanelIdMap | null,
 }
 export const AXIOM = Object.freeze(AXIOM_FIELDS)
 export type ChipProfile = typeof AXIOM

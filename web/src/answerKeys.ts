@@ -139,6 +139,44 @@ export function parsePanel(text: string): FounderPanel {
 }
 
 /**
+ * One chip's marker ids joined to the panel's: for each of its markers, the panel marker it is and
+ * whether its B allele is the panel's A. Built offline from public references (the panel chip's
+ * annotation by dbSNP id, and the alleles' nucleotides), one file per chip, never per sample.
+ */
+export type PanelIdMap = ReadonlyMap<string, { id: string; flip: boolean }>
+
+/** `marker  panelId  flip(0|1)` lines; `#` lines are notes. */
+export function parseIdMap(text: string): PanelIdMap {
+  const out = new Map<string, { id: string; flip: boolean }>()
+  for (const l of text.split('\n')) {
+    if (!l || l.startsWith('#')) continue
+    const [m, id, f] = l.split('\t')
+    if (m && id && (f === '0' || f === '1')) out.set(m, { id, flip: f === '1' })
+  }
+  return out
+}
+
+/**
+ * The panel as one chip's markers read it. With no map (the panel's own chip) it is the panel
+ * itself, the same object. With one, a panel keyed by that chip's ids: a flipped marker's
+ * frequency is one less the panel's, and its shared homozygote is the other one. A marker the map
+ * does not join is not in it.
+ */
+export function panelThrough(panel: FounderPanel, map: PanelIdMap | null): FounderPanel {
+  if (!map) return panel
+  const out: FounderPanel = new Map<string, 'AA' | 'BB'>()
+  if (panel.calibration) out.calibration = panel.calibration
+  if (panel.freqB) out.freqB = new Map()
+  for (const [m, { id, flip }] of map) {
+    const q = panel.freqB?.get(id)
+    if (q !== undefined) out.freqB!.set(m, flip ? 1 - q : q)
+    const h = panel.get(id)
+    if (h) out.set(m, flip ? (h === 'AA' ? 'BB' : 'AA') : h)
+  }
+  return out
+}
+
+/**
  * Where the shipped panel lives, relative to the site root and to the repository's web/public.
  *
  * RENAME THE FILE WHEN ITS CONTENTS CHANGE. The CDN in front of both hosts caches it under this name,
@@ -182,7 +220,7 @@ export function loadFounderPanel(base = ''): Promise<FounderPanel | null> {
     try {
       const res = await fetch(base + FOUNDER_PANEL_PATH)
       if (!res.ok) return null
-      return parsePanel(await panelText(await res.arrayBuffer()))
+      return panelThrough(parsePanel(await panelText(await res.arrayBuffer())), AXIOM.PANEL_ID_MAP)
     } catch {
       return null
     }

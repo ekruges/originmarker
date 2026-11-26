@@ -12,10 +12,10 @@ import {
   finishProfile,
 } from '../../web/src/ingest.ts'
 import { noParent, emptyParent, collectParentRow, finishParent, emptyCollected, collectRow, scoreSample } from '../../web/src/scoreSample.ts'
-import { parsePanel, FOUNDER_PANEL_PATH, emptySameHom, addSameHom } from '../../web/src/answerKeys.ts'
+import { parsePanel, panelThrough, FOUNDER_PANEL_PATH, emptySameHom, addSameHom } from '../../web/src/answerKeys.ts'
 import { parseInferredBanner, MARK_BYTES } from '../../web/src/inferredArray.ts'
 import { emptyHomTally, addHomozygous } from '../../web/src/informationRatio.ts'
-import { unreadableLines, missingRequired, recogniseRows } from '../../web/src/platform.ts'
+import { AXIOM, unreadableLines, missingRequired, recogniseRows } from '../../web/src/platform.ts'
 import { readLines, manySamples } from '../../web/src/reader.ts'
 import { sexCall } from '../../web/src/sexing.ts'
 import { classify } from '../../web/src/parentage.ts'
@@ -31,7 +31,7 @@ export function rows(path: string): any[] {
   checkChip(path, o, reader.missing)
   return o
 }
-export const panel = parsePanel(text(new URL(`../../web/public/${FOUNDER_PANEL_PATH}`, import.meta.url).pathname))
+export const panel = panelThrough(parsePanel(text(new URL(`../../web/public/${FOUNDER_PANEL_PATH}`, import.meta.url).pathname)), AXIOM.PANEL_ID_MAP)
 export class ChipRefused extends Error {
   file: string; call: any
   constructor(file: string, call: any) { super(call.text); this.file = file; this.call = call }

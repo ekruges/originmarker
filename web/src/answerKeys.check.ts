@@ -2,8 +2,10 @@
  * The answer key counts only markers whose right answer is known, and drop-in is what it says.
  */
 import assert from 'node:assert/strict'
-import { emptySameHom, addSameHom, dropIn, panelText, parsePanel, onParentScale } from './answerKeys.ts'
-import { gzipSync } from 'node:zlib'
+import { emptySameHom, addSameHom, dropIn, panelText, parsePanel, onParentScale, panelThrough, parseIdMap } from './answerKeys.ts'
+import { gunzipSync, gzipSync } from 'node:zlib'
+import { readFileSync } from 'node:fs'
+import { AXIOM } from './platform.ts'
 import { hetCall, emptyHet } from './obligateHet.ts'
 
 {
@@ -104,6 +106,27 @@ import { hetCall, emptyHet } from './obligateHet.ts'
   assert.equal(await panelText(new TextEncoder().encode(text).buffer as ArrayBuffer), text,
     'an already inflated body is read as it stands')
   assert.deepEqual([...parsePanel(gz)], [['AX-1', 'AA'], ['AX-2', 'BB']], 'and both give one panel')
+}
+
+// ---------------------------------------------------------------- the panel through an id map
+{
+  // The shipped panel, read the way the page reads it: on its own chip the very same object, and
+  // through a map that joins every id to itself, every entry equal.
+  const shipped = parsePanel(gunzipSync(readFileSync(new URL('../public/panel/founders-gse186441.tsv.gz', import.meta.url))).toString('utf8'))
+  assert.equal(AXIOM.PANEL_ID_MAP, null, 'the proven chip reads its own panel, through no map')
+  assert.equal(panelThrough(shipped, AXIOM.PANEL_ID_MAP), shipped, 'with no map the panel itself')
+  const self = new Map([...shipped.freqB!.keys()].map((id) => [id, { id, flip: false }]))
+  const through = panelThrough(shipped, self)
+  assert.deepEqual([...through.freqB!], [...shipped.freqB!], 'every frequency resolves to itself')
+  assert.deepEqual(new Map(through), new Map(shipped), 'every shared homozygote resolves to itself')
+  assert.deepEqual(through.calibration, shipped.calibration)
+  // A flipped marker reads one less the frequency and the other homozygote; an unjoined one is absent.
+  const p = parsePanel('probeset\tfreqB\tn\nAX-1\t0\t150\nAX-2\t0.25\t150\n')
+  const m = parseIdMap('# a map\nrs1\tAX-1\t1\nrs2\tAX-2\t0\nrs3\tAX-9\t0\nbad\tAX-2\t2\n')
+  assert.equal(m.size, 3, 'a line with no 0 or 1 flag is not read')
+  const q = panelThrough(p, m)
+  assert.deepEqual([...q.freqB!], [['rs1', 1], ['rs2', 0.25]])
+  assert.deepEqual([...q], [['rs1', 'BB']])
 }
 
 console.log('  ok   answerKeys.check.ts')

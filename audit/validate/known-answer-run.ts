@@ -88,7 +88,7 @@ function rows(path: string): Row[] {
   t.parse += performance.now() - a
   return o
 }
-const panel = keys.parsePanel(text(new URL(`../../web/public/${keys.FOUNDER_PANEL_PATH}`, import.meta.url).pathname))
+const panel = keys.panelThrough(keys.parsePanel(text(new URL(`../../web/public/${keys.FOUNDER_PANEL_PATH}`, import.meta.url).pathname)), platform.AXIOM.PANEL_ID_MAP)
 const parents = new Map<string, any>()
 function parentIndex(path: string) {
   if (path === '-') return score.noParent()
