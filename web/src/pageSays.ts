@@ -600,6 +600,10 @@ export const listChroms = (wheres: readonly string[]): string => {
  * each states only how the reading sat against the rest of the array (stateWord), with no class
  * or parent, as every other surface of that sample does.
  */
+/** A class in its plain phrase for a log line (defects.KIND_WORD), the dosage channel by its name. */
+export const classWord = (cls: string): string =>
+  (cls === 'dosage' ? 'allele dosage' : KIND_WORD[cls] ?? cls.replace(/-/g, ' '))
+
 /**
  * The tag a run-log label of a piece gets where that piece prints its scan window: the labels are
  * "chrN a.b-c.dMb" from segmentCoords, as the scoring writes them, so they match exactly.
@@ -627,7 +631,7 @@ export function changeLogLines(
   for (const c of r.dosageCalls ?? []) {
     const named = c.verdict === 'loaded-parent' || c.verdict === 'other-parent'
     const cls = (c as { cls?: string }).cls ?? 'dosage'
-    if (named && !seen) { out.push(['DONE', `${cls} origin ${c.where}${tag(c.where)}: ${c.why}`]); continue }
+    if (named && !seen) { out.push(['DONE', `origin (${classWord(cls)}) ${c.where}${tag(c.where)}: ${c.why}`]); continue }
     const key = seen ? '' : `${cls}|${c.why}`
     const at = refusals.get(key)
     if (at) at.at.push(c.where)
@@ -636,8 +640,8 @@ export function changeLogLines(
   for (const { cls, why, at } of refusals.values()) {
     if (seen) {
       out.push(['WARN', `${at.length === 1 ? at[0] : `${at.length} intervals, on ${listChroms(at)}`}: origin ${verdictText(true, '')}`])
-    } else if (at.length === 1) out.push(['WARN', `${cls} origin ${at[0]}${tag(at[0])}: ${why}`])
-    else out.push(['WARN', `${at.length} ${cls} intervals not evaluable for the same reason, on ${listChroms(at)}: ${why}`])
+    } else if (at.length === 1) out.push(['WARN', `origin (${classWord(cls)}) ${at[0]}${tag(at[0])}: ${why}`])
+    else out.push(['WARN', `${at.length} intervals (${classWord(cls)}) not evaluable for the same reason, on ${listChroms(at)}: ${why}`])
   }
   for (const g of r.gains ?? []) {
     out.push(seen ? ['WARN', `${g.where}${tag(g.where)}: ${stateWord(true, '', 'gain')}. ${NOT_REPORTED_SAYS}`]
@@ -830,7 +834,7 @@ export function changesText(l: ChangeList): string {
   const { changes: n, findings } = cardCounts(l)
   const once = l.once.length
   // Scoped to what the list reads, so it cannot contradict the sex-chromosome line beside it.
-  return `${n ? `${plural(n, 'change')} found` : 'No gain or loss found'}${l.sexRead ? '' : ` on ${LIST_SCOPE}`}${findings ? `, ${plural(findings, 'finding')}` : ''}`
+  return `${n ? `${plural(n, 'change')} found` : 'No gain or loss found'} on ${LIST_SCOPE}${l.sexRead ? ' and the sex chromosomes' : ''}${findings ? `, ${plural(findings, 'finding')}` : ''}`
     + `${once ? `; ${once} more stretch${once === 1 ? '' : 'es'} seen once, not confirmed` : ''}.`
     + (l.partGainsUnread !== undefined ? ` ${partGainsUnreadSays(l.partGainsUnread)}` : '')
 }
@@ -1273,4 +1277,21 @@ export function defectsForResult(r: ParentageResult): Defect[] {
             === `chr${f.chrom} ${(f.startBp / 1e6).toFixed(1)}-${(f.endBp / 1e6).toFixed(1)}Mb`),
         r.role)),
     ], r.uniformity)
+}
+
+/** The assembly line of Sample quality, on the page and in the report: which build, and how many
+ *  markers each build places outside its chromosomes. */
+export const assemblyText = (b: { build: string | null; illegal: Record<string, number>; tested: number; note: string }): string =>
+  (b.build
+    ? `${b.build}: no marker of ${int(b.tested)} tested falls outside it; ${int(b.illegal[b.build === 'GRCh37' ? 'GRCh38' : 'GRCh37'])} `
+      + `fall outside ${b.build === 'GRCh37' ? 'GRCh38' : 'GRCh37'}`
+    : `undetermined: ${b.note}`)
+
+/** A chromosome table whose every row reads only "not measured" says it in one sentence instead of a
+ *  row a chromosome; `null` where some row says more and the table is printed. */
+export function unmeasuredText(
+  chroms: readonly ChromState[], seen: boolean, rows: readonly { chrom: string; kind: string; startBp: number; endBp: number }[] = [],
+): string | null {
+  const bare = chroms.length > 0 && chroms.every((c) => { const x = chromCells(seen, c, rows); return x.verdict === 'not measured' && !x.note })
+  return bare ? `Not measured on any of these ${chroms.length} chromosomes.` : null
 }

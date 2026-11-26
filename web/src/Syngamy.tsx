@@ -59,14 +59,14 @@ import { CallFigure, CellFigure, defectMark, rowMark, segmentMark, withheldMark,
 import { runAlerts, type Defect } from './defects'
 import {
   callTitle, cardSays, chromCells, countText, defectsForResult, gainCells, notReportable, seenHeading, segmentKindText, drawnOf, figureNote, kindBesideWord, MEASURED_WHERE, measuredSentence,
-  PARENT_SENTENCE, readAgainst, seenMarkText, sexLine, whereTagOf, WORD, type ChangeList,
+  PARENT_SENTENCE, readAgainst, seenMarkText, sexLine, whereTagOf, WORD, assemblyText, unmeasuredText, type ChangeList,
 } from './pageSays'
 import { groupUnits } from './abnormalities'
 import { ORIGIN_WORD, readingOf, split, stretchText, timeGroup } from './timing'
 import { stageFacts } from './stage'
 import { sexBadge as sexBadgeOf, sexGates, shownSex, type SexMaterial } from './sexMaterial'
 import { OTHER_LRT } from './otherParentLoss'
-import { withheldHeading, withheldRows } from './withheld'
+import { withheldCount, withheldHeading, withheldRows } from './withheld'
 import { figureFooter } from './svgPdf'
 import { reportMethods } from './syngamyPdf'
 import {
@@ -277,7 +277,7 @@ async function profileFile(
   if (!call.proven) throw new Error(call.text)
   const g = gates(profile, inferred, role)
   log('PARSE', `${int(n)} markers, ${byChrom.size} chromosomes`)
-  log('CALL', `call ${pct(profile.callRate, 1)}, het ${pct(profile.hetRate, 1)}, `
+  log('CALL', `call rate over all markers ${pct(profile.callRate, 1)}, het ${pct(profile.hetRate, 1)}, `
     + `BAF spread at het calls ${Number.isFinite(profile.hetBafSd)
       ? profile.hetBafSd.toFixed(4) : 'n/a'}, `
     + `${role === 'parent' ? `sex ${profile.sex}, ` : ''}${profile.build.build ?? 'assembly undetermined'}`)
@@ -1493,7 +1493,7 @@ function Quality({ profile: p, gates, material, sexChromosome }: {
     <>
       <Facts items={[
         ['Markers', int(p.markers)],
-        ['Called', `${int(p.called)}   ${pct(p.callRate, 1)}`],
+        ['Called, of all markers', `${int(p.called)}   ${pct(p.callRate, 1)}`],
         ['No-call', pct(p.nocallRate, 2)],
         ['Heterozygous, of called', pct(p.hetRate, 2)],
         // Two different measurements, so they sit together: how many heterozygotes SURVIVED, and
@@ -1504,10 +1504,7 @@ function Quality({ profile: p, gates, material, sexChromosome }: {
         ['chrX / autosomal het', p.chrXHetRatio === null ? '-' : p.chrXHetRatio.toFixed(3)],
         ['Sex', shownSex(p.sex, material, sexChromosome)],
         ['Product', p.product],
-        ['Assembly', p.build.build
-          ? `${p.build.build}   ${int(p.build.illegal.GRCh37)} illegal GRCh37, `
-            + `${int(p.build.illegal.GRCh38)} GRCh38, ${int(p.build.tested)} tested`
-          : `undetermined   ${p.build.note}`],
+        ['Assembly', assemblyText(p.build)],
         ['Coding', `${p.coding.verdict}   ${p.coding.note}`],
         ['Mean BAF, AA / AB / BB', [p.coding.meanBafHom0, p.coding.meanBafHet, p.coding.meanBafHom2]
           .map((x) => (x === null ? '-' : x.toFixed(3))).join('   ')],
@@ -1863,8 +1860,9 @@ function SampleDetail({ result: r, maternal, profile, gates: g, series, name }: 
                     {(segmentCoords(sg).spanBp / 1e6).toFixed(1)} Mb
                   </Table.Td>
                   <Table.Td ta="right" ff="monospace" c="dimmed">{int(sg.markers)}</Table.Td>
-                  <Table.Td ta="right" ff="monospace">{pct(sg.rate, 2)}</Table.Td>
-                  <Table.Td ta="right" ff="monospace" c="dimmed">{pct(sg.nullRate, 2)}</Table.Td>
+                  {/* A gain's rate is not a share of anything absent, so its row has none under Absent. */}
+                  <Table.Td ta="right" ff="monospace">{sg.kind === 'copy-gain' ? '\u2014' : pct(sg.rate, 2)}</Table.Td>
+                  <Table.Td ta="right" ff="monospace" c="dimmed">{sg.kind === 'copy-gain' ? '\u2014' : pct(sg.nullRate, 2)}</Table.Td>
                   <Table.Td ta="right" ff="monospace">{sg.arm ? 'n/a' : sg.score.toFixed(0)}</Table.Td>
                   <Table.Td ta="right" ff="monospace" c="dimmed">{thresholdOf(sg)}</Table.Td>
                   <Table.Td ta="right" ff="monospace">{intensityText(sg)}</Table.Td>
@@ -1952,6 +1950,8 @@ function ChromTable({ chroms, ceiling, seen = false, rows = [] }: {
   /** The sample's change list, which states the final call where a whole call was withdrawn. */
   rows?: Defect[]
 }) {
+  const bare = unmeasuredText(chroms, seen, rows)
+  if (bare) return <Text size="xs" c="dimmed">{bare}</Text>
   return (
     <Scroll>
       <Table withTableBorder withColumnBorders>
@@ -2254,7 +2254,7 @@ function Withheld({ r, list }: { r: ParentageResult; list: ChangeList }) {
   const rows = withheldRows(r, list)
   return (
     <details style={{ fontSize: 12, marginTop: 8 }}>
-      <summary style={{ cursor: 'pointer', color: 'var(--om-text-dim)' }}>{withheldHeading(rows.length)}</summary>
+      <summary style={{ cursor: 'pointer', color: 'var(--om-text-dim)' }}>{withheldHeading(withheldCount(rows))}</summary>
       {rows.map((w, i) => (
         <div key={i} style={{ padding: '2px 0 2px 12px' }}>
           <b>{w.what}</b>: {w.why}{w.measured ? ` (${w.measured})` : ''}

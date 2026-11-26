@@ -40,7 +40,7 @@ import {
   DIPLOID_MIN,
 } from './obligateHet.ts'
 import { originBlockedByClass, namedAParent } from './defects.ts'
-import { changeLogLines, listChroms, whereTagOf } from './pageSays.ts'
+import { changeLogLines, classWord, listChroms, whereTagOf } from './pageSays.ts'
 import { callSiblingOrigin, hetRule, type AB as SibAB } from './siblingOrigin.ts'
 import { callOneParentOrigin, readsOtherwise } from './oneParentOrigin.ts'
 import { callDosageOrigin, materialOf, originUnreachable } from './dosageOrigin.ts'
@@ -2143,10 +2143,12 @@ export async function scoreSample(input: {
     }
     for (const g of byShape.values()) {
       const tag = g.blocked ? 'WARN' : 'DONE'
-      log(tag, `${g.cls} ${g.chrom}: ${g.evidence}`)
+      // The class in its plain phrase, as every other surface prints it, never its code name.
+      const word = classWord(g.cls)
+      log(tag, `${word}, chr${g.chrom}: ${g.evidence}`)
       if (g.at.length > 1) {
-        log(tag, `and ${g.at.length - 1} more ${g.cls} finding`
-          + `${g.at.length === 2 ? '' : 's'} reading the same way, on ${listChroms(g.at)}`)
+        log(tag, `and ${g.at.length - 1} more finding`
+          + `${g.at.length === 2 ? '' : 's'} (${word}) reading the same way, on ${listChroms(g.at)}`)
       }
     }
   }
@@ -2356,6 +2358,7 @@ export async function scoreSample(input: {
 
       const c = callDosageOrigin(region as never, background as never, material, {
         wholeChromosome,
+        noParent: !!pat.absent,
         // The array-level refusal is now the structural one: a genome with no undisturbed
         // remainder cannot self-reference. The BAF spread is still measured and reported,
         // it just no longer refuses, because noise already reaches the answer through the

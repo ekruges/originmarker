@@ -319,8 +319,9 @@ const cellA: Defect[] = [
   const off = changeLogLines(calls([{ claim: 'sample', gate: 'integrity.uninterpretable' }]), 'S', 'paternal').map((x) => x[1])
   assert.deepEqual(off, ['4 intervals, on chr1, chr2: origin not read: the sample is not reportable'])
   const on = changeLogLines(calls([]), 'S', 'paternal').map((x) => x[1])
-  assert.deepEqual(on, ['copy-gain origin chr2 1.0-9.0Mb: the father',
-    '3 copy-loss intervals not evaluable for the same reason, on chr1: too few markers'])
+  assert.deepEqual(on, ['origin (extra copy) chr2 1.0-9.0Mb: the father',
+    '3 intervals (copy lost) not evaluable for the same reason, on chr1: too few markers'])
+  for (const l of on) assert.ok(!/\b[a-z]+-[a-z]+(-[a-z]+)* (origin|intervals)\b/.test(l), `a code name in the run log: ${l}`)
 }
 
 // ---------------------------------------------------------------- a whole call withdrawn after its note was written
@@ -587,8 +588,9 @@ const cellA: Defect[] = [
   assert.equal(x.chrom, 'X')
   assert.equal(rowLine(x), 'chrX, whole chromosome · no X · position only')
   assert.deepEqual(cardCounts(s.list), { changes: 1, findings: 0 })
-  // The list now covers the sex chromosomes, so the sentence names no scope.
-  assert.equal(changesText(s.list), '1 change found.')
+  // The list now covers the sex chromosomes too, and the sentence names both, so two cells of one run
+  // read in the same words whether or not a sex row entered the list.
+  assert.equal(changesText(s.list), '1 change found on chromosomes 1 to 22 and the sex chromosomes.')
   // The figure has no X track: it draws none of it, counts none of it and says so.
   assert.deepEqual(drawnOf({ refusals: [] }, s.defects), { listed: 0, withheld: 0 })
   assert.equal(figureNote(s.list, { listed: 0, withheld: 0 }), SEX_COUNTED_NOT_DRAWN)
@@ -604,10 +606,10 @@ const cellA: Defect[] = [
   // The same reading where two copies are not shown is a finding, not a change.
   const f = cardSays(result('unresolved', true, true, false), undefined, 'unclear', false)
   assert.deepEqual(cardCounts(f.list), { changes: 0, findings: 1 })
-  assert.equal(changesText(f.list), 'No gain or loss found, 1 finding.')
+  assert.equal(changesText(f.list), 'No gain or loss found on chromosomes 1 to 22 and the sex chromosomes, 1 finding.')
   assert.ok(whoseText(f.list.counted[0]).startsWith('no X; one genome with a Y'))
   // A normal reading makes no row and the list covers the sex chromosomes; no reading keeps the scope.
-  assert.equal(changesText(cardSays(result('XY', true, false, true), undefined, 'unclear', false).list), 'No gain or loss found.')
+  assert.equal(changesText(cardSays(result('XY', true, false, true), undefined, 'unclear', false).list), 'No gain or loss found on chromosomes 1 to 22 and the sex chromosomes.')
   assert.equal(changesText(cardSays(result('unresolved', null, false, true), undefined, 'unclear', false).list),
     'No gain or loss found on chromosomes 1 to 22.')
   // With a parent the row is its own kind and is counted.

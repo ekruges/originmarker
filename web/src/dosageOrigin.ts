@@ -455,6 +455,8 @@ export function callDosageOrigin(
     state?: DosageState
     /** How many parental arrays are loaded. Two is worth 3.36x on a TE chromosome. */
     parents?: 1 | 2
+    /** No parental array was loaded: the sentence names no loaded parent and offers no second one. */
+    noParent?: boolean
     /**
      * Spread of the window log2R, which decides whether the CLASS can be separated from its
      * nearest feasible alternative. Two states are separable when they differ by more than
@@ -535,7 +537,11 @@ export function callDosageOrigin(
   if (originUnreachable(material, state, whole, parents)) {
     return {
       ...base, verdict: 'not-evaluable',
-      why: `a ${whole ? 'whole chromosome' : '12 Mb-scale interval'} on ${material} material has `
+      why: opts.noParent
+        ? `no parental array was loaded, so allele dosage names no parent; and a ${whole ? 'whole chromosome' : '12 Mb-scale interval'} `
+          + `on ${material} material has no detection floor at 1% false positives for any mosaic fraction up to 0.70 `
+          + 'even with one genotyped parent'
+        : `a ${whole ? 'whole chromosome' : '12 Mb-scale interval'} on ${material} material has `
         + 'no detection floor at 1% false positives for any mosaic fraction up to 0.70 with one '
         + 'genotyped parent. This is not a refusal of this array: no array of this kind at this '
         + 'width could answer. Genotyping the second parent is worth about threefold in detectable '

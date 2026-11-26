@@ -693,19 +693,22 @@ const CAPTION_LEVELS = 'None against one copy is read from the alleles, which ne
 const CAPTION_GAIN = 'Read the doubled track: in a single cell a doubled copy takes more than its share of '
   + 'what is read, so the other parent\'s track dips below one copy although that copy is present. A '
   + 'surviving copy beside a lost one reads a little high for the same reason.'
+/** The scale where the bars are not split by parent (one parent loaded, or none). */
+const CAPTION_SCALE_ALL = 'Each bar is a stretch of DNA and its height is how many copies are here in all, '
+  + "against the level this cell holds on its chromosomes with no change, which is the grey band."
 const CAPTION_SOLO = 'With one parent or none the figure draws the copies in all and names nobody: the '
   + 'markers that say whose DNA is here are the ones where the parents carry different alleles, and they '
   + 'cannot be built from one parent.'
 
 /** What a zoom must carry on its own: the scale, the band, and the caveat that bears on it. */
-function zoomCaption(data: PlotData, mark: Mark): string {
+export function zoomCaption(data: Pick<PlotData, 'split'>, mark: Pick<Mark, 'gain' | 'parent'>): string {
+  // Unsplit bars name nobody; a parent in the zoom's title is the row's own, from its own test.
   const scale = data.split
     ? 'Each bar is a stretch of DNA and its height is how many copies of it came from that parent. '
       + "One from each is a normal chromosome; the grey band is this cell's own range on the "
       + 'chromosomes with no change.'
-    : 'Each bar is a stretch of DNA and its height is how many copies are here in all, against the '
-      + "level this cell holds on its chromosomes with no change, which is the grey band. No parent "
-      + 'is named.'
+    : `${CAPTION_SCALE_ALL} ${mark.parent ? "The bars do not show whose copies they are: the parent in the title is the row's, from its own test."
+      : 'No parent is named.'}`
   const gain = data.split && mark.gain
     ? ' Read the doubled track: in a single cell a doubled copy takes more than its share of what is '
       + "read, so the other parent's track dips below one copy although that copy is present." : ''
@@ -714,6 +717,11 @@ function zoomCaption(data: PlotData, mark: Mark): string {
       + 'still calling, which the call rate does not support as a zero.' : ''
   return scale + gain + guard
 }
+
+/** The whole cell's legend: bars split by parent where both are loaded, copies in all otherwise. */
+export const cellCaption = (split: boolean, hasGain: boolean): string =>
+  `${split ? CAPTION_SCALE : CAPTION_SCALE_ALL} ${split ? CAPTION_GUARD : CAPTION_SOLO}`
+    + `${split ? ` ${CAPTION_LEVELS}` : ''}${split && hasGain ? ` ${CAPTION_GAIN}` : ''}`
 
 /** The figure for a result card: the whole cell, then a zoom for each change, numbered to match. */
 export function CellFigure({ data, marks, name, title, note }: {
@@ -758,8 +766,7 @@ export function CellFigure({ data, marks, name, title, note }: {
   const hasGain = marks.some((m) => m.gain)
   // One source of words, and it lives inside the picture: the card offers the figure for saving and
   // a file that travels without its caption claims more than the measurement supports.
-  const caption = `${CAPTION_SCALE} ${data.split ? CAPTION_GUARD : CAPTION_SOLO}`
-    + `${data.split ? ` ${CAPTION_LEVELS}` : ''}${data.split && hasGain ? ` ${CAPTION_GAIN}` : ''}`
+  const caption = cellCaption(data.split, hasGain)
   return (
     <div ref={ref} style={{ marginTop: 14 }}>
       <div ref={box}>

@@ -711,11 +711,39 @@ export interface StageFacts {
   markerFloor: number
   caveat: string
   why: string
+  /** Where the stage word may not say what the sample is (stageDoubt), the sentence that says so. */
+  doubt?: string
+}
+
+/**
+ * Where the stage word may not name the material, in one plain sentence; undefined elsewhere.
+ * Measured on the 342 calibration arrays of the staging item (SEX-ROWS-AND-STAGING-plan-item.md,
+ * section 6.2): on clean arrays 18 of 18 pronuclei and 28 of 217 diploid cells read 3.7% or less
+ * heterozygous with drop-in removed, so a drop-in corrected array's genome count is not read; and
+ * 18 of 21 bulk DNA arrays call 94% or more of their markers with an allele-fraction spread of 0.115
+ * or less, among them the three heterozygosity alone staged as cells. The stage is not changed here.
+ */
+export function stageDoubt(call: StageCall, profile: { callRate?: number; hetBafSd?: number }): string | undefined {
+  if (call.stage === 'failed' || call.stage === 'unknown' || call.stage === 'haploid') return undefined
+  const word = call.stage.replace(/-/g, ' ')
+  if (call.dropInCorrected !== undefined) {
+    return `How many genomes this cell carries is not read: with drop-in removed it is staged ${word} from its `
+      + 'heterozygosity, and there one genome and two read alike on this chip (on clean arrays 18 of 18 '
+      + 'pronuclei and 28 of 217 diploid cells read 3.7% or less). The word names the material its '
+      + 'heterozygosity matches, not a count of genomes.'
+  }
+  const cr = profile.callRate; const sd = profile.hetBafSd
+  if (call.stage !== 'bulk' && cr !== undefined && sd !== undefined && cr >= 0.94 && Number.isFinite(sd) && sd <= 0.115) {
+    return `This array calls ${(cr * 100).toFixed(1)}% of its markers and its allele fraction spreads ${sd.toFixed(3)} `
+      + 'at heterozygous calls, as 18 of 21 bulk DNA arrays measured do; its heterozygosity places it at '
+      + `${word}, so it may be bulk DNA, and no measurement the tool takes settles which.`
+  }
+  return undefined
 }
 
 export function stageFacts(
   call: StageCall,
-  profile: { hetRate: number; hetBafSd?: number },
+  profile: { hetRate: number; hetBafSd?: number; callRate?: number },
   bulkMaxBafSd = BULK_MAX_BAF_SD,
 ): StageFacts {
   const sd = profile.hetBafSd
@@ -734,6 +762,7 @@ export function stageFacts(
     markerFloor: call.markerFloor,
     caveat: call.caveat,
     why: call.why,
+    doubt: stageDoubt(call, profile),
   }
 }
 

@@ -549,3 +549,9 @@ export function pairedWithinSample(samples: readonly PairedSample[]): PairedResu
     p, methods,
   }
 }
+
+/** What the exclusions were, in the panel's words: the counts, and whether they sit within one of each other. */
+export const exclusionText = (e: { maternal: number; paternal: number; balanced: boolean }): string =>
+  `Samples left out as unclear: ${e.maternal} declared maternal and ${e.paternal} declared paternal, `
+  + (e.balanced ? 'within one of each other, which this comparison allows.'
+    : 'more than one apart, so the groups may differ in quality and the comparison is not balanced.')

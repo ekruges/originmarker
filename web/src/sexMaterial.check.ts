@@ -49,7 +49,7 @@ const noY: SexTally = {
   const c = callSexChromosomes({ diploid: pn.diploid, material: pn, xShift: 0.02, y: noY })
   assert.equal(c.constitution, 'unresolved', 'chrX at the autosomes is not XX on one genome')
   assert.equal(c.why, pn.why)
-  assert.equal(shownSex('female', pn), 'not read: two copies of the autosomes not shown')
+  assert.equal(shownSex('female', pn), 'not read: the array does not show two copies of the autosomes')
   assert.equal(shownSex('female', undefined), 'female', 'with a parent the page is unchanged')
   const g = sexGates([{ name: 'sex call', verdict: 'usable', value: 1, detail: 'female band' }], pn)
   assert.equal(g[0].verdict, 'report_only')

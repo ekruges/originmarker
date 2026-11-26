@@ -20,10 +20,10 @@ import { fragileLines } from './fragileSites.ts'
 import {
   aneuploidyCells, cardSays, chromCells, countText, disturbedText, gainCells, kindSeen, notReportable, NOT_REPORTED_SAYS,
   readAgainst, seenHeading, seenLocus, segmentKindText, stateWord, summaryParts, verdictText, kindBesideWord, MEASURED, MEASURED_WHERE, pdfCells,
-  PARENT_SENTENCE, sexLine, whereTagOf, WORD,
+  PARENT_SENTENCE, sexLine, whereTagOf, WORD, assemblyText, unmeasuredText,
   type CardSays, type ChangeRow,
 } from './pageSays.ts'
-import { locus } from './stage.ts'
+import { locus, stageDoubt } from './stage.ts'
 import { sexGates, shownSex } from './sexMaterial.ts'
 import { DEFAULT_PERMUTATIONS, MIN_REGIONS } from './features.ts'
 import { drawComparison } from './comparisonPdf.ts'
@@ -34,7 +34,7 @@ import type { RunResult } from './runlength.ts'
 import { int, utc } from './fmt.ts'
 import { EXAMPLE_CITATION, EXAMPLE_DENSITY } from './examples.ts'
 import { barIn, barsApplied, barValue, type Setup } from './bars.ts'
-import { withheldHeading, withheldRows } from './withheld.ts'
+import { withheldCount, withheldHeading, withheldRows } from './withheld.ts'
 import { methodsParagraph, type Methods } from './methods.ts'
 import { PROVEN_CHIP } from './platform.ts'
 
@@ -633,7 +633,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
     // Every refusal and every row not reported, with its cause, as the page lists them.
     {
       const held = withheldRows(r, list)
-      text(withheldHeading(held.length), 7.6, 'Helvetica-Bold', 2, GREY)
+      text(withheldHeading(withheldCount(held)), 7.6, 'Helvetica-Bold', 2, GREY)
       if (held.length) {
         table([{ head: 'What', w: 190 }, { head: 'Why', w: 220 }, { head: 'Measured', w: 122 }],
           held.map((w) => [w.what, { v: w.why, colour: GREY }, { v: w.measured || '-', colour: GREY }]))
@@ -866,12 +866,13 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
           { head: 'Against', w: 44, right: true }, { head: 'Score', w: 40, right: true }],
         r.segments.map((sg) => [
           locus(sg.chrom, segmentCoords(sg).start, segmentCoords(sg).end),
-          { v: segmentKindText(seen, sg, 'paternal'), colour: sg.kind === 'parental-absence' || seen ? INK : WARN },
+          { v: segmentKindText(seen, sg, r.role), colour: sg.kind === 'parental-absence' || seen ? INK : WARN },
           { v: seen && sg.arm ? seenLocus({ locus: '', chrom: sg.chrom, arm: sg.arm }).replace(/^, /, '')
             : segmentCoords(sg).localised ? segmentCoords(sg).interval : `edges ${segmentCoords(sg).interval}`,
             colour: segmentCoords(sg).localised ? GREY : WARN },
           `${(segmentCoords(sg).spanBp / 1e6).toFixed(1)} Mb`,
-          int(sg.markers), pct(sg.rate, 1), pct(sg.nullRate, 1), sg.arm ? 'n/a' : sg.score.toFixed(0),
+          int(sg.markers), sg.kind === 'copy-gain' ? '-' : pct(sg.rate, 1), sg.kind === 'copy-gain' ? '-' : pct(sg.nullRate, 1),
+          sg.arm ? 'n/a' : sg.score.toFixed(0),
         ]),
       )
     }
@@ -982,6 +983,8 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
           + `${r.stage.templates}, reported for context and not used to predict dropout. Allele `
           + `dropout ${d} (basis: ${r.stage.basis}) parameterises every directional call, and `
           + `${r.stage.markerFloor} informative markers are required for one.`, 7.6)
+        const doubt = stageDoubt(r.stage, f.profile)
+        if (doubt) text(doubt, 7.6, 'Helvetica-Bold', 2, WARN)
         text(`The stage rests on TWO measurements. Heterozygosity, `
           + `${pct(f.profile.hetRate, 2)} of called markers, is how many heterozygous markers `
           + `SURVIVED, which tracks how much template this sample had. Allele-fraction spread at `
@@ -1005,7 +1008,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
       const baf = [p.coding.meanBafHom0, p.coding.meanBafHet, p.coding.meanBafHom2]
         .map((x) => (x === null ? '-' : x.toFixed(3))).join('  /  ')
       card([
-        ['Markers:', `${int(p.markers)} read, ${int(p.called)} called (${pct(p.callRate, 1)})`],
+        ['Markers:', `${int(p.markers)} read, ${int(p.called)} called (${pct(p.callRate, 1)} of all markers)`],
         ['No-call:', pct(p.nocallRate, 2)],
         ['Heterozygous:', `${pct(p.hetRate, 2)} of called`],
         ['Allele-fraction spread:', Number.isFinite(p.hetBafSd)
@@ -1015,10 +1018,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
         ['chrX / autosomal het:', p.chrXHetRatio === null ? '-' : p.chrXHetRatio.toFixed(3)],
         ['Sex call:', shownSex(p.sex, r.sexMaterial, r.sexChromosome)],
         ['Product:', p.product],
-        ['Assembly:', p.build.build
-          ? `${p.build.build}  (${int(p.build.illegal.GRCh37)} placements illegal under GRCh37, `
-            + `${int(p.build.illegal.GRCh38)} under GRCh38, ${int(p.build.tested)} tested)`
-          : `undetermined  (${p.build.note})`],
+        ['Assembly:', assemblyText(p.build)],
         ['Allele coding:', `${p.coding.verdict}  ${p.coding.note}`],
         ['Mean BAF AA/AB/BB:', baf],
         ['SHA-256:', f.sha256],
@@ -1054,6 +1054,8 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
   }
 
   function chromTable(chroms: ChromResult[], ceiling: number, seen = false, rows: readonly Defect[] = []): void {
+    const bare = unmeasuredText(chroms, seen, rows)
+    if (bare) { text(bare, 7.4, 'Helvetica', 2, GREY); return }
     table([
       { head: 'Chr', w: 34 },
       { head: 'Informative', w: 52, right: true },

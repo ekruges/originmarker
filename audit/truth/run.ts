@@ -197,6 +197,8 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
           evidence: [...new Set(at('evidence'))] } : {}) },
       // The fragile-site lines the card and the PDF print (fragileSites.fragileLines).
       cardFragile: fragileMod.fragileLines(s.list),
+      // Where the stage word may not name the material, what the card and the PDF say (stage.stageDoubt).
+      stageDoubt: res.stage ? stageMod.stageDoubt(res.stage, profile) ?? null : null,
       // Every sentence the card prints of a row with neither a gain nor a loss.
       findingTexts: s.list.counted.filter((g: any) => pageSays.rowDirection(g) === 'none')
         .map((g: any) => [pageSays.whoseText(g), pageSays.rowSays(g, s.setup), pageSays.callTitle(g)].join(' | ')),
@@ -279,7 +281,7 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
       out.outputs = {
         figureTitle: s.title,
         withheldHeading: strings.find((x) => x.startsWith('Withheld, and why: ')) ?? null,
-        withheldRows: withheldMod.withheldRows(res, s.list).length,
+        withheldRows: withheldMod.withheldCount(withheldMod.withheldRows(res, s.list)),
         barsListed: [...new Set(strings.filter((x) => names.has(x)))],
         barsApplied: [...new Set(barsMod.barsApplied(reportPdf.reportSetup(input as never)).map((b: any) => b.name))],
         barValues: barsMod.barsApplied(reportPdf.reportSetup(input as never)).map((b: any) => barsMod.barValue(b)),
