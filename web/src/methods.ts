@@ -86,9 +86,12 @@ export function methodsParagraph(run: MethodsRun): Methods {
     + `${v('MIN_SEGMENT_MARKERS')}, kept where the log-likelihood ratio cleared ${v('SEGMENT_LRT')} and the `
     + `intensity moved by ${v('SEGMENT_LRR_SHIFT')} for a loss or ${v('SEGMENT_GAIN_SHIFT')} for a gain, and no `
     + `segment shorter than ${v('MIN_SEGMENT_SPAN_BP')} (a gain piece ${v('MIN_GAIN_SPAN_BP')}) was printed.`)
-  s.push(`A sample was not reported where its call rate was under ${v('COMPLEX_CALL_RATE')}, where a share of `
-    + `${v('COMPLEX_DEVIANT_FRACTION')} or more of its autosomes was changed, or where its stage did not `
-    + 'resolve; what was seen on it was listed apart, and every claim withheld was listed with its cause.')
+  s.push(`A sample was not reported where a share of ${v('COMPLEX_DEVIANT_FRACTION')} or more of its autosomes `
+    + 'was changed, or where its stage did not resolve; what was seen on it was listed apart, and every claim '
+    + `withheld was listed with its cause. A gain of part of a chromosome was not read on a sample calling under `
+    + `${v('COMPLEX_CALL_RATE')} on chromosomes 1 to 22. A chromosome read as lost whose heterozygous share of calls `
+    + `was ${v('NO_TEMPLATE_HET')} or more was reported as carrying no DNA signal: both copies gone and a chromosome `
+    + 'that did not amplify read the same on one array.')
   s.push('The stage was read from the heterozygosity and the spread of the allele fractions, a cell under '
     + `${v('HAPLOID_MAX_HET')} heterozygous carrying one genome.`)
   s.push('The sex chromosomes were read from chrX and chrY against the array\'s own autosomes, from the chrY '

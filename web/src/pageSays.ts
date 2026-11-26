@@ -449,6 +449,12 @@ export const SEEN: Record<'gain' | 'loss' | 'none', string> = {
 
 export const NOT_REPORTED_SAYS = 'Not reported: this sample is not reportable.'
 
+/** The words of a whole loss whose calls are at noise (parentage.NO_TEMPLATE_HET). The array reads no
+ *  DNA signal from the chromosome; both copies gone and a chromosome that did not amplify read the
+ *  same, so the words name the first and say the second cannot be excluded. */
+export const NO_SIGNAL_SAYS = 'no DNA signal from this chromosome: consistent with both copies gone; '
+  + 'a chromosome that did not amplify cannot be told from it on one array'
+
 /** The sentence under an opened row: the kind of call and its measured count, or what stands in. */
 export function rowSays(g: ChangeRow, setup: Setup): string {
   if (g.word === 'not reported') return NOT_REPORTED_SAYS
@@ -649,6 +655,7 @@ interface ChromState {
   aneuploidyParent?: string
   mixed?: boolean
   alleleGain?: { verdict: string; parent?: string | null }
+  noSignal?: boolean
   callFraction: number
   lrrShift: number
 }
@@ -694,6 +701,7 @@ export function chromCells(
 
 /** The change and whose-copy cells of the report's aneuploidy table. */
 export function aneuploidyCells(seen: boolean, c: ChromState): [string, string] {
+  if (!seen && c.aneuploidy === 'loss' && c.noSignal) return ['NO DNA SIGNAL', NO_SIGNAL_SAYS]
   const change = c.aneuploidy?.toUpperCase() ?? (c.mixed ? 'MIXED'
     : c.lostParent ? 'PARENT ABSENT'
       : c.alleleGain?.verdict === 'gain' ? 'GAIN (ALLELES)' : 'IMBALANCE')
@@ -813,6 +821,7 @@ export function whoseText(g: ChangeRow): string {
   // copy lost or gained: the notice on such a card says the cell's own level is not established.
   if (g.word === 'not reported') return SEEN[rowDirection(g)]
   if (g.pieces[0].sexSays) return g.pieces[0].sexSays
+  if (g.whole && g.pieces[0].noSignal) return NO_SIGNAL_SAYS
   const who = g.origin === 'paternal' ? "father's" : g.origin === 'maternal' ? "mother's" : ''
   if (g.call === 'imbalance') return 'parents unbalanced'
   // THE TAXONOMY'S PLAIN PHRASE, NOT ITS CODE WORD. A row from the taxonomy printed its class as
@@ -1155,6 +1164,7 @@ export function defectsForResult(r: ParentageResult): Defect[] {
           : !c.aneuploidy && !c.lostParent && ag?.verdict === 'imbalance' ? 'whole-chromosome'
             : 'parental-absence',
       locus: `chr${c.chrom}`,
+      noSignal: c.aneuploidy === 'loss' && c.noSignal ? true : undefined,
       origin,
       band: gainParent && !named ? 'C' : named ? mendel?.band : scored?.band,
       confidence: named ? mendel?.posterior : gainParent ? undefined : scored?.confidence,

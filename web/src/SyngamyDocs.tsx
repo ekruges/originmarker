@@ -1071,6 +1071,26 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             in the detail view and in the report, and it is your decision what to do about it. The
             tool refuses to make quality judgements silently.
           </Text>
+          <Title order={3} mt={14} mb={4}>A low call rate, and the one line it draws</Title>
+          <Text mb={8}>
+            A sample is not refused for its call rate. Copy number is read from the intensity of
+            every marker, called or not, and on arrays calling under 70% the uncalled markers still
+            carry signal. What a low call rate can break is read on each chromosome. A chromosome
+            whose intensity reads lost and whose own calls are at noise (half or more of them
+            heterozygous, where noise calls run about two thirds) is reported as{' '}
+            <i>no DNA signal from this chromosome: consistent with both copies gone; a chromosome
+            that did not amplify cannot be told from it on one array</i>. Every such chromosome
+            with a sound published label is one the table calls nullisomy. It is counted as the loss
+            it was counted as before; only its words change.
+          </Text>
+          <Text mb={8}>
+            One line remains, and it is the tool&apos;s, not a measured failure: on a sample calling
+            under 70% on chromosomes 1 to 22, a gain of part of a chromosome is not read. Every base
+            cell of the known-answer list calls at 70% or over, and the one allele test a part gain
+            has (two alleles over the stretch) is not asked of a one-extra-copy step. The sample
+            lists each such gain as withheld, with its call rate. Whole-chromosome gains and losses,
+            pieces lost and the no-signal statement are read at any call rate.
+          </Text>
         </Section>
 
         {/* --- 16 ------------------------------------------------------------------------ */}

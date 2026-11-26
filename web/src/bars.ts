@@ -82,7 +82,7 @@ const SPECS: Spec[] = [
   ['abnormalities.ts', 'LOH_MIN_BACKGROUND_HET', 'Least background heterozygosity at which a depletion is read at all.'],
   ['abnormalities.ts', 'LOH_MIN_EXPECTED_HET', 'Least expected heterozygous markers in a window before its rate is used.', undefined, 'markers'],
   ['abnormalities.ts', 'COMPLEX_DEVIANT_FRACTION', 'Share of autosomes changed at or over which the sample is not reportable.'],
-  ['abnormalities.ts', 'COMPLEX_CALL_RATE', 'Call rate under which the sample is not reportable.'],
+  ['abnormalities.ts', 'COMPLEX_CALL_RATE', 'Call rate on the autosomes under which a gain of part of a chromosome is not read.'],
   ['abnormalities.ts', 'DIPLOID_BAND', 'Centre of the allele-fraction band a diploid genome fills.'],
   ['abnormalities.ts', 'PLOIDY_BAND_HALF_WIDTH', 'Half-width of the allele-fraction bands read for ploidy.'],
   ['abnormalities.ts', 'TRIPLOID_OCCUPANCY', 'Occupancy of the two triploid bands over which a third genome is present.'],
@@ -216,7 +216,7 @@ const SPECS: Spec[] = [
   ['parentage.ts', 'OFF_POLE_MIN_REFERENCE', 'Reference chromosomes needed before an off-pole share is read.'],
   ['parentage.ts', 'COPY_SHIFT_FLOOR_BULK', 'Smallest whole-chromosome intensity shift on unamplified DNA.', undefined, 'log2'],
   ['parentage.ts', 'BULK_SPREAD_MAX', 'Spread between chromosomes over which an array is not read as unamplified.'],
-  ['parentage.ts', 'NO_TEMPLATE_HET', 'Heterozygous share at or over which a chromosome holds no template.'],
+  ['parentage.ts', 'NO_TEMPLATE_HET', 'Heterozygous share of calls at or over which a chromosome holds no template; a chromosome read as lost there reports no DNA signal.'],
   ['parentage.ts', 'GAIN_GROUP_MIN', 'Chromosomes over the majority at or over which the heterozygosity test is asked.'],
   ['parentage.ts', 'GAIN_HET_RATIO_MAX', 'Heterozygosity of those chromosomes, as a share of the majority\'s, over which they are not gained.'],
   // partLost.ts

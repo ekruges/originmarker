@@ -120,6 +120,8 @@ export interface Defect {
     | 'intensity' | 'finding' | 'sex'
   /** A sex-chromosome row's own words (sexChromosome.sexRow): what the reading says the cell holds. */
   sexSays?: string
+  /** A whole loss whose calls are at noise (parentage.ChromResult.noSignal): its words are NO_SIGNAL_SAYS. */
+  noSignal?: boolean
   /** The one-parent Mendelian test over the same interval, where it ran. */
   second?: { verdict: string; parent?: 'paternal' | 'maternal' | null }
   /** The scan's own pair: the missing-copy signal inside the call and with both copies present. */

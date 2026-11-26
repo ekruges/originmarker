@@ -27,12 +27,15 @@ const base = { stage: 'bulk' as const, callRate: 0.98, affectedAutosomes: 0, tot
 // No number in this module is new. If one of these ever fails, it is because a shared constant
 // moved, and the flag should move with it rather than drift out of step.
 {
+  // NO CALL-RATE LINE OF THE SAMPLE: a low call rate is read per chromosome and per claim, so the
+  // same changes read the same on either side of the part-gain line.
   const justUnder = assessIntegrity({ ...base, callRate: COMPLEX_CALL_RATE - 0.001, events: 1,
     affectedAutosomes: 1 })
   const justOver = assessIntegrity({ ...base, callRate: COMPLEX_CALL_RATE + 0.001, events: 1,
     affectedAutosomes: 1 })
-  assert.equal(justUnder.level, 'uninterpretable', 'below the measured call-rate bound')
-  assert.equal(justOver.level, 'disturbed', 'above it, the sample is usable')
+  assert.equal(justUnder.level, 'disturbed', 'a low call rate is not a damaged sample')
+  assert.equal(justOver.level, 'disturbed')
+  assert.equal(justUnder.headline, justOver.headline)
 
   const atBound = Math.ceil(COMPLEX_DEVIANT_FRACTION * 22)
   const wrecked = assessIntegrity({ ...base, affectedAutosomes: atBound, events: atBound })

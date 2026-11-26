@@ -31,6 +31,7 @@ export { CAUSE_SAYS }
 const GATE_SAYS: Record<string, string> = {
   'normal-majority': 'most autosomes are not in one copy state',
   'drop-in.no-alleles': 'drop-in on this array, and no alleles to read the segment by',
+  'call-rate.part-gain': `gains of part of a chromosome are not read on this sample: its call rate on chromosomes 1 to 22 is under the ${percent(COMPLEX_CALL_RATE)} at or over which they have been checked against known answers`,
   'stage.drop-in': 'drop-in on this array',
   'stage.no-genotype-signal': 'the stage found no genotype signal',
   'stage.second-genome': 'the stage found a second genome',
@@ -109,9 +110,6 @@ export function sampleCause(i: IntegrityFacts | undefined): string | null {
   }
   if (m.stage === 'failed') {
     return `Nothing on this sample is reported: ${says ?? 'the array did not resolve to any material'}.`
-  }
-  if (Number.isFinite(m.callRate) && m.callRate < COMPLEX_CALL_RATE) {
-    return `Nothing on this sample is reported: its call rate on chromosomes 1 to 22 is under the ${pct(COMPLEX_CALL_RATE)} the rest of the array can be read against.`
   }
   return `Nothing on this sample is reported: ${says ? `${says}, as ` : ''}${m.affectedAutosomes} of ${m.totalAutosomes} autosomes read as changed, at or over the ${pct(COMPLEX_DEVIANT_FRACTION)} at which no undisturbed part is left.`
 }
