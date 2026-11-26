@@ -33,6 +33,10 @@ for (const l of lists) {
 }
 
 let same = 0, differ = 0, rows = 0
+// The file's density, for the lengths written as a count of markers: autosomal rows, and rows per
+// Mb of the autosomes the file covers, each tallied by value.
+const autoRows = new Map<number, number>(), perMb = new Map<string, number>()
+const AUTO = /^([1-9]|1\d|2[0-2])$/
 for (const p of paths) {
   const lines = text(p).split('\n')
   let h = 0; while (!lines[h] || lines[h].startsWith('#')) h++
@@ -43,9 +47,24 @@ for (const p of paths) {
   const ok = map !== null && reader.format === 'axiom' && isDeepStrictEqual(reader.map, map)
     && Object.keys(reader.dropped).length === 0 && isDeepStrictEqual(now, old)
   if (ok) same += 1; else differ += 1
+  let n = 0
+  const lo = new Map<string, number>(), hi = new Map<string, number>()
+  for (const r of now) {
+    if (!AUTO.test(r.chrom)) continue
+    n += 1
+    lo.set(r.chrom, Math.min(lo.get(r.chrom) ?? r.pos, r.pos)); hi.set(r.chrom, Math.max(hi.get(r.chrom) ?? r.pos, r.pos))
+  }
+  let span = 0
+  for (const [c, a] of lo) span += (hi.get(c)! - a) / 1e6
+  autoRows.set(n, (autoRows.get(n) ?? 0) + 1)
+  const d = span ? (n / span).toFixed(3) : '0'
+  perMb.set(d, (perMb.get(d) ?? 0) + 1)
   rows += old.length
 }
 console.log(`axiom arrays: ${paths.size}, rows ${rows}, equal ${same}, differ ${differ}`)
+const top = (m: Map<unknown, number>) => [...m].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([v, k]) => `${v}x${k}`).join(' ')
+console.log(`autosomal rows: ${autoRows.size} distinct values: ${top(autoRows)}`)
+console.log(`autosomal rows per Mb covered: ${perMb.size} distinct values: ${top(perMb)}`)
 
 for (const p of others) {
   const { reader, rows: rs } = readLines(text(p).split('\n'))
