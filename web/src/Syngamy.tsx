@@ -744,8 +744,8 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
       // biopsies. Nesting this inside those groups would gate it behind the measure it exists to
       // avoid, and on blastomeres that gate almost never opens.
       if (finished.length > 1) {
-        const sisterUnits = finished.map((u) => sisterUnitOf(u.result as never, u.windows,
-          (sampleGt.get(u.id) ?? new Map()) as never, u.pos))
+        const sisterUnits = finished.map((u) => sisterUnitOf(u.result, u.windows,
+          (sampleGt.get(u.id) ?? new Map()) as Map<string, AB>, u.pos))
         const found = sisterGains(sisterUnits)
         finished.forEach((u, i) => {
           u.result.sisterGains = found[i].map((g) => ({
