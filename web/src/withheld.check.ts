@@ -24,6 +24,11 @@ const refusedBy = /refusedBy\?: ([^\n]+)/.exec(stage)![1].match(/'([\w-]+)'/g)!.
 const gates = [...new Set([...src.matchAll(/gate: '([\w.-]+)'/g)].map((m) => m[1]))].filter((g) => !g.startsWith('integrity.'))
 for (const g of [...gates, ...refusedBy.map((b) => `stage.${b}`), 'stage.unknown']) {
   assert.doesNotThrow(() => withheldRows({ refusals: [{ claim: 'segment', gate: g, cause: 'proxy', measured: {} }] }, {}), `gate ${g}`)
+  // No withheld row of any claim prints the stand-in words.
+  for (const claim of Object.keys(CLAIM_SAYS).filter((c) => c !== 'sample')) {
+    const [row] = withheldRows({ refusals: [{ claim: claim as never, chrom: '9', gate: g, cause: 'proxy', measured: {} }] }, {})
+    assert.ok(!`${row.what} ${row.why}`.includes(CAUSE_SAYS.proxy), `gate ${g}, claim ${claim}: ${row.why}`)
+  }
 }
 
 // The words carry no name from the code and no count of changes.

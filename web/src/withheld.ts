@@ -126,8 +126,10 @@ export function withheldRows(
   const sample = sampleCause(r.integrity)
   const refused = (r.refusals ?? []).filter((x) => x.claim !== 'sample' || sample).map((x): WithheldRow => ({
     what: `${known(CLAIM_SAYS, x.claim, 'claim')}${x.chrom ? `, chr${x.chrom}` : ''}${x.soft ? ' (labelled, not removed)' : ''}`,
+    // A stand-in cause names no physical cause, so the row says only what its gate measured.
     why: x.claim === 'sample' ? sample!
-      : `${known(GATE_SAYS, x.gate, 'gate')}: ${known(CAUSE_SAYS, x.cause, 'cause')}`,
+      : x.cause === 'proxy' ? known(GATE_SAYS, x.gate, 'gate')
+        : `${known(GATE_SAYS, x.gate, 'gate')}: ${known(CAUSE_SAYS, x.cause, 'cause')}`,
     measured: measuredText(x.measured),
   }))
   const seen = (list.notReported?.rows ?? []).map((g): WithheldRow => ({
