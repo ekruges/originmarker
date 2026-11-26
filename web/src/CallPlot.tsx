@@ -13,7 +13,7 @@ import {
   mergeBins, normalRange, perForStretch, sheet, tickStepMb, totalBars, viewOf, wrap, zoomOrder,
   type Bin, type PlotData, type Role, type Track,
 } from './plotSeries.ts'
-import { direction, headline, KIND_WORD, type Defect, type Direction } from './defects.ts'
+import { direction, headline, KIND_WORD, NO_SIGNAL_SAYS, NO_SIGNAL_WORD, type Defect, type Direction } from './defects.ts'
 import { levelWord, saidOf } from './pageSays.ts'
 import { segmentCoords, type Segment } from './segments.ts'
 import { OTHER_MIN_SPAN_BP } from './otherParentLoss.ts'
@@ -860,7 +860,12 @@ export function defectMark(
     ...(d.informative !== undefined ? [`${d.informative.toLocaleString('en-US')} markers`] : []), d.why]
   const origin = d.origin
   const sg = segments.find((s) => s.chrom === d.chrom && segmentCoords(s).start === d.startBp && segmentCoords(s).end === d.endBp)
-  if (sg) return { ...segmentMark(sg, loaded, [headline(d), ...lines], origin, deeper), quoted: true, lrr: d.lrr, said: saidOf(d) }
+  if (sg) {
+    const m = segmentMark(sg, loaded, [headline(d), ...lines], origin, deeper)
+    // A piece on a chromosome with no DNA signal says that first, as its row does.
+    const quiet = d.noSignal ? { word: NO_SIGNAL_WORD, sentence: m.sentence.replace(/: /, `: ${NO_SIGNAL_SAYS}; read here as `) } : {}
+    return { ...m, ...quiet, quoted: true, lrr: d.lrr, said: saidOf(d) }
+  }
   const whole = d.locus === `chr${d.chrom}`
   const end = whole ? endBp ?? d.endBp : d.endBp
   const named = origin === 'paternal' || origin === 'maternal' ? origin : null
@@ -870,8 +875,10 @@ export function defectMark(
   return {
     chrom: d.chrom, startBp: whole ? 0 : d.startBp, endBp: end, whole, gain, parent: named,
     dir: direction(gain, d.kind),
-    word: wordOf(gain, named, !!deeper, undefined, d.kind),
-    sentence: whole ? `Whole chromosome ${d.chrom} (${(end / 1e6).toFixed(0)} Mb): ${what}${named ? `, ${WHOSE[named]}` : ', parent not named'}.`
+    // A chromosome with no DNA signal says so in the legend and the zoom, as the card does.
+    word: d.noSignal ? NO_SIGNAL_WORD : wordOf(gain, named, !!deeper, undefined, d.kind),
+    sentence: d.noSignal ? `Whole chromosome ${d.chrom} (${(end / 1e6).toFixed(0)} Mb): ${NO_SIGNAL_SAYS}.`
+      : whole ? `Whole chromosome ${d.chrom} (${(end / 1e6).toFixed(0)} Mb): ${what}${named ? `, ${WHOSE[named]}` : ', parent not named'}.`
       : `${where(d.chrom, d.startBp, d.endBp)}: ${what}${named ? `, ${WHOSE[named]}` : ''}.`,
     lines: [headline(d), ...lines],
     quoted: true,

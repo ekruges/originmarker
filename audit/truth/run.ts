@@ -329,7 +329,7 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
     chroms: (res.chroms ?? []).map((c: any) => ({ chrom: c.chrom, aneuploidy: c.aneuploidy ?? '',
       lostParent: c.lostParent ?? '', aneuploidyParent: c.aneuploidyParent ?? '', gain: c.alleleGain?.verdict ?? '', gainParent: c.alleleGain?.parent ?? '',
       lrrShift: c.lrrShift ?? null, lrrZ: c.lrrZ ?? null, state: c.copyState?.state ?? '',
-      ...(c.noSignal && c.aneuploidy === 'loss' ? { noSignal: true } : {}) })),
+      ...(c.noSignal ? { noSignal: true } : {}) })),
     segments: (res.segments ?? []).map(seg),
     findings: (res.findings ?? []).map((f: any) => ({ cls: f.cls, chrom: f.chrom, start: f.startBp, end: f.endBp,
       whole: !!f.wholeChromosome, originBlocked: f.originBlocked ? true : undefined, flag: f.flag })),

@@ -17,11 +17,11 @@
  * Self-check: node --experimental-strip-types src/pageSays.check.ts
  */
 import { int } from './fmt.ts'
+import { COMPLEX_CALL_RATE } from './abnormalities.ts'
 import { pct, type ParentageResult } from './parentage.ts'
 import type { DosageVerdict } from './dosageOrigin.ts'
 import {
-  defectsFrom, findingToDefect, KIND_WORD, mendelParent, parentNamed, withMechanism, type Defect,
-} from './defects.ts'
+  defectsFrom, findingToDefect, KIND_WORD, mendelParent, parentNamed, withMechanism, type Defect, NO_SIGNAL_SAYS, NO_SIGNAL_WORD } from './defects.ts'
 import { segmentCoords } from './segments.ts'
 import { directionOf, split, stretchWhere, stretchWord } from './timing.ts'
 import { sexRow, type SexChromosomeCall } from './sexChromosome.ts'
@@ -356,7 +356,15 @@ export interface ChangeList {
   disturbed?: { on: number; of: number }
   /** The sex chromosomes were read (sexChromosome.sexRow can make a row), so the list covers them. */
   sexRead?: boolean
+  /** The call rate on chromosomes 1 to 22, set where it is under COMPLEX_CALL_RATE on a sample
+   *  reported: gains of part of a chromosome are not read there (PART_GAINS_UNREAD). */
+  partGainsUnread?: number
 }
+
+/** What a sample under the part-gain call-rate line says, whether or not a gain was proposed on it. */
+export const partGainsUnreadSays = (rate: number): string => 'Gains of part of a chromosome are not read on this '
+  + `sample: its call rate on chromosomes 1 to 22 is ${pct(rate, 1)}, under the ${pct(COMPLEX_CALL_RATE, 1)} at or `
+  + 'over which they have been checked against known answers.'
 
 const chromOrder = (c: string): number => (/^\d+$/.test(c) ? Number(c) : c === 'X' ? 23 : c === 'Y' ? 24 : 99)
 
@@ -413,10 +421,11 @@ export function changeList(defects: readonly Defect[], setup: Setup, reportable 
 export type Report = 'reportable' | 'limited' | 'not reportable'
 
 /** Whether a sample is reportable, from its own sample refusals: the test the overview counts by. */
-export const reportOf = (r: { refusals?: readonly { claim: string; gate: string }[] }): Report => {
-  const gates = (r.refusals ?? []).filter((x) => x.claim === 'sample').map((x) => x.gate)
-  return gates.includes('integrity.uninterpretable') ? 'not reportable'
-    : gates.includes('integrity.disturbed') ? 'limited' : 'reportable'
+export const reportOf = (r: { refusals?: readonly { claim: string; gate: string; cause?: string }[] }): Report => {
+  const own = (r.refusals ?? []).filter((x) => x.claim === 'sample')
+  // A sample whose changes were read against an undisturbed remainder (cause none) withholds nothing.
+  return own.some((x) => x.gate === 'integrity.uninterpretable') ? 'not reportable'
+    : own.some((x) => x.gate === 'integrity.disturbed' && x.cause !== 'none') ? 'limited' : 'reportable'
 }
 
 /**
@@ -449,11 +458,8 @@ export const SEEN: Record<'gain' | 'loss' | 'none', string> = {
 
 export const NOT_REPORTED_SAYS = 'Not reported: this sample is not reportable.'
 
-/** The words of a whole loss whose calls are at noise (parentage.NO_TEMPLATE_HET). The array reads no
- *  DNA signal from the chromosome; both copies gone and a chromosome that did not amplify read the
- *  same, so the words name the first and say the second cannot be excluded. */
-export const NO_SIGNAL_SAYS = 'no DNA signal from this chromosome: consistent with both copies gone; '
-  + 'a chromosome that did not amplify cannot be told from it on one array'
+export { NO_SIGNAL_SAYS, NO_SIGNAL_WORD }
+
 
 /** The sentence under an opened row: the kind of call and its measured count, or what stands in. */
 export function rowSays(g: ChangeRow, setup: Setup): string {
@@ -591,7 +597,8 @@ export const listChroms = (wheres: readonly string[]): string => {
  * or parent, as every other surface of that sample does.
  */
 export function changeLogLines(
-  r: Pick<ParentageResult, 'gains' | 'losses' | 'segments' | 'refusals'> & { dosageCalls?: ParentageResult['dosageCalls'] },
+  r: Pick<ParentageResult, 'gains' | 'losses' | 'segments' | 'refusals'> & { dosageCalls?: ParentageResult['dosageCalls'] }
+    & { chroms?: readonly { chrom: string; aneuploidy?: string; noSignal?: boolean }[] },
   sampleName: string, soloRole: string,
 ): ['DONE' | 'WARN', string][] {
   const seen = notReportable(r)
@@ -621,20 +628,24 @@ export function changeLogLines(
     out.push(seen ? ['WARN', `${g.where}: ${stateWord(true, '', 'gain')}. ${NOT_REPORTED_SAYS}`]
       : [g.called ? 'DONE' : 'WARN', `gain ${g.where}: ${g.origin}. ${g.why}`])
   }
+  const noSignal = new Set((r.chroms ?? []).filter((c) => c.aneuploidy === 'loss' && c.noSignal).map((c) => `chr${c.chrom}`))
   for (const l of r.losses ?? []) {
+    const whose = /^(paternal|maternal)/.test(l.origin) ? `${l.origin} copy missing` : 'parent not named'
     out.push(seen ? ['WARN', `${l.where}: ${stateWord(true, '', 'loss')}. ${NOT_REPORTED_SAYS}`]
-      : [l.called ? 'DONE' : 'WARN', `loss ${l.where}: ${l.origin} copy missing. ${l.why}`])
+      : noSignal.has(l.where) ? ['WARN', `${l.where}: ${NO_SIGNAL_SAYS}.`]
+        : [l.called ? 'DONE' : 'WARN', `loss ${l.where}: ${whose}. ${l.why}`])
   }
   const segs = r.segments ?? []
   if (segs.length) {
     out.push(['WARN', seen
       ? `${sampleName}: ${segs.length} stretch(es) ${stateWord(true, '', 'none')}: `
         + `${segs.map((x) => `chr${x.chrom} ${(segmentCoords(x).spanBp / 1e6).toFixed(1)}Mb`).join(', ')}. ${NOT_REPORTED_SAYS}`
-      : `${sampleName}: ${segs.length} segment(s) where a parental `
-        + `genome is missing: ${segs.map((x) => `chr${x.chrom} ${x.absentParent ?? soloRole} `
+      // Each segment says what it is, as the segment table does: a copy piece names no parent.
+      : `${sampleName}: ${segs.length} segment(s): ${segs.map((x) => `chr${x.chrom} ${segmentKindText(false, x, soloRole)} `
           + `${(segmentCoords(x).spanBp / 1e6).toFixed(1)}Mb `
           + `${segmentCoords(x).localised ? segmentCoords(x).interval : '(not localised)'} `
-          + `at ${pct(x.rate, 1)}`).join(', ')}`])
+          + (x.kind === 'copy-gain' ? '' : `${x.kind === 'parental-absence' ? 'absent at' : 'no call at'} ${pct(x.rate, 1)}`))
+          .map((t) => t.trim()).join(', ')}`])
   }
   return out
 }
@@ -692,7 +703,13 @@ export function chromCells(
   seen: boolean, c: ChromState, rows: readonly { chrom: string; kind: string; startBp: number; endBp: number }[] = [],
 ): { verdict: string; note: string } {
   const verdict = stateWord(seen && c.verdict === 'absent', c.verdict.replace(/_/g, ' '), 'none')
+  if (!seen && c.noSignal && !c.aneuploidy) {
+    return { verdict, note: `NO DNA SIGNAL: ${NO_SIGNAL_SAYS}; ${c.note && WHOLE_NOTE.test(c.note) ? withdrawnNote(c, rows) : 'not called whole'}` }
+  }
   if (!seen && c.note && !c.aneuploidy && WHOLE_NOTE.test(c.note)) return { verdict, note: withdrawnNote(c, rows) }
+  if (!seen && c.aneuploidy === 'loss' && c.noSignal) {
+    return { verdict, note: `NO DNA SIGNAL: ${NO_SIGNAL_SAYS}. ${(c.note ?? '').replace(WHOLE_NOTE, '')}`.trim() }
+  }
   if (!seen || !c.note) return { verdict, note: c.note ?? '' }
   const nums = [Number.isFinite(c.callFraction) ? `calls at ${c.callFraction.toFixed(2)}x of the genome median` : '',
     Number.isFinite(c.lrrShift) ? `intensity ${signed(c.lrrShift)} log2` : ''].filter(Boolean).join(', ')
@@ -800,6 +817,7 @@ export function changesText(l: ChangeList): string {
   // Scoped to what the list reads, so it cannot contradict the sex-chromosome line beside it.
   return `${n ? `${plural(n, 'change')} found` : 'No gain or loss found'}${l.sexRead ? '' : ` on ${LIST_SCOPE}`}${findings ? `, ${plural(findings, 'finding')}` : ''}`
     + `${once ? `; ${once} more stretch${once === 1 ? '' : 'es'} seen once, not confirmed` : ''}.`
+    + (l.partGainsUnread !== undefined ? ` ${partGainsUnreadSays(l.partGainsUnread)}` : '')
 }
 
 const mb1 = (bp: number): string => (bp / 1e6).toFixed(1)
@@ -817,6 +835,12 @@ const cap = (x: string): string => x.charAt(0).toUpperCase() + x.slice(1)
 
 /** Whose, in words. */
 export function whoseText(g: ChangeRow): string {
+  const base = whoseBase(g)
+  // A piece on a chromosome with no DNA signal, its whole call withdrawn, says that first.
+  return !g.whole && g.word !== 'not reported' && g.pieces.every((p) => p.noSignal) ? `${NO_SIGNAL_SAYS}; read here as ${base}` : base
+}
+
+function whoseBase(g: ChangeRow): string {
   // A row on a sample not reportable states what was seen against the rest of the array, never a
   // copy lost or gained: the notice on such a card says the cell's own level is not established.
   if (g.word === 'not reported') return SEEN[rowDirection(g)]
@@ -956,7 +980,8 @@ function drawnTitle(head: Headline, l: ChangeList, h: HeadInput): string {
   const join = (a: string) => [a, findings].filter(Boolean).join(' and ')
   const what = join(n ? count(n, allPieces ? 'stretch' : 'change', allPieces ? 'stretches' : 'changes') : '')
   const except = what ? `, except ${what}` : ''
-  const none = n ? '' : ` No gain or loss was found on ${LIST_SCOPE}.`
+  const none = (n ? '' : ` No gain or loss was found on ${LIST_SCOPE}.`)
+    + (l.partGainsUnread !== undefined ? ` ${partGainsUnreadSays(l.partGainsUnread)}` : '')
   const marked = join(n ? count(n, 'change', 'changes') : '')
   if (h.noParent) return `Copy number along every chromosome${marked ? `, with ${marked} marked` : ''}.${none}`
   if (head.word === 'BOTH PARENTS') return `Both parents' copies are present on every chromosome${except}.${none}`
@@ -972,6 +997,13 @@ function drawnTitle(head: Headline, l: ChangeList, h: HeadInput): string {
 
 /* --- one sample, as every surface says it --------------------------------------------------- */
 
+/** The call rate on chromosomes 1 to 22 where a sample reported is under the part-gain line. */
+export const partGainsUnreadOf = (r: Pick<ParentageResult, 'integrity' | 'refusals'>): number | undefined => {
+  const rate = r.integrity?.measures?.callRate
+  return rate !== undefined && Number.isFinite(rate) && rate < COMPLEX_CALL_RATE && reportOf(r) !== 'not reportable'
+    ? rate : undefined
+}
+
 export interface CardSays { setup: Setup; list: ChangeList; head: Headline; defects: Defect[]; title: string }
 
 /**
@@ -984,7 +1016,8 @@ export function cardSays(r: ParentageResult, m: ParentageResult | undefined, cls
   const defects = defectsForResult(r)
   const sc = r.sexChromosome
   const list = { ...changeList(defects, setup, reportOf(r) !== 'not reportable'),
-    sexRead: !!sc && (sc.constitution !== 'unresolved' || !!sexRow(sc, r.sexMaterial)) }
+    sexRead: !!sc && (sc.constitution !== 'unresolved' || !!sexRow(sc, r.sexMaterial)),
+    ...(partGainsUnreadOf(r) !== undefined ? { partGainsUnread: partGainsUnreadOf(r) } : {}) }
   const h = headInput(r, m, cls)
   const head = headlineOf(h, changesText(list))
   return { setup, list, head, defects, title: figureTitle(head, list, h) }
@@ -1172,7 +1205,8 @@ export function defectsForResult(r: ParentageResult): Defect[] {
       stage: r.stage?.stage,
       step: !c.aneuploidy && !c.lostParent && !gainParent ? 'imbalance'
         : c.lostParent || named || gainParent ? 'whole-alleles' : 'whole-intensity',
-      why: (!c.aneuploidy && !c.lostParent && !c.mixed && ag
+      why: (c.aneuploidy === 'loss' && c.noSignal ? `${NO_SIGNAL_SAYS[0].toUpperCase()}${NO_SIGNAL_SAYS.slice(1)}. It ` : '')
+        + (!c.aneuploidy && !c.lostParent && !c.mixed && ag
         ? `${ag.why[0].toUpperCase()}${ag.why.slice(1)}.`
         : c.aneuploidy
         ? `calls at ${c.callFraction.toFixed(2)}x the genome rate with intensity `
@@ -1198,11 +1232,14 @@ export function defectsForResult(r: ParentageResult): Defect[] {
     step: 'sex' as const, sexSays: sx.says, stage: r.stage?.stage, why: sexLine(sc, r.sexMaterial),
   }] : []
 
+  // A chromosome whose calls are at noise (ChromResult.noSignal) keeps that mark on every piece read
+  // on it, so a piece there never reads as a plain copy missing.
+  const quiet = new Set((r.chroms ?? []).filter((c) => c.noSignal).map((c) => c.chrom))
   return withMechanism([
     ...aneu,
     ...sex,
       ...defectsFrom(r.segments, r.gains, r.losses ?? [], r.oneParent ?? [], r.role,
-        r.stage, r.dosageCalls ?? []),
+        r.stage, r.dosageCalls ?? []).map((d) => (quiet.has(d.chrom) && directionOf(d.kind) === 'loss' ? { ...d, noSignal: true } : d)),
       // One list, not two. A copy-neutral event and a deletion are different measurements
       // of the same kind of thing and a reader compares them against each other.
       ...(r.findings ?? []).map((f) => findingToDefect(f, r.stage,

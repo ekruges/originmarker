@@ -88,7 +88,7 @@ const ch = (over: Partial<import('./syngamyTable.ts').TableChange> = {}) => ({
 {
   const s: TableSample = {
     name: 'E', headline: 'ANDROGENETIC', originClass: 'androgenetic', zygosity: 'uniparental_homozygous', role: 'paternal',
-    stage: 'esc-single', informative: 580_133,
+    stage: 'esc-single', informative: 580_133, note: 'a note',
     changes: [ch({ origin: 'paternal', band: 'inherited', inheritedMargin: 2.8, why: 'because', word: 'consistent',
       when: 'after fertilisation', fragile: 'Break at 61.2 Mb in fragile site FRA3B' })],
   }

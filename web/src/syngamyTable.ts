@@ -13,7 +13,7 @@
  * column would invite exactly the counting error the panel warns about.
  */
 import type { ParentageResult } from './parentage.ts'
-import { kindOf, NOT_REPORTED_SAYS, SEEN, seenLocus, WORD, type CardSays } from './pageSays.ts'
+import { kindOf, NOT_REPORTED_SAYS, partGainsUnreadSays, SEEN, seenLocus, WORD, type CardSays } from './pageSays.ts'
 import { directionOf, originText } from './timing.ts'
 import { countedBreakPieces, fragileSiteText } from './fragileSites.ts'
 
@@ -48,6 +48,9 @@ export type TableSample = {
   explainable?: number
   informative?: number
   stage?: string
+  /** A sentence about the whole sample that bears on every row: on a sample under the part-gain
+   *  line, that gains of part of a chromosome are not read (pageSays.partGainsUnreadSays). */
+  note?: string
   changes: readonly TableChange[]
 }
 
@@ -68,6 +71,7 @@ export function tableSampleOf(name: string, r: ParentageResult, says: CardSays):
     explainable: r.explainable,
     informative: r.informative,
     stage: r.stage?.stage,
+    note: says.list.partGainsUnread !== undefined ? partGainsUnreadSays(says.list.partGainsUnread) : undefined,
     // On a sample not reportable a row states what was seen against the rest of the array, with no
     // class, parent or evidence sentence that would state a copy lost or gained.
     changes: says.defects.map((d) => (says.list.notReported
@@ -75,7 +79,8 @@ export function tableSampleOf(name: string, r: ParentageResult, says: CardSays):
         stage: d.stage, informative: d.informative, word: 'not reported',
         why: d.arm ? `${seenLocus(d)}. ${NOT_REPORTED_SAYS}` : NOT_REPORTED_SAYS }
       : {
-        chrom: d.chrom, startBp: d.startBp, endBp: d.endBp, kind: d.kind,
+        // A chromosome with no DNA signal is not called a copy loss here either.
+        chrom: d.chrom, startBp: d.startBp, endBp: d.endBp, kind: d.noSignal ? 'no-dna-signal' : d.kind,
         origin: d.origin, band: d.band, confidence: d.confidence,
         inheritedMargin: d.inheritedMargin, stage: d.stage, informative: d.informative,
         why: d.why, word: WORD[kindOf(d, says.setup)], when: originText(d), fragile: breaks.has(d) ? fragileSiteText(d) : undefined,
@@ -84,7 +89,7 @@ export function tableSampleOf(name: string, r: ParentageResult, says: CardSays):
 }
 
 export const COLUMNS = [
-  'sample', 'sample_headline', 'sample_origin_class', 'sample_zygosity', 'loaded_parent', 'material',
+  'sample', 'sample_headline', 'sample_origin_class', 'sample_zygosity', 'loaded_parent', 'material', 'sample_note',
   'chrom', 'start_bp', 'end_bp', 'span_mb', 'class', 'word', 'when_it_arose',
   'parent', 'parent_basis', 'band', 'confidence', 'inherited_margin',
   'independent_determination', 'informative_markers', 'fragile_site', 'evidence',
@@ -115,6 +120,12 @@ const cell = (v: unknown): string => {
 export function syngamyTable(samples: readonly TableSample[]): string {
   const lines: string[] = [COLUMNS.join('\t')]
   for (const s of samples) {
+    const head = [cell(s.name), cell(s.headline), cell(s.originClass), cell(s.zygosity), cell(s.role)]
+    // A sample with a note and no change still gets its row, so the note is in the file.
+    if (!s.changes.length && s.note) {
+      lines.push([...head, cell(s.stage), cell(s.note), ...Array(COLUMNS.length - 7).fill('')].join('\t'))
+      continue
+    }
     let inheritedSeen = false
     for (const c of s.changes) {
       const basis = basisOf(c)
@@ -125,7 +136,7 @@ export function syngamyTable(samples: readonly TableSample[]): string {
         inheritedSeen = true
       } else if (basis === 'none') independent = '0'
       lines.push([
-        cell(s.name), cell(s.headline), cell(s.originClass), cell(s.zygosity), cell(s.role), cell(c.stage ?? s.stage),
+        ...head, cell(c.stage ?? s.stage), cell(s.note),
         cell(c.chrom), cell(c.startBp), cell(c.endBp),
         cell(Number.isFinite(c.endBp - c.startBp) ? ((c.endBp - c.startBp) / 1e6).toFixed(3) : ''),
         cell(c.kind), cell(c.word), cell(c.when),

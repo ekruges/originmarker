@@ -349,9 +349,19 @@ const PLAIN = new Set(['copy-loss', 'copy-gain', 'parental-absence', 'monosomy',
 export const direction = (gain: boolean, kind?: string): Direction =>
   (!kind || PLAIN.has(kind) ? (gain ? 'gain' : 'loss') : 'none')
 
+/** The words of a whole loss whose calls are at noise (parentage.NO_TEMPLATE_HET). The array reads no
+ *  DNA signal from the chromosome; both copies gone and a chromosome that did not amplify read the
+ *  same, so the words name the first and say the second cannot be excluded. */
+export const NO_SIGNAL_SAYS = 'no DNA signal from this chromosome: consistent with both copies gone; '
+  + 'a chromosome that did not amplify cannot be told from it on one array'
+/** The same in two words, for a label: a figure's legend, a zoom's title, a table's state cell. */
+export const NO_SIGNAL_WORD = 'no DNA signal'
+
 export const headline = (d: Defect): string => {
-  const what = KIND_WORD[d.kind] ?? (d.kind === 'copy-gain' ? 'extra copy' : 'copy lost')
   const where = d.chrom === 'genome' ? 'genome' : `chr${d.chrom}`
+  // No copy is named lost and no parent is sought where the array reads no signal at all.
+  if (d.noSignal) return `${where} ${NO_SIGNAL_WORD}`
+  const what = KIND_WORD[d.kind] ?? (d.kind === 'copy-gain' ? 'extra copy' : 'copy lost')
   // When a change arose is a different finding from whose it was, so it sits in the headline
   // whether or not a parent is named.
   const word = d.mechanismStretches ? 'origin read by stretch' : d.mechanism ? ORIGIN_WORD[d.mechanism] : ''
