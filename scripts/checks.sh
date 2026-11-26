@@ -46,6 +46,10 @@ for f in fragile_sites.py fragile_lift.py; do
   else printf '  FAIL %s\n' "$f"; python3 -I "audit/truth/$f" 2>&1 | tail -20 | sed 's/^/       /'; fails=$((fails + 1)); fi
 done
 
+echo "scorecard table"
+if python3 -I audit/validate/scorecard_table.check.py >/dev/null 2>&1; then printf '  ok   scorecard_table.check.py\n'
+else printf '  FAIL scorecard_table.check.py\n'; python3 -I audit/validate/scorecard_table.check.py 2>&1 | tail -20 | sed 's/^/       /'; fails=$((fails + 1)); fi
+
 echo "gate tools"
 for f in "$ROOT"/audit/gate/*.check.ts; do
   run "$(basename "$f")" . "audit/gate/$(basename "$f")"

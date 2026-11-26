@@ -13,7 +13,8 @@
 #              audit/validate/scorecards/<version>.json
 #
 # Environment:
-#   OM_JOBS  jobs at once (default 2). A job holds up to about 3 GB, so allow 3 GB for each.
+#   OM_JOBS  jobs at once (default 2). A job holds up to about 3 GB, so allow 3 GB for each; the
+#            rebuild of the father, which runs alone, up to 3.5 GB.
 #   NODE     node 22 or later (default: node)
 #
 # The suite's jobs and their shards are fixed, so the outputs do not depend on OM_JOBS. Only public
