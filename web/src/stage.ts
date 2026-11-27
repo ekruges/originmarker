@@ -637,12 +637,13 @@ export function inferStage(
       basis: 'heterozygosity-shortfall',
       templates: hit.templates,
       markerFloor: hit.floor,
-      caveat: 'staged with drop-in removed. Copy number is not read from this array: whether it has a '
-        + 'normal majority to normalise against has not been shown',
+      // Whether copy number can be read is the integrity call's, made later on the whole array, so the
+      // stage claims nothing about it.
+      caveat: 'staged with drop-in removed, from its heterozygosity alone',
       why: `${(profile.hetRate * 100).toFixed(1)}% heterozygous as read, over the ceiling, but `
         + `${(dropInCorrected * 100).toFixed(1)}% of calls at markers where it cannot be heterozygous `
-        + 'are heterozygous anyway: drop-in. With that removed it reads as one genome, placed at '
-        + `${hit.stage} with ${(implied * 100).toFixed(0)}% dropout. How many copies it carries is not `
+        + 'are heterozygous anyway: drop-in. With that removed its heterozygosity places it at '
+        + `${hit.stage} with ${(implied * 100).toFixed(0)}% dropout. How many genomes it carries is not `
         + 'separable from its heterozygosity once drop-in this heavy is removed',
     }
   }

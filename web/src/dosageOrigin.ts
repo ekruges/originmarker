@@ -103,6 +103,10 @@ import {
 
 /** Material class, which sets every noise constant below. Amplification, not developmental age. */
 export type Material = 'bulk' | 'esc-single' | 'trophectoderm' | 'blastomere'
+/** Each material class in the words a sentence prints. */
+export const MATERIAL_SAYS: Record<Material, string> = {
+  bulk: 'bulk DNA', 'esc-single': 'single-cell', trophectoderm: 'trophectoderm', blastomere: 'blastomere',
+}
 
 /**
  * The central window, on the oriented scale.
@@ -538,10 +542,8 @@ export function callDosageOrigin(
     return {
       ...base, verdict: 'not-evaluable',
       why: opts.noParent
-        ? `no parental array was loaded, so allele dosage names no parent; and a ${whole ? 'whole chromosome' : '12 Mb-scale interval'} `
-          + `on ${material} material has no detection floor at 1% false positives for any mosaic fraction up to 0.70 `
-          + 'even with one genotyped parent'
-        : `a ${whole ? 'whole chromosome' : '12 Mb-scale interval'} on ${material} material has `
+        ? 'no parental array was loaded, so allele dosage names no parent'
+        : `a ${whole ? 'whole chromosome' : '12 Mb-scale interval'} on ${MATERIAL_SAYS[material]} material has `
         + 'no detection floor at 1% false positives for any mosaic fraction up to 0.70 with one '
         + 'genotyped parent. This is not a refusal of this array: no array of this kind at this '
         + 'width could answer. Genotyping the second parent is worth about threefold in detectable '
@@ -701,7 +703,7 @@ export function callDosageOrigin(
       ...out, classVerdict: cls, classWhy, posterior: post,
       verdict: 'class-inverted-risk',
       why: `an imbalance is present, shift ${shift.toFixed(4)} at z ${z.toFixed(2)}, but on `
-        + `${material} material a shift this size is equally consistent with a small loss and a `
+        + `${MATERIAL_SAYS[material]} material a shift this size is equally consistent with a small loss and a `
         + `small gain (implied gain fraction ${Number.isFinite(gainF) ? gainF.toFixed(3) : 'n/a'}, `
         + `under ${VETO_MAX_F}), and the intensity channel does not resolve the direction at 99%. `
         + 'Those two readings name OPPOSITE parents. In this exact cell the measured accuracy of a '

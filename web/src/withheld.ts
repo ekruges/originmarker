@@ -130,7 +130,7 @@ export function withheldRows(
   const sample = sampleCause(r.integrity)
   // With no parent loaded no row speaks of one: whether "the loaded parent" is this sample's is no claim.
   const refused = (r.refusals ?? []).filter((x) => (x.claim !== 'sample' || sample) && !(r.noParent && x.claim === 'relatedness')).map((x): WithheldRow => ({
-    what: `${known(CLAIM_SAYS, x.claim, 'claim')}${x.chrom ? `, chr${x.chrom}` : ''}${x.soft ? ' (labelled, not removed)' : ''}`,
+    what: `${known(CLAIM_SAYS, x.claim, 'claim')}${x.chrom ? (x.chrom === 'genome' ? ', whole genome' : `, chr${x.chrom}`) : ''}${x.soft ? ' (labelled, not removed)' : ''}`,
     // A stand-in cause names no physical cause, so the row says only what its gate measured.
     why: x.claim === 'sample' ? sample!
       : x.cause === 'proxy' ? known(GATE_SAYS, x.gate, 'gate')

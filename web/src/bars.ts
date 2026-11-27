@@ -289,7 +289,7 @@ const SPECS: Spec[] = [
 /** Named numeric constants of the scoring code that decide nothing on their own, and why. */
 export const NOT_BARS: Readonly<Record<string, string>> = {
   'abnormalities.ts:UPD_NO_STRETCH_RATE': 'a published rate printed beside a negative result',
-  'abnormalities.ts:CLUSTERED_DROPOUT_DEPLETION': 'a measured artefact level that LOH_DEPLETION is set clear of',
+  'abnormalities.ts:CLUSTERED_DROPOUT_DEPLETION': 'a measured artefact level that the copy-neutral depletion bar is set clear of',
   'abnormalities.ts:CLUSTERED_DROPOUT_RATE': 'the share of windows that artefact reaches, a measurement',
   'abnormalities.ts:LOH_SEGMENT_MARKERS': 'the size of a scan window',
   'abnormalities.ts:TRIPLOID_LOADED_TWO_THIRDS': 'where an allele sits under one hypothesis, a model value',
@@ -320,9 +320,9 @@ export const NOT_BARS: Readonly<Record<string, string>> = {
   'otherParentLoss.ts:CHI2_MEDIAN': 'a mathematical constant',
   'parentage.ts:OFF_POLE_LO': 'the edge of the window an allele fraction is off the poles in',
   'parentage.ts:OFF_POLE_HI': 'the other edge of that window',
-  'otherParentLoss.ts:EDGE_DROP': 'LR_DROP, the edge bound of the window scan, applied on this scan\'s scale',
+  'otherParentLoss.ts:EDGE_DROP': 'the edge bound of the window scan, applied on this scan\'s scale',
   'refine.ts:SEARCH_RADIUS': 'how far a search looks',
-  'segments.ts:GAIN_SHIFT_FRACTION': 'a factor; the bar it makes is SEGMENT_GAIN_SHIFT',
+  'segments.ts:GAIN_SHIFT_FRACTION': 'a factor; the bar it makes is the segment gain shift',
   'sisterGain.ts:WINDOW_BP': 'the size of an intensity window',
   'sexing.ts:FLOOR_STRIDE': 'how many markers are sampled',
   'sexing.ts:LRR_STRIDE': 'how many markers are sampled',

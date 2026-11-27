@@ -1078,7 +1078,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             carry signal. What a low call rate can break is read on each chromosome. A chromosome
             whose intensity reads lost and whose own calls are at noise (half or more of them
             heterozygous, where noise calls run about two thirds) is reported as{' '}
-            <i>no DNA signal from this chromosome: consistent with both copies gone; a chromosome
+            <i>no DNA signal from this chromosome: consistent with the chromosome gone from the cell; a chromosome
             that did not amplify cannot be told from it on one array</i>. Every such chromosome
             with a sound published label is one the table calls nullisomy. It is counted as the loss
             it was counted as before; only its words change.

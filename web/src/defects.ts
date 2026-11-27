@@ -354,9 +354,10 @@ export const direction = (gain: boolean, kind?: string): Direction =>
   (!kind || PLAIN.has(kind) ? (gain ? 'gain' : 'loss') : 'none')
 
 /** The words of a whole loss whose calls are at noise (parentage.NO_TEMPLATE_HET). The array reads no
- *  DNA signal from the chromosome; both copies gone and a chromosome that did not amplify read the
- *  same, so the words name the first and say the second cannot be excluded. */
-export const NO_SIGNAL_SAYS = 'no DNA signal from this chromosome: consistent with both copies gone; '
+ *  DNA signal from the chromosome; the chromosome gone from the cell and a chromosome that did not
+ *  amplify read the same, so the words name the first and say the second cannot be excluded. True at
+ *  any ploidy: a cell with one genome has one copy to lose. */
+export const NO_SIGNAL_SAYS = 'no DNA signal from this chromosome: consistent with the chromosome gone from the cell; '
   + 'a chromosome that did not amplify cannot be told from it on one array'
 /** The same in two words, for a label: a figure's legend, a zoom's title, a table's state cell. */
 export const NO_SIGNAL_WORD = 'no DNA signal'
@@ -433,7 +434,8 @@ export function findingToDefect(
     kind: f.cls as Defect['kind'],
     origin: (named && parentNamed(use.verdict as DosageVerdict, loadedParent)) || 'unclear',
     originBlocked: blocked,
-    why: [f.evidence, blocked, use?.why, f.flag].filter(Boolean).join('. '),
+    // Each part is a sentence: it starts with a capital where it is joined to the one before.
+    why: [f.evidence, blocked, use?.why, f.flag].filter(Boolean).map((x, i) => (i ? `${x![0].toUpperCase()}${x!.slice(1)}` : x)).join('. '),
     // Absent where nothing scored an origin, so a missing basis never implies a channel spoke and
     // declined. Where one did, this is the SAME dosage channel the older events use.
     basis: named ? 'dosage' : undefined,

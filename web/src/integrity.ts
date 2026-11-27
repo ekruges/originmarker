@@ -169,7 +169,8 @@ export function assessIntegrity(input: IntegrityInput): IntegrityCall {
   if (Number.isFinite(deviantFraction) && deviantFraction >= COMPLEX_DEVIANT_FRACTION) {
     return {
       level: 'uninterpretable',
-      headline: `DAMAGED SAMPLE: ${affectedAutosomes} of ${totalAutosomes} autosomes are affected`,
+      // The array may be sound: the word names the genome, not the sample.
+      headline: `GENOME TOO DISTURBED: ${affectedAutosomes} of ${totalAutosomes} autosomes are affected`,
       why: `A share of ${deviantFraction.toFixed(2)} is over the ${COMPLEX_DEVIANT_FRACTION} at `
         + 'which self-reference fails. The array may be perfect: it is the GENOME that is '
         + 'disturbed, and there is no undisturbed part of it left to measure the disturbed parts '
