@@ -7,7 +7,7 @@
 // text, so the coordinate never stands bare; and no fragile-site line names such an edge.
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
-import { changeList, changeLogLines, defectsForResult, locusText, pdfCells, pieceText, rowLine, seenLocus, seenMarkText, whereText } from './pageSays.ts'
+import { callTitle, changeList, changeLogLines, defectsForResult, locusText, pdfCells, pieceText, rowLine, seenLocus, seenMarkText, segmentSpanText, spanText, summaryParts, whereText } from './pageSays.ts'
 import { headline } from './defects.ts'
 import { syngamyTable, tableSampleOf } from './syngamyTable.ts'
 import { fragileLines } from './fragileSites.ts'
@@ -48,13 +48,17 @@ assert.equal(defects.find((d) => d.chrom === '3')!.placed, true)
 const nr = changeList(defects, 'none', false).notReported!.rows
 
 const texts: [string, string][] = [
+  // The row's length, on the card's row, in the report's summary, and in the zoom's title.
+  ...rows.flatMap((g) => [['spanText', spanText(g)], ['callTitle', callTitle(g)]] as [string, string][]),
+  ['summary', summaryParts(list).changes],
+  ['segment table span', segmentSpanText(win)],
   ...rows.flatMap((g) => [['whereText', whereText(g)], ['rowLine', rowLine(g)], ['pdfCells', pdfCells(g, 'none').join(' | ')],
     ...g.pieces.map((p) => ['pieceText', pieceText(p, g)] as [string, string])] as [string, string][]),
   ...nr.flatMap((g) => [['seen piece', g.pieces.map((p) => pieceText(p, g)).join(' | ')],
     ['seen mark', seenMarkText({ ...g, dir: 'loss' }).sentence]] as [string, string][]),
   ['locusText', locusText(w)], ['headline', headline(w)], ['seenLocus', seenLocus(w)],
   ['timingWhere', timingWhere({ ...w, placed: false })], ['stretchWhere', stretchWhere(w, { fromBp: 130_000_000, toBp: 140_000_000 })],
-  ...changeLogLines(r, 'sample', 'paternal').map((x) => ['run log', x[1]] as [string, string]),
+  ...changeLogLines(r, 'sample').map((x) => ['run log', x[1]] as [string, string]),
   ...syngamyTable([tableSampleOf('s', r, { head: { word: 'W' }, setup: 'none', list, defects } as never)]).trim().split('\n')
     .map((l) => ['download row', l] as [string, string]),
 ]
@@ -71,6 +75,8 @@ texts.push(['report', strings.join(' ').replace(/\s+/g, ' ')])
 
 /** Every printed form of the window piece's two edges. */
 const FORMS = [120_000_000, 162_400_000].flatMap((x) => [x.toLocaleString('en-US'), String(x), (x / 1e6).toFixed(1), (x / 1e6).toFixed(2)])
+  // And its length: a length printed for a piece whose edges are not placed carries the tag too.
+  .concat(['42.4'])
 const bare: string[] = []
 for (const [where, t] of texts) {
   for (const f of FORMS) {

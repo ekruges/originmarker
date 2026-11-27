@@ -58,8 +58,8 @@ import { plotData, type PlotData } from './plotSeries'
 import { CallFigure, CellFigure, defectMark, rowMark, segmentMark, withheldMark, withheldRuns, type Mark } from './CallPlot'
 import { runAlerts, type Defect } from './defects'
 import {
-  callTitle, cardSays, chromCells, countText, defectsForResult, gainCells, notReportable, seenHeading, segmentKindText, drawnOf, figureNote, kindBesideWord, MEASURED_WHERE, measuredSentence,
-  PARENT_SENTENCE, readAgainst, seenMarkText, sexLine, whereTagOf, WORD, assemblyText, unmeasuredText, type ChangeList,
+  callTitle, cardSays, chromCells, countText, noSignalChroms, segmentSpanText, defectsForResult, gainCells, notReportable, seenHeading, segmentKindText, drawnOf, figureNote, kindBesideWord, MEASURED_WHERE, measuredSentence,
+  PARENT_SENTENCE, readAgainst, seenMarkText, sexLine, tagOf, WORD, assemblyText, foldUnmeasured, type ChangeList,
 } from './pageSays'
 import { groupUnits } from './abnormalities'
 import { ORIGIN_WORD, readingOf, split, stretchText, timeGroup } from './timing'
@@ -117,7 +117,8 @@ function balanceRowsFor(entries: readonly Entry[]): BalanceSample[] {
       : r.originClass === 'androgenetic' ? 'paternal' as const : null
     // A sample that lost its class still declares which group it WOULD have joined, so an
     // exclusion correlated with quality is visible rather than silently repairing the balance.
-    const declaredParent = parent ?? (r.role === 'paternal' ? 'maternal' as const : 'paternal' as const)
+    // A sample read with no parent loaded declares none.
+    const declaredParent = r.noParent ? undefined : parent ?? (r.role === 'paternal' ? 'maternal' as const : 'paternal' as const)
     const events = defectsForResult(r)
       .filter((d) => d.origin && d.origin !== 'unclear' && d.band !== 'F')
       .map((d) => ({ cls: d.kind, chrom: d.chrom, startBp: d.startBp, endBp: d.endBp }))
@@ -223,6 +224,8 @@ async function profileFile(
   log: (tag: Tag, text: string) => void,
   inferred = false,
   role: 'parent' | 'sample' = 'sample',
+  /** Why this pass reads the file, where it is read more than once: a file is streamed, never held. */
+  pass = '',
 ): Promise<{ profile: SampleProfile; gates: Gate[] }> {
   const byChrom = new Map<string, ChromStats>()
   const baf = emptyBafSums()
@@ -241,7 +244,7 @@ async function profileFile(
   // A header that never resolves may still name the marker id; the chip is then read from the ids.
   let idCol: ReturnType<typeof idColumn> = null
   const ids = emptyChipTally()
-  log('READ', `${file.name}  ${mb(file.size)}`)
+  log('READ', `${file.name}  ${mb(file.size)}${pass ? `, ${pass}` : ''}`)
   await eachLine(file, (line) => {
     if (!map) {
       if (!firstHeader && line.trim() && !line.startsWith('#')) firstHeader = line
@@ -424,7 +427,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
             markers: x.markers ?? (p?.id === e.id ? p.markers : 0),
             bytes: x.bytes ?? (p?.id === e.id ? p.bytes : 0),
           })),
-          log, !!e.inferred,
+          log, !!e.inferred, 'sample', 'read on loading for its chip and quality; a file is streamed, not held, so a run reads it again',
         )
         patch(e.id, { state: 'waiting', profile, gates: g })
       } catch (err) {
@@ -661,7 +664,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
       const readSample = async (s: (typeof queue)[number], sibs: Map<string, string>[]) => {
         const acc = emptyCollected(pat, mat, await loadFounderPanel())
         const { profile, gates } = await profileFile(
-          s.file, (r) => collectRow(r, pat, mat, acc), bar(s.id, s.file.size), log,
+          s.file, (r) => collectRow(r, pat, mat, acc), bar(s.id, s.file.size), log, false, 'sample', 'read again to score it',
         )
         // Which arrays are units of one embryo is a property of the run, not of this sample.
         const result = await scoreSample({ acc, profile, pat, mat, soloRole, sibs, sampleName: s.file.name, log })
@@ -988,7 +991,8 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
       */}
       {/* THE QUESTION THE TOOL EXISTS FOR, across the whole run rather than one sample. */}
       {entries.some((e) => e.result) && <OverviewPanel samples={overviewRowsFor(entries)} arms={arms} />}
-      {entries.some((e) => e.result) && (
+      {/* Whose genome a sample carries needs a parent: with none loaded on any sample it has nothing to compare. */}
+      {entries.some((e) => e.result && !e.result.noParent) && (
         <ParentalBalancePanel
           samples={balanceRowsFor(entries)}
           paired={pairedRowsFor(entries)}
@@ -1105,7 +1109,7 @@ function Chip({ entry, busy, stage, onRole, onRemove }: {
           {running && stage
             ? `${int(stage.markers)} · ${mb(stage.bytes)}/${mb(stage.total)}`
             : result?.noParent && profile
-              ? `${pct(profile.callRate, 0)} called · no parent`
+              ? `${pct(profile.callRate, 0)} of all markers called · no parent`
             : result
               ? `${pct(result.genomeRate)} of ${pct(result.explainable)}`
               : profile
@@ -1285,7 +1289,7 @@ function ResultCard({ entry, donorName, oocyteName, rebuilt, expect }: {
                 <Text size="xs" fw={700} mb={4}>{seenHeading(notReportable(r), 'Extra copies, and where they came from')}</Text>
                 {r.gains.map((g) => (
                   <div key={g.where} style={{ fontSize: 11, marginBottom: 5, lineHeight: 1.45 }}>
-                    <span style={{ fontFamily: 'var(--om-mono)', fontWeight: 600 }}>{g.where}{whereTagOf(r.segments)(g.where)}</span>
+                    <span style={{ fontFamily: 'var(--om-mono)', fontWeight: 600 }}>{g.where}{tagOf(r)(g.where)}</span>
                     {'  '}
                     <span style={{ color: g.called ? 'var(--om-blue)' : 'var(--om-higher)' }}>{gainCells(notReportable(r), g).origin}</span>
                     <div style={{ color: 'var(--om-text-dim)' }}>{gainCells(notReportable(r), g).why}</div>
@@ -1294,7 +1298,7 @@ function ResultCard({ entry, donorName, oocyteName, rebuilt, expect }: {
               </div>
             )}
             {notReportable(r) ? null : <SegmentCallout segments={r.segments} />}
-            <GainCallout gains={r.gains} seen={notReportable(r)} tag={whereTagOf(r.segments)} />
+            <GainCallout gains={r.gains} seen={notReportable(r)} tag={tagOf(r)} />
             {entry.paired && entry.paired.notes.length > 0 && (
               <Section title="Both parents">
                 {entry.paired.notes.filter((x) => !head.decided || !/cannot be classified/.test(x))
@@ -1567,13 +1571,13 @@ const intensityText = (sg: Segment): string => (
     ? `${sg.lrrShift > 0 ? '+' : ''}${sg.lrrShift.toFixed(2)}` : '–')
 
 /** What a segment row shows, for the hover on its plot box. */
-const segmentLines = (sg: Segment, role: 'paternal' | 'maternal', seen = false): string[] => {
+const segmentLines = (sg: Segment, quiet: ReadonlySet<string>, seen = false): string[] => {
   const co = segmentCoords(sg)
-  if (seen) return [`${segmentKindText(true, sg, role)}, chr${sg.chrom}`, `${int(co.start)}-${int(co.end)}`, `${int(sg.markers)} markers`]
+  if (seen) return [`${segmentKindText(true, sg)}, chr${sg.chrom}`, `${int(co.start)}-${int(co.end)}`, `${int(sg.markers)} markers`]
   return [
-    `${segmentKindText(false, sg, role)}, chr${sg.chrom}`,
+    `${segmentKindText(false, sg, quiet)}, chr${sg.chrom}`,
     `${int(co.start)}-${int(co.end)}, ${co.interval}`,
-    `${(co.spanBp / 1e6).toFixed(1)} Mb, ${int(sg.markers)} markers`,
+    `${segmentSpanText(sg)}, ${int(sg.markers)} markers`,
     `missing-copy signal ${pct(sg.rate, 1)} inside, ${pct(sg.nullRate, 1)} with both copies present`,
     `score ${sg.arm ? 'n/a' : sg.score.toFixed(0)} against ${thresholdOf(sg)}, intensity ${intensityText(sg)}`,
   ]
@@ -1855,9 +1859,9 @@ function SampleDetail({ result: r, maternal, profile, gates: g, series, name }: 
                       {' '}{segmentCoords(sg).localised ? segmentCoords(sg).interval : `edges ${segmentCoords(sg).interval}`}
                     </Text>
                   </Table.Td>
-                  <Table.Td>{segmentKindText(notReportable(r), sg, r.role)}</Table.Td>
+                  <Table.Td>{segmentKindText(notReportable(r), sg, noSignalChroms(r.chroms))}</Table.Td>
                   <Table.Td ta="right" ff="monospace">
-                    {(segmentCoords(sg).spanBp / 1e6).toFixed(1)} Mb
+                    {segmentSpanText(sg)}
                   </Table.Td>
                   <Table.Td ta="right" ff="monospace" c="dimmed">{int(sg.markers)}</Table.Td>
                   {/* A gain's rate is not a share of anything absent, so its row has none under Absent. */}
@@ -1873,7 +1877,8 @@ function SampleDetail({ result: r, maternal, profile, gates: g, series, name }: 
           </Scroll>
           {plotSg && series ? (
             <CallFigure
-              mark={seenMark(notReportable(r), segmentMark(plotSg, loadedRole(r), segmentLines(plotSg, r.role, notReportable(r))))}
+              mark={seenMark(notReportable(r), segmentMark(plotSg, loadedRole(r), segmentLines(plotSg, noSignalChroms(r.chroms), notReportable(r)), undefined, undefined,
+                noSignalChroms(r.chroms).has(plotSg.chrom) && plotSg.kind !== 'copy-gain'))}
               data={series} marks={marksOf(r, series)} name={name}
             />
           ) : null}
@@ -1950,9 +1955,11 @@ function ChromTable({ chroms, ceiling, seen = false, rows = [] }: {
   /** The sample's change list, which states the final call where a whole call was withdrawn. */
   rows?: Defect[]
 }) {
-  const bare = unmeasuredText(chroms, seen, rows)
-  if (bare) return <Text size="xs" c="dimmed">{bare}</Text>
+  const { shown, line } = foldUnmeasured(chroms, seen, rows)
+  const bare = line ? <Text size="xs" c="dimmed">{line}</Text> : null
+  if (!shown.length) return bare
   return (
+    <>
     <Scroll>
       <Table withTableBorder withColumnBorders>
         <Table.Thead>
@@ -1965,7 +1972,7 @@ function ChromTable({ chroms, ceiling, seen = false, rows = [] }: {
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {chroms.map((c) => (
+          {shown.map((c) => (
             <Table.Tr key={c.chrom}>
               <Table.Td>chr{c.chrom}</Table.Td>
               <Table.Td ta="right" ff="monospace">{pct(c.rate, 2)}</Table.Td>
@@ -1996,6 +2003,8 @@ function ChromTable({ chroms, ceiling, seen = false, rows = [] }: {
         </Table.Tbody>
       </Table>
     </Scroll>
+    {bare}
+    </>
   )
 }
 
@@ -2311,7 +2320,8 @@ function RunInformation({ entries, startedAt, health, examples, father, comparis
         ['Started', startedAt ? utc(startedAt) : '-'],
         ['Tool', health
           ? `OriginMarker ${health.version} (${health.release_codename})` : 'OriginMarker'],
-        ['Donor', father ?? '-'],
+        // With no father loaded there is no donor to name.
+        ...(father ? [['Donor', father] as [string, ReactNode]] : []),
         ['Samples', String(samples.length)],
         ['Assembly', builds.join(', ')],
         ...(examples

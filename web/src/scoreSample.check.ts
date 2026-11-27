@@ -994,11 +994,15 @@ console.log('scoreSample.check.ts: a refusal names the array when the array is w
     assert.ok(s.includes(withheldHeading(held.length)), 'the report carries the withheld count')
     for (const w of held) assert.ok(all.includes(w.what.split(' ').slice(0, 3).join(' ')), `withheld row printed: ${w.what}`)
     const applied = barsApplied({ parents: father ? 1 : 0, run: false, comparison: false })
-    const listed = s.filter((x) => applied.some((b) => b.name === x))
-    assert.deepEqual([...new Set(listed)].sort(), [...new Set(applied.map((b) => b.name))].sort(), 'the report lists exactly the bars applied')
+    // Each bar by what it decides, never by the code's name for it.
+    const { BARS } = await import('./bars.ts')
+    const says = (b: { says: string }) => all.includes(b.says.replace(/\s+/g, ' '))
+    for (const b of applied) assert.ok(says(b), `${b.name} is listed by what it decides`)
+    assert.ok(!BARS.some((b: { name: string }) => s.includes(b.name)), 'no bar is printed by its code name')
     for (const b of applied) assert.ok(s.includes(barValue(b)), `${b.name} prints its value`)
     if (!father) {
-      assert.ok(!s.includes('ABSENCE_MARGIN') && !s.includes('SURVIVOR_MIN'), 'no parental bar with no parent')
+      const parental = BARS.filter((b: { name: string }) => b.name === 'ABSENCE_MARGIN' || b.name === 'SURVIVOR_MIN')
+      assert.ok(!parental.some(says), 'no parental bar with no parent')
       assert.ok(methods.text.includes('No parental array was loaded.') && !/father|mother|parent's/.test(methods.text),
         'no parental sentence with no parent')
     } else assert.ok(methods.text.includes("The father's array was loaded"))
@@ -1061,4 +1065,52 @@ console.log('scoreSample.check.ts: a refusal names the array when the array is w
   assert.ok(page.indexOf('sampleGt.set(') < page.indexOf('readSample(s, othersOf(s.id))'),
     'the page reads every sample\'s calls before it scores the first one')
   console.log('  the run sentences name their own tests')
+}
+
+// WITH NO PARENT LOADED NO PRINTED STRING SPEAKS AS IF ONE WERE: the run log, the card's rows and
+// sentences, the withheld list, the download and the report name no loaded parent, donor, sperm,
+// oocyte, father or mother, and say no parent's genotypes. Also no code name in the report or the
+// log: no constant's name, no material or class code.
+{
+  const { noParent } = await import('./scoreSample.ts')
+  const P = await import('./pageSays.ts')
+  const { withheldRows } = await import('./withheld.ts')
+  const { syngamyTable, tableSampleOf } = await import('./syngamyTable.ts')
+  const pat = noParent()
+  const acc = emptyCollected(pat, null)
+  const byChrom = new Map(); const bafSums = emptyBafSums(); let first = ''
+  for (const row of sampleRows) {
+    if (!first) first = row.probesetId
+    accumulate(row, byChrom); accumulateBaf(row, bafSums); collectRow(row, pat, null, acc)
+  }
+  const lines: string[] = []
+  const r = await scoreSample({ acc, profile: finishProfile('sample', byChrom, bafSums, first), pat, mat: null,
+    soloRole: 'paternal', sibs: [], sampleName: 'sample', log: (_t: string, x: string) => { lines.push(x) } } as never)
+  assert.ok(r.noParent && (r.segments ?? []).length + (r.chroms ?? []).filter((c) => c.aneuploidy).length > 0,
+    'the no-parent fixture carries changes, or this reads nothing')
+  const says = P.cardSays(r, undefined, r.originClass, false)
+  const rows = [...says.list.counted, ...says.list.once, ...says.list.seen, ...says.list.notReported?.rows ?? []]
+  const pdf = Buffer.from(await (await buildReportPdf({
+    files: [{ name: 'sample', size: 1, sha256: 'x', role: 'sample', markers: 1000, result: r }],
+    donorHeterozygosity: NaN, startedAt: null, generatedAt: '2026-01-01 00:00:00Z', tool: 'OriginMarker', reportId: 'CHECK', fromExamples: false,
+  } as never)).arrayBuffer()).toString('latin1')
+  const strings = [...pdf.matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)].map((m) => m[1].replace(/\\([0-7]{3})|\\(.)/g, (_, o, c) => (o ? String.fromCharCode(parseInt(o, 8)) : c)))
+  const texts: [string, string][] = [
+    ...lines.map((x) => ['log', x] as [string, string]),
+    ['headline', says.head.line], ['figure title', says.title],
+    ...rows.flatMap((g) => [P.rowLine(g), P.rowSays(g, says.setup), P.callTitle(g), ...g.pieces.map((p) => `${P.pieceText(p, g)} ${p.why ?? ''}`)])
+      .map((x) => ['card', x] as [string, string]),
+    ...withheldRows(r, says.list).map((w) => ['withheld', `${w.what} ${w.why}`] as [string, string]),
+    ...syngamyTable([tableSampleOf('sample', r, says)]).trim().split('\n').slice(1).map((x) => ['download', x] as [string, string]),
+    ['report', strings.join(' ').replace(/\s+/g, ' ')],
+  ]
+  // A claim that a parent was loaded or read. The report's account of what a parent would add
+  // ("Naming a PARENT ... needs both parents loaded") is a statement of a limit and is allowed.
+  const CLAIM = /loaded parent|the parents are|the parents offer|parents' genotypes|One parental array|Sperm donor|Oocyte donor|Donor heterozygosity|\bSperm\b|\bfather|\bmother|\bpaternal|\bmaternal|genotyped parent|carries one parent's genome/
+  const said = texts.flatMap(([w, t]) => (t.match(new RegExp(`.{0,60}(${CLAIM.source}).{0,40}`, 'g')) ?? []).map((m) => `${w}: ${m}`))
+  assert.deepEqual(said, [], `with no parent loaded these speak of one:\n${said.join('\n')}`)
+  const CODE = /\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b|\besc-single\b|\bchrgenome\b/
+  const code = texts.filter(([w]) => w === 'log' || w === 'report').flatMap(([w, t]) => (t.match(new RegExp(`.{0,40}(${CODE.source}).{0,20}`, 'g')) ?? []).map((m) => `${w}: ${m}`))
+  assert.deepEqual(code, [], `code names in the report or the log:\n${code.join('\n')}`)
+  console.log('  with no parent loaded nothing printed speaks of one, and no code name is printed')
 }

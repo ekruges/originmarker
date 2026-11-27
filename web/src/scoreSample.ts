@@ -40,7 +40,7 @@ import {
   DIPLOID_MIN,
 } from './obligateHet.ts'
 import { originBlockedByClass, namedAParent } from './defects.ts'
-import { changeLogLines, classWord, listChroms, whereTagOf } from './pageSays.ts'
+import { changeLogLines, classWord, listChroms, partGainsUnreadOf, partGainsUnreadSays, tagOf } from './pageSays.ts'
 import { callSiblingOrigin, hetRule, type AB as SibAB } from './siblingOrigin.ts'
 import { callOneParentOrigin, classesDisagree, readsOtherwise } from './oneParentOrigin.ts'
 import { callDosageOrigin, materialOf, originUnreachable } from './dosageOrigin.ts'
@@ -133,6 +133,9 @@ export interface ParentIndex {
 }
 
 /** Where a run writes its narrative. The browser paints it, the command line prints it. */
+/** The one reason a parent-reading test gives where no parental array is loaded. */
+export const NO_PARENT_ALLELES = 'no parental array was loaded, so no marker here can say whose alleles it carries'
+
 export type LogTag = 'READ' | 'PARSE' | 'CALL' | 'WARN' | 'DONE' | 'SCAN'
 export type LogFn = (tag: LogTag, text: string) => void
 
@@ -851,12 +854,14 @@ export async function scoreSample(input: {
     // offered-count wording would state as a fact about the parents something that is a fact about
     // which channel ran. chrX is scored by callSexChromosomes, on intensity and heterozygosity,
     // and saying so is the honest refusal.
-    const withheld = isAutosome(c.chrom)
+    const why = isAutosome(c.chrom)
       ? whyNotInformative(call.informative, chromCallRate,
         { offered: tally.offered, genomeCallRate: profile.callRate })
       : 'the opposite-homozygote channel counts autosomes only, so it makes no call on a sex '
         + 'chromosome whatever the array quality. chrX and chrY are scored separately, on '
         + 'intensity and heterozygosity rather than on which parent\'s allele is present'
+    // With no parent loaded there is no parent's genotype to speak of: the reason says only that.
+    const withheld = why && pat.absent ? NO_PARENT_ALLELES : why
     if (withheld) c.contributionWithheld = withheld
     else c.contribution = call
   }
@@ -2145,7 +2150,7 @@ export async function scoreSample(input: {
       const tag = g.blocked ? 'WARN' : 'DONE'
       // The class in its plain phrase, as every other surface prints it, never its code name.
       const word = classWord(g.cls)
-      log(tag, `${word}, chr${g.chrom}: ${g.evidence}`)
+      log(tag, `${word}, ${g.chrom === 'genome' ? 'whole genome' : `chr${g.chrom}`}: ${g.evidence}`)
       if (g.at.length > 1) {
         log(tag, `and ${g.at.length - 1} more finding`
           + `${g.at.length === 2 ? '' : 's'} (${word}) reading the same way, on ${listChroms(g.at)}`)
@@ -2199,7 +2204,8 @@ export async function scoreSample(input: {
       origin: c.verdict === 'other homologue'
         ? 'this parent, other homologue (meiotic)' : 'not determinable',
       // The extra-copy sentence is about a gain; a loss here carries the homologue reading alone.
-      why: mat || event === 'loss' ? c.why
+      // With no parent loaded the homologue test has nothing to read, and the reason says only that.
+      why: pat.absent ? NO_PARENT_ALLELES : mat || event === 'loss' ? c.why
         : `${c.why}. Which PARENT supplied it is not in question: this cell carries one `
           + 'parent\'s genome, so the extra copy is that parent\'s. Naming a parent for a '
           + 'gain needs a biparental cell and both parents loaded.',
@@ -2638,7 +2644,9 @@ export async function scoreSample(input: {
       // rather than a flattering one, so it gets the most conservative dropout measured
       // on any stage instead of NaN, which would silently void every likelihood below.
       const ado = Number.isFinite(result.stage!.dropout) ? result.stage!.dropout : 0.308
-      const c = callOneParentOrigin(pairs as never, ado)
+      const oneCall = callOneParentOrigin(pairs as never, ado)
+      // With no parent loaded the test has nothing to read, and its reason says only that.
+      const c = pat.absent ? { ...oneCall, why: NO_PARENT_ALLELES } : oneCall
       if (!mat) {
         // ARM (b). With one array the parent used to be left unnamed, because the only statistic
         // consulted was heterozygosity that is missing, and missing heterozygosity is what dropout
@@ -2711,7 +2719,7 @@ export async function scoreSample(input: {
       }
     })
     for (const c of result.oneParent) {
-      log(c.verdict === 'refused' ? 'WARN' : 'DONE', `origin ${c.where}${whereTagOf(result.segments)(c.where)}: ${c.why}`)
+      log(c.verdict === 'refused' ? 'WARN' : 'DONE', `origin ${c.where}${tagOf(result)(c.where)}: ${c.why}`)
     }
   }
   // Sibling-referenced call, where the run holds other cells of the same embryo. Reports
@@ -2744,7 +2752,7 @@ export async function scoreSample(input: {
       }
     })
     for (const c of result.siblingCalls) {
-      log(c.hypothesis === 'refused' ? 'WARN' : 'DONE', `sibling call ${c.where}${whereTagOf(result.segments)(c.where)}: ${c.why}`)
+      log(c.hypothesis === 'refused' ? 'WARN' : 'DONE', `sibling call ${c.where}${tagOf(result)(c.where)}: ${c.why}`)
     }
   }
 
@@ -2778,11 +2786,13 @@ export async function scoreSample(input: {
         measured: { autosomalCallRate: m.callRate, deviantFraction: m.deviantFraction,
           affectedAutosomes: m.affectedAutosomes, totalAutosomes: m.totalAutosomes } })
     }
+    // A clean result says what it did not read, as the card does (pageSays.partGainsUnreadOf).
+    const partGains = partGainsUnreadOf(result)
     log(result.integrity.level === 'uninterpretable' ? 'WARN' : 'DONE',
-      `${sampleName}: ${result.integrity.headline}`)
+      `${sampleName}: ${result.integrity.headline}${partGains !== undefined ? `. ${partGainsUnreadSays(partGains)}` : ''}`)
   }
   // After the integrity call, so a sample not reportable logs what was seen, not a change.
-  for (const [level, line] of changeLogLines(result, sampleName, soloRole)) log(level, line)
+  for (const [level, line] of changeLogLines(result, sampleName)) log(level, line)
 
   return result
 }

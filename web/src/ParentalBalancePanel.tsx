@@ -14,7 +14,7 @@ import {
   parentalBalance, pairedWithinSample, MIN_PER_GROUP, REPORTING_PER_GROUP,
 } from './parentalBalance.ts'
 import type { BalanceSample, PairedSample } from './parentalBalance.ts'
-import { exclusionText } from './parentalBalance.ts'
+import { exclusionText, powerText } from './parentalBalance.ts'
 
 const pct = (x: number) => (Number.isFinite(x) ? `${(x * 100).toFixed(2)}%` : '-')
 
@@ -73,10 +73,8 @@ export function ParentalBalancePanel({ samples, paired }: {
 
       {/* The refusals are results. A reader who does not see these will read a null as a finding. */}
       <Text size="xs" c="dimmed" mt={9} style={{ maxWidth: 820, lineHeight: 1.55 }}>
-        Groups matched on artefact propensity, not marker count: they differ by
-        {' '}{Number.isFinite(r.power.skew) ? `${r.power.skew.toFixed(2)}x` : 'an unmeasurable amount'}
-        {r.power.withinTolerance ? ', within tolerance' : ', past what this comparison allows'}.
-        {' '}{exclusionText(r.power.exclusion)}
+        {powerText(r.power)}
+        {exclusionText(r.power.exclusion) ? ` ${exclusionText(r.power.exclusion)}` : ''}
         {decided ? ` Smallest reachable p at these group sizes is ${r.minAchievableP.toFixed(4)}.` : ''}
         {' '}A hard floor of {MIN_PER_GROUP} genomes per group applies, and a result stays
         exploratory below {REPORTING_PER_GROUP}.

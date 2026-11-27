@@ -202,8 +202,12 @@ const chrom = (n: number, from = -1, to = -1, rate = 0.11, bg = 0.005): MarkerAb
     })
   assert.deepEqual(missing, [],
     `these label a parental-absence segment without reading whose alleles are missing: ${missing}`)
-  // The label every surface prints is pageSays.segmentKindText, which reads it.
-  assert.ok(/absentParent \?\? role\} alleles absent/.test(readFileSync(new URL('pageSays.ts', dir), 'utf8')))
+  // The label every surface prints is pageSays.segmentKindText, which reads it, and names the
+  // parent only from that run: a piece no run named reads "a parent's alleles absent".
+  const P = await import('./pageSays.ts')
+  assert.equal(P.segmentKindText(false, { kind: 'parental-absence', absentParent: 'maternal' }), 'maternal alleles absent')
+  assert.equal(P.segmentKindText(false, { kind: 'parental-absence' }), "a parent's alleles absent")
+  assert.equal(P.segmentKindText(false, { kind: 'parental-absence', chrom: '3' }, new Set(['3'])), 'no DNA signal')
 }
 
 console.log('segments.check.ts: all assertions passed, including that every surface labelling a '

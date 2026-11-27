@@ -4,9 +4,9 @@ import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import { withheldCount, withheldRows } from './withheld.ts'
 import { callDosageOrigin } from './dosageOrigin.ts'
-import { exclusionText } from './parentalBalance.ts'
+import { exclusionText, powerText } from './parentalBalance.ts'
 import { shownSex } from './sexMaterial.ts'
-import { assemblyText, unmeasuredText } from './pageSays.ts'
+import { assemblyText, foldUnmeasured } from './pageSays.ts'
 import { stageDoubt } from './stage.ts'
 
 const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' })
@@ -32,7 +32,11 @@ await vite.close()
 
 // SENTENCES, NOT FRAGMENTS, and each says what is true.
 assert.equal(exclusionText({ maternal: 0, paternal: 1, balanced: true }),
-  'Samples left out as unclear: 0 declared maternal and 1 declared paternal, within one of each other, which this comparison allows.')
+  'Samples left out as unclear: 0 declared maternal and 1 declared paternal, within one of each other, so leaving them out does not unbalance the groups.')
+// With no parent declared nothing is said of declared parents, and an empty group is not "past" anything.
+assert.equal(exclusionText({ maternal: 0, paternal: 0, balanced: true }), '')
+assert.equal(powerText({ skew: NaN, withinTolerance: false }), "The groups' artefact propensity is not compared: a group holds no sample to measure it on.")
+assert.ok(powerText({ skew: 1.6, withinTolerance: false }).includes('1.60x, past the 1.4x'))
 assert.ok(exclusionText({ maternal: 0, paternal: 3, balanced: false }).includes('not balanced'))
 assert.equal(shownSex('female', { diploid: false, haploid: false, staged: true, why: '' }), 'not read: the array does not show two copies of the autosomes')
 assert.equal(assemblyText({ build: 'GRCh37', illegal: { GRCh37: 0, GRCh38: 1234 }, tested: 800000, note: '' }),
@@ -41,8 +45,12 @@ assert.equal(assemblyText({ build: 'GRCh37', illegal: { GRCh37: 0, GRCh38: 1234 
 // A TABLE THAT SAYS ONLY "NOT MEASURED" ON EVERY ROW IS ONE SENTENCE; one with a row that says more is a table.
 {
   const c = (chrom: string, over: object = {}) => ({ chrom, verdict: 'not_measured', note: '', callFraction: 1, lrrShift: 0, ...over })
-  assert.equal(unmeasuredText(Array.from({ length: 24 }, (_, i) => c(String(i + 1))), true), 'Not measured on any of these 24 chromosomes.')
-  assert.equal(unmeasuredText([c('1'), c('2', { verdict: 'absent' })], false), null)
+  // Bare rows fold into one line with their count; a row that carries a note stays.
+  const all = foldUnmeasured(Array.from({ length: 3 }, (_, i) => c(String(i + 1))), true)
+  assert.deepEqual([all.shown.length, all.line], [0, 'Not measured on 3 chromosomes: chr1, chr2, chr3.'])
+  const some = foldUnmeasured([c('1'), c('2', { verdict: 'absent' }), c('3', { note: 'LOST: calls at 0.5x' })], false)
+  assert.deepEqual([some.shown.map((x) => x.chrom), some.line], [['2', '3'], 'Not measured on chr1.'])
+  assert.equal(foldUnmeasured([c('2', { verdict: 'absent' })], false).line, null)
 }
 
 // A ROW IS LISTED ONCE: refusals with the same words are one row that says how many it stands for,

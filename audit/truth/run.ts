@@ -212,14 +212,14 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
     if (s.list.notReported) {
       const nr = s.list.notReported
       // The run log's gain, loss and stretch lines of this sample, as the page prints them.
-      out.log = pageSays.changeLogLines(res, id, res.role).map((x: any) => x[1])
+      out.log = pageSays.changeLogLines(res, id).map((x: any) => x[1])
       out.seenWhose = nr.rows.map((g: any) => pageSays.whoseText(g))
       // Every state cell of the page's and the report's tables of this sample, as each prints it.
       const P = pageSays
       const sexRows = (res.chroms ?? []).filter((c: any) => c.chrom === 'X' || c.chrom === 'Y' || c.chrom === '23')
       const chromRows = [...sexRows, ...(res.chroms ?? []), ...(maternal?.chroms ?? [])]
       const chromCells = chromRows.flatMap((c: any) => Object.values(P.chromCells(true, c)) as string[])
-      const segCells = (res.segments ?? []).map((sg: any) => P.segmentKindText(true, sg, res.role))
+      const segCells = (res.segments ?? []).map((sg: any) => P.segmentKindText(true, sg))
       const gainCells = (res.gains ?? []).flatMap((g: any) => Object.values(P.gainCells(true, g)) as string[])
       const aneu = (res.chroms ?? []).filter((c: any) => c.aneuploidy || c.lostParent || c.mixed
         || c.alleleGain?.verdict === 'gain' || c.alleleGain?.verdict === 'imbalance')

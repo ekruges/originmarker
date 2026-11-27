@@ -300,12 +300,12 @@ const cellA: Defect[] = [
     gains: [{ where: 'chr7', called: true, origin: 'maternal', why: 'w' }],
     losses: [{ where: 'chr16 0.1-36.6Mb', called: false, origin: 'not determinable', why: 'w' }],
   }) as never
-  const seen = changeLogLines(r([{ claim: 'sample', gate: 'integrity.uninterpretable' }]), 'S', 'paternal').map((x) => x[1])
+  const seen = changeLogLines(r([{ claim: 'sample', gate: 'integrity.uninterpretable' }]), 'S').map((x) => x[1])
   assert.deepEqual(seen, ['chr7: higher than the rest of this array. Not reported: this sample is not reportable.',
     'chr16 0.1-36.6Mb: lower than the rest of this array. Not reported: this sample is not reportable.'])
   for (const l of seen) assert.ok(!/copy missing|extra copy|maternal|paternal|not determinable/.test(l), l)
-  const shown = changeLogLines(r([]), 'S', 'paternal').map((x) => x[1])
-  assert.equal(shown[1], 'loss chr16 0.1-36.6Mb: parent not named. w')
+  const shown = changeLogLines(r([]), 'S').map((x) => x[1])
+  assert.equal(shown[1], 'loss chr16 0.1-36.6Mb: parent not named. W')
   // A chromosome with no DNA signal says so in the log, as on the card, and names no copy missing.
   const nosig = changeLogLines({ ...(r([]) as object), losses: [{ where: 'chr5', called: false, origin: 'not determinable', why: 'w' }],
     chroms: [{ chrom: '5', aneuploidy: 'loss', noSignal: true }] } as never, 'S', 'paternal').map((x) => x[1])
@@ -316,9 +316,9 @@ const cellA: Defect[] = [
     { where: 'chr1 30.0-60.0Mb', cls: 'copy-loss', verdict: 'not-evaluable', why: 'too few markers' },
     { where: 'chr1 70.0-90.0Mb', cls: 'copy-loss', verdict: 'not-evaluable', why: 'too few markers' },
     { where: 'chr2 1.0-9.0Mb', cls: 'copy-gain', verdict: 'loaded-parent', why: 'the father' }] }) as never
-  const off = changeLogLines(calls([{ claim: 'sample', gate: 'integrity.uninterpretable' }]), 'S', 'paternal').map((x) => x[1])
+  const off = changeLogLines(calls([{ claim: 'sample', gate: 'integrity.uninterpretable' }]), 'S').map((x) => x[1])
   assert.deepEqual(off, ['4 intervals, on chr1, chr2: origin not read: the sample is not reportable'])
-  const on = changeLogLines(calls([]), 'S', 'paternal').map((x) => x[1])
+  const on = changeLogLines(calls([]), 'S').map((x) => x[1])
   assert.deepEqual(on, ['origin (extra copy) chr2 1.0-9.0Mb: the father',
     '3 intervals (copy lost) not evaluable for the same reason, on chr1: too few markers'])
   for (const l of on) assert.ok(!/\b[a-z]+-[a-z]+(-[a-z]+)* (origin|intervals)\b/.test(l), `a code name in the run log: ${l}`)
@@ -549,8 +549,8 @@ const cellA: Defect[] = [
   assert.equal(P.chromCells(false, lost).note, lost.note, 'a reportable sample keeps its note')
   assert.deepEqual(P.aneuploidyCells(true, lost), ['lower than the rest of this array', 'not named: the sample is not reportable'])
   assert.equal(P.aneuploidyCells(false, lost)[0], 'LOSS')
-  assert.equal(P.segmentKindText(true, { kind: 'copy-loss' }, 'paternal'), 'lower than the rest of this array')
-  assert.equal(P.segmentKindText(false, { kind: 'copy-loss' }, 'paternal'), 'DNA absent')
+  assert.equal(P.segmentKindText(true, { kind: 'copy-loss' }), 'lower than the rest of this array')
+  assert.equal(P.segmentKindText(false, { kind: 'copy-loss' }), 'DNA absent')
   assert.deepEqual(P.gainCells(true, { kind: 'whole chromosome', origin: 'paternal', why: 'an extra copy' }),
     { kind: 'higher than the rest of this array', origin: 'not named', why: P.NOT_REPORTED_SAYS })
   assert.equal(P.levelWord(true, 'none', 0.2, 0.68, 1.65), 'lower than the rest of this array')
@@ -558,7 +558,7 @@ const cellA: Defect[] = [
   assert.equal(P.seenHeading(true, 'Aneuploidy'), 'Aneuploidy: readings seen on this array, not reported')
   const words = /\b(LOST|LOSS|GAIN|GAINED|lost|extra|missing|absent|trisomy|monosomy|none|one copy)\b/
   for (const t of [...Object.values(P.chromCells(true, lost)), ...P.aneuploidyCells(true, lost),
-    P.levelWord(true, 'none', 0.2, 0.68, 1.65), P.segmentKindText(true, { kind: 'parental-absence', absentParent: 'paternal' }, 'paternal')]) {
+    P.levelWord(true, 'none', 0.2, 0.68, 1.65), P.segmentKindText(true, { kind: 'parental-absence', absentParent: 'paternal' })]) {
     assert.ok(!words.test(t), t)
   }
   // No surface keeps its own copy of the rule: each prints a state word only through the guard.

@@ -755,7 +755,8 @@ export function CellFigure({ data, marks, name, title, note }: {
       chrom: m.chrom,
       where: m.whole ? 'whole chromosome' : `${mb(m.startBp)} to ${mb(m.endBp)} Mb`,
       what: m.word,
-      note: m.withheld ? 'found but not reported' : NOTE[m.status ?? 'counted'],
+      // The word already says it is not reported; the note says why.
+      note: m.withheld ? m.withheld : NOTE[m.status ?? 'counted'],
       colour: markColour(m),
       bg: quiet ? '#f6f7f8' : m.gain ? 'var(--om-gain-bg)' : 'var(--om-defect-bg)',
       muted: quiet,
@@ -819,10 +820,13 @@ function wordOf(gain: boolean, parent: Role | null, both: boolean, withheld?: st
 
 /** A segment row as a mark. */
 export function segmentMark(
-  sg: Segment, loaded: Role | null, lines: string[], origin?: Role | 'unclear',
+  // The loaded slot names no parent here (see below); kept so every caller passes the same arguments.
+  sg: Segment, _loaded: Role | null, lines: string[], origin?: Role | 'unclear',
   /** The list calls this piece a second copy lost on a chromosome already lost whole, so the title
    *  says the same: a card must not say one thing in the row and another in the title. */
   deeper?: boolean,
+  /** The piece is a loss on a chromosome with no DNA signal: the sentence says so first, as the row does. */
+  noSignal?: boolean,
 ): Mark {
   const co = segmentCoords(sg)
   const r = sg.refined
@@ -836,15 +840,18 @@ export function segmentMark(
   } else if (sg.contested) {
     parent = null; what = "both parents' alleles read missing, so no parent is named"
   } else {
-    parent = sg.absentParent ?? loaded
-    what = parent ? `${WHOSE[parent]} copy is missing` : "a parent's alleles are missing"
+    // The parent is the row's where a row is drawn, else the run's that found the piece; never the
+    // loaded slot, so a piece the card names no parent for names none here.
+    parent = origin !== undefined ? (origin === 'paternal' || origin === 'maternal' ? origin : null) : sg.absentParent ?? null
+    what = parent ? `${WHOSE[parent]} copy is missing` : "a parent's copy is missing, parent not named"
   }
   // A piece on its scan window says so wherever its span is printed, and its drawn edges are labelled.
   const unplaced = !sg.refined && !sg.arm
+  const at = `${where(sg.chrom, co.start, co.end)}${unplaced ? `, ${NOT_PLACED_TAG.slice(1, -1)}` : ''}`
   return {
     chrom: sg.chrom, startBp: co.start, endBp: co.end, outLoBp: r?.startLoBp, outHiBp: r?.endHiBp, whole: false, gain,
-    parent, sentence: `${where(sg.chrom, co.start, co.end)}${unplaced ? `, ${NOT_PLACED_TAG.slice(1, -1)}` : ''}: ${what}.`, lines,
-    word: wordOf(gain, parent, !!sg.contested), ...(unplaced ? { unplaced } : {}),
+    parent, sentence: noSignal ? `${at}: ${NO_SIGNAL_SAYS}; read here as ${what.replace(/ is (missing|lost)/, ' $1')}.` : `${at}: ${what}.`, lines,
+    word: noSignal ? NO_SIGNAL_WORD : wordOf(gain, parent, !!sg.contested), ...(unplaced ? { unplaced } : {}),
   }
 }
 
@@ -873,10 +880,9 @@ export function defectMark(
   const origin = d.origin
   const sg = segments.find((s) => s.chrom === d.chrom && segmentCoords(s).start === d.startBp && segmentCoords(s).end === d.endBp)
   if (sg) {
-    const m = segmentMark(sg, loaded, [headline(d), ...lines], origin, deeper)
     // A piece on a chromosome with no DNA signal says that first, as its row does.
-    const quiet = d.noSignal ? { word: NO_SIGNAL_WORD, sentence: m.sentence.replace(/: /, `: ${NO_SIGNAL_SAYS}; read here as `) } : {}
-    return { ...m, ...quiet, quoted: true, lrr: d.lrr, said: saidOf(d) }
+    const m = segmentMark(sg, loaded, [headline(d), ...lines], origin, deeper, d.noSignal)
+    return { ...m, quoted: true, lrr: d.lrr, said: saidOf(d) }
   }
   const whole = d.locus === `chr${d.chrom}`
   const end = whole ? endBp ?? d.endBp : d.endBp

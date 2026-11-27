@@ -550,8 +550,21 @@ export function pairedWithinSample(samples: readonly PairedSample[]): PairedResu
   }
 }
 
-/** What the exclusions were, in the panel's words: the counts, and whether they sit within one of each other. */
+/** What the exclusions were, in the panel's words: the counts, and whether they sit within one of
+ *  each other. Nothing where no sample left out declared a parent: a run with no parent loaded has
+ *  none to count. */
 export const exclusionText = (e: { maternal: number; paternal: number; balanced: boolean }): string =>
-  `Samples left out as unclear: ${e.maternal} declared maternal and ${e.paternal} declared paternal, `
-  + (e.balanced ? 'within one of each other, which this comparison allows.'
-    : 'more than one apart, so the groups may differ in quality and the comparison is not balanced.')
+  (!e.maternal && !e.paternal ? ''
+    : `Samples left out as unclear: ${e.maternal} declared maternal and ${e.paternal} declared paternal, `
+      + (e.balanced ? 'within one of each other, so leaving them out does not unbalance the groups.'
+        : 'more than one apart, so the groups may differ in quality and the comparison is not balanced.'))
+
+/**
+ * What the two groups' artefact propensity is, in one sentence: the ratio of their median noise
+ * ceilings against the tolerance, or, where a group holds no sample, that it is not compared.
+ */
+export const powerText = (p: { skew: number; withinTolerance: boolean }): string =>
+  (Number.isFinite(p.skew)
+    ? `The groups are matched on artefact propensity, not marker count: their median noise ceilings differ by ${p.skew.toFixed(2)}x, `
+      + (p.withinTolerance ? `within the ${MAX_POWER_SKEW}x this comparison allows.` : `past the ${MAX_POWER_SKEW}x this comparison allows.`)
+    : 'The groups\' artefact propensity is not compared: a group holds no sample to measure it on.')
