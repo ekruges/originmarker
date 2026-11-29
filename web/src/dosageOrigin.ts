@@ -95,7 +95,7 @@
  * band carries its number, including the weakest, because each is calibrated within itself. The one
  * cell where a number is still withheld is narrow and named: see classInvertedRisk.
  */
-import { CHIP, onChip } from './platform.ts'
+import { CHIP, NOT_VALIDATED_TEXT, onChip, validated } from './platform.ts'
 import type { AB } from './informativity.ts'
 import {
   originPosterior, classInvertedRisk, BAND_LABEL, VETO_MAX_F, SHIPPED_MAPS,
@@ -596,8 +596,9 @@ export function callDosageOrigin(
   const classWhy = separable
     ? `window log2R spread ${(sd as number).toFixed(3)} separates ${state} from its nearest `
       + 'feasible alternative'
-    : `the class is not resolved: ${why}. On this material that is the usual outcome, since at 400 `
-      + `informative markers ${share} of detected events resolve an origin without a class. `
+    : `the class is not resolved: ${why}. ${validated('ORIGIN_WITHOUT_CLASS')
+      ? `On this material that is the usual outcome, since at 400 informative markers ${share} of detected events resolve an origin without a class. `
+      : `How often that happens is ${NOT_VALIDATED_TEXT}. `}`
       + 'Lifting it needs a three to fivefold narrower spread, which more markers do not deliver: '
       + 'four times as many buys 1.2 to 1.4x'
 

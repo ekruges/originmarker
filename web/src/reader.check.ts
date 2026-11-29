@@ -7,7 +7,8 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { headerMap, parseRow, type ProbeRow } from './ingest.ts'
-import { lineReader, manySamples, readLines, type TableRow } from './reader.ts'
+import { lineReader, manySamples, readLines, NOT_PLACED, PLACE_DIFFERS, type TableRow } from './reader.ts'
+import { AXIOM, CYTOSNP12_NAME, cytoSnp12, mixedChips, parseMarkerMap, recogniseRows } from './platform.ts'
 
 const dir = new URL('../public/examples/', import.meta.url).pathname
 
@@ -114,5 +115,37 @@ for (const [format, write] of Object.entries(WRITE)) {
   assert.deepEqual(r.dropped, { 'no chromosome or position': 1 })
   assert.match(r.missing.join(' '), /no chromosome or position column/)
   console.log('final report with no positions: every row dropped by name, the column named missing')
+}
+// ---------------------------------------------------------------- a chip's marker map places its rows
+{
+  const markers = parseMarkerMap(['# a map', 'marker\tchrom\tpos\tgplChrom\tgplPos',
+    'rs1\t1\t1500\t1\t1000', 'rs2\t2\t2500\t2\t2000', 'cnv1\t-\t-\t3\t3000', 'rs4\tX\t4500\tXY\t4000'].join('\n'))
+  const head = 'probeset_id\tchr\tposition\tlog2R\tbaf\tcopy_number\tgenotype'
+  const lines = [head, 'rs1\t1\t1000\t0.1\t0.5\t2\tAB', 'rs2\t2\t9999\t0.1\t0.5\t2\tAB',
+    'cnv1\t3\t3000\t0.1\t0.5\t2\tNC', 'rs4\tXY\t4000\t0\t1\t2\tBB', 'AX-1\t5\t700\t0\t0\t2\tAA']
+  const plain = readLines(lines).rows
+  const { reader: r, rows } = readLines(lines, markers)
+  assert.deepEqual(rows.map((x) => [x.probesetId, x.chrom, x.pos]), [['rs1', '1', 1500], ['rs4', 'X', 4500], ['AX-1', '5', 700]],
+    'a mapped row takes its GRCh37 place; a row the map does not hold reads as the file gives it')
+  assert.deepEqual({ ...rows[0], chrom: '1', pos: 1000 }, plain[0], 'nothing else of the row changes')
+  assert.deepEqual(r.dropped, { [PLACE_DIFFERS]: 1, [NOT_PLACED]: 1 })
+  // A Final Report with no Chr or Position is placed by the map.
+  const fr = readLines(['[Data]', 'SNP Name\tGC Score\tAllele1 - AB\tAllele2 - AB\tB Allele Freq\tLog R Ratio',
+    'rs1\t0.9\tA\tB\t0.5\t0.1', 'rs9\t0.9\tA\tA\t0\t0'], markers)
+  assert.deepEqual(fr.rows.map((x) => [x.probesetId, x.chrom, x.pos]), [['rs1', '1', 1500]])
+  assert.deepEqual(fr.reader.dropped, { 'no chromosome or position': 1 })
+  assert.deepEqual(fr.reader.missing.filter((m) => /chromosome or position/.test(m)), [], 'a map places the file, so no column is missing')
+  // With no map the file reads as before; with one, its chip is read from the map.
+  const build = { build: 'GRCh37', tested: 1, illegal: { GRCh37: 0, GRCh38: 0 }, note: '' } as never
+  const other = { markers, profile: cytoSnp12(new Map()) }
+  const cyto = recogniseRows(rows.filter((x) => x.probesetId.startsWith('rs')), build, [], new Set(), other)
+  assert.ok(cyto.proven && cyto.chip === CYTOSNP12_NAME && cyto.profile === other.profile)
+  const axiom = recogniseRows([{ probesetId: 'AX-1', chrom: '5' }], build, [], new Set(['AX-1']), other)
+  assert.ok(axiom.proven && axiom.profile === AXIOM)
+  assert.ok(!recogniseRows(rows.filter((x) => x.probesetId.startsWith('rs')), build, [], new Set()).proven, 'with no map the chip is refused')
+  // A run mixing two chips is refused with the cause.
+  assert.match(mixedChips([{ role: 'cell', chip: CYTOSNP12_NAME }, { role: 'father', chip: AXIOM.NAME }]) ?? '', /mixes two chips/)
+  assert.equal(mixedChips([{ role: 'cell', chip: AXIOM.NAME }, { role: 'father', chip: AXIOM.NAME }]), null)
+  console.log('marker map: placed rows, named drops, the chip read from the map, a mixed run refused')
 }
 console.log('reader.check: ok')

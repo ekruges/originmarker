@@ -49,7 +49,7 @@ import { accumulateSex, emptySex, sexCall, type SexCall, type SexTally } from '.
 import type { InferredBanner } from './inferredArray.ts'
 import { callSexChromosomes } from './sexChromosome.ts'
 import { sexMaterial } from './sexMaterial.ts'
-import { CHIP, PROVEN_CHIP_GENOTYPES_Y } from './platform.ts'
+import { CHIP, NOT_VALIDATED_TEXT, PROVEN_CHIP_GENOTYPES_Y } from './platform.ts'
 import { reconcileParentSex } from './parentSanity.ts'
 import {
   relate, OPPOSITE_HOM_MAX, relatednessAssessable, REL,
@@ -732,6 +732,10 @@ export async function scoreSample(input: {
   })
   result.refusals = []
   result.parentGenome = patGenome
+  if (CHIP.NOT_VALIDATED.length) {
+    result.limits.push(`Read as ${CHIP.NAME}. This tool is proven on one chip; on this one, ${CHIP.NOT_VALIDATED.length} `
+      + `of its numbers and every accuracy figure are ${NOT_VALIDATED_TEXT}, and each bar printed says so.`)
+  }
   if (pat.absent) {
     result.noParent = true
     result.limits = result.limits.filter((l) => !l.startsWith('No markers where the parent is homozygous'))

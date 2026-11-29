@@ -36,7 +36,7 @@ import { EXAMPLE_CITATION, EXAMPLE_DENSITY } from './examples.ts'
 import { barIn, barsApplied, barValue, type Setup } from './bars.ts'
 import { withheldHeading, withheldRows } from './withheld.ts'
 import { methodsParagraph, type Methods } from './methods.ts'
-import { PROVEN_CHIP } from './platform.ts'
+import { CHIP } from './platform.ts'
 
 export const DISCLAIMER = 'Research use only. Parent of origin here is a statistical call from '
   + 'array genotypes and requires confirmation by an independent method in a qualified genetics '
@@ -111,7 +111,7 @@ export function reportMethods(input: Pick<ReportInput, 'files' | 'runArrays' | '
   const donor = input.files.find((f) => f.role === 'donor')
   const results = input.files.filter((f) => f.result)
   return methodsParagraph({
-    tool: input.tool, chip: PROVEN_CHIP,
+    tool: input.tool, chip: CHIP.NAME,
     builds: [...new Set(results.map((f) => f.profile?.build.build ?? 'undetermined'))],
     samples: results.length,
     father: donor ? (donor.inferred ? 'rebuilt' : 'measured')

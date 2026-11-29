@@ -342,9 +342,103 @@ const AXIOM_FIELDS = {
   },
   // The panel is this chip's own: its markers read it by their own ids, through no map.
   PANEL_ID_MAP: null as PanelIdMap | null,
+  /** The chip's name, as the run log and the report print it. */
+  NAME: PROVEN_CHIP as string,
+  /** Fields whose value was not measured on this chip: each surface printing one says so. */
+  NOT_VALIDATED: [] as readonly string[],
 }
 export const AXIOM = Object.freeze(AXIOM_FIELDS)
 export type ChipProfile = typeof AXIOM
+
+/** What a surface prints in place of, or beside, a number not measured on the run's chip. */
+export const NOT_VALIDATED_TEXT = 'not validated on this chip'
+/** Whether the run's chip measured this field. */
+export const validated = (field: keyof ChipProfile): boolean => !CHIP.NOT_VALIDATED.includes(field)
+
+export const CYTOSNP12_NAME = 'Illumina HumanCytoSNP-12 v2.1'
+
+/**
+ * Illumina HumanCytoSNP-12 v2.1, measured once on the open GSE60909 material (the 8 parents of
+ * PGD004, 006, 008 and 014 and their 21 day-4 blastomeres) by the measures M1 to M11 written in
+ * joy-tables/dev/ANY-CHIP-plan-item.md before they were run. Every field not set here is Axiom's
+ * value, named in NOT_VALIDATED, and printed as not validated on this chip; the accuracy tables are
+ * among them, since no validated set exists on this chip.
+ *
+ * The chip has no shipped marker map: its files are on NCBI36 and the map that places them on
+ * GRCh37 is an input file given to the harness or the command line, as is the id map to the panel.
+ */
+const CYTOSNP12_MEASURED = {
+  // M1, bulk heterozygosity of the 8 parents
+  BULK_HETEROZYGOSITY: 0.325,
+  // M2, heterozygosity cuts as the same share of bulk heterozygosity (r = 1.9334)
+  MAX_DIPLOID_HET: 0.483,
+  HAPLOID_MAX_HET: 0.203,
+  PB1_HET_MIN: 0.106,
+  HET_RATE_DIPLOID: 0.271,
+  TRIAGE_HET_DIPLOID: 0.329,
+  // M3, drop-out of the 21 cells against their parents
+  DEFAULT_DROPOUT: 0.727,
+  // M4, drop-in and genotype error at the parents' shared homozygotes
+  DROP_IN: 0.0087,
+  GENOTYPE_ERROR: 0,
+  // M5, the panel drop-in against the parents' drop-in
+  PANEL_DROPIN_SLOPE: 0.259,
+  PANEL_DROPIN_INTERCEPT: 0.0068,
+  // M7, M8, the intensity null on the two cells the paper reads euploid
+  Z_CHROMOSOME: 2.35,
+  Z_WINDOW: 3.66,
+  // M9, the sex cuts on the 4 men and 4 women
+  SEX_RATIO_MALE_MAX: 0.395,
+  SEX_RATIO_FEMALE_MIN: 0.663,
+  Y_CALL_MIN: 0.194,
+  Y_LRR_MIN: -2.08,
+  Y_BAF_ABSENT: 0.543,
+  Y_BAF_PRESENT: 0.741,
+  // M10, the lengths in markers at 12.927 placed autosomal markers per Mb
+  MIN_SEGMENT_MARKERS: 108,
+  BLOCK_MARKERS: 22,
+  LOH_SEGMENT_MARKERS: 27,
+  SEARCH_RADIUS: 135,
+  MIN_INTERVAL_MARKERS: 4,
+  // M11, the lowest call rate of the 8 parents
+  VENDOR_CALL_RATE: 0.868,
+}
+const STAGE_RUNGS = [0.305, 0.280, 0.244, 0.203]
+const CYTOSNP12_FIELDS: ChipProfile = {
+  ...AXIOM_FIELDS,
+  ...CYTOSNP12_MEASURED,
+  // M2 rungs and M3's blastomere drop-out; the other rungs' drop-outs are Axiom's
+  STAGE_BOUNDS: AXIOM_FIELDS.STAGE_BOUNDS.map((b, i) => ({
+    ...b, minHet: STAGE_RUNGS[i], ...(b.stage === 'blastomere' ? { dropout: CYTOSNP12_MEASURED.DEFAULT_DROPOUT } : {}),
+  })) as unknown as ChipProfile['STAGE_BOUNDS'],
+  NAME: CYTOSNP12_NAME,
+  NOT_VALIDATED: [
+    ...Object.keys(AXIOM_FIELDS).filter((k) => !(k in CYTOSNP12_MEASURED)
+      && !['PANEL_ID_MAP', 'NAME', 'NOT_VALIDATED', 'FOUNDER_PANEL_PATH'].includes(k)),
+  ],
+}
+
+/** The CytoSNP-12 v2.1 profile, reading the panel through the id map given with the run. */
+export const cytoSnp12 = (idMap: PanelIdMap): ChipProfile =>
+  Object.freeze({ ...CYTOSNP12_FIELDS, PANEL_ID_MAP: idMap })
+
+/**
+ * A chip's marker map: each of its markers, its GRCh37 place (null where none is known), and the
+ * place its own files give (GPL13829's NCBI36 one), against which a file's own position is checked.
+ */
+export type MarkerMap = ReadonlyMap<string, { chrom: string; pos: number; fileChrom: string; filePos: number } | null>
+
+/** `marker  chrom  pos  fileChrom  filePos` lines, `-` where not placed; `#` lines and the header are notes. */
+export function parseMarkerMap(text: string): MarkerMap {
+  const out = new Map<string, { chrom: string; pos: number; fileChrom: string; filePos: number } | null>()
+  for (const l of text.split('\n')) {
+    if (!l || l.startsWith('#') || l.startsWith('marker\t')) continue
+    const [m, c, p, fc, fp] = l.split('\t')
+    if (!m) continue
+    out.set(m, c === '-' || !c ? null : { chrom: c, pos: Number(p), fileChrom: fc ?? '', filePos: Number(fp) })
+  }
+  return out
+}
 
 /**
  * The profile of the run being read: the chip its arrays were recognised as. Every scoring module
@@ -427,7 +521,7 @@ export const norm = (c: string): string => c.trim().toLowerCase()
 export const matches = (cell: string, name: string): boolean =>
   cell === name || cell.endsWith(`.${name}`)
 
-export interface ChipTally { markers: number; known: number }
+export interface ChipTally { markers: number; known: number; mapped?: number }
 export const emptyChipTally = (): ChipTally => ({ markers: 0, known: 0 })
 type Known = ReadonlySet<string> | ReadonlyMap<string, unknown>
 
@@ -440,8 +534,11 @@ export function tallyChip(
   if (known.has(id)) t.known += 1
 }
 
+/** A second chip the run may be read as: its marker map and its profile. */
+export interface OtherChip { markers: MarkerMap; profile: ChipProfile }
+
 export type ChipCall =
-  | { proven: true; chip: string; knownShare: number }
+  | { proven: true; chip: string; knownShare: number; profile: ChipProfile }
   | { proven: false; knownShare: number; causes: string[]; text: string }
 
 const pct = (x: number) => `${(100 * x).toFixed(1)}%`
@@ -451,9 +548,13 @@ const int = (x: number) => x.toLocaleString('en-US')
  * The verdict for one file. `build` and `signals` only add causes to a refusal: on the proven chip
  * an unrecognised build or a missing column is named by the reader and the gates, not refused here.
  */
-export function recogniseChip(t: ChipTally, build: BuildCall, missing: string[] = []): ChipCall {
+export function recogniseChip(t: ChipTally, build: BuildCall, missing: string[] = [], other?: OtherChip): ChipCall {
   const knownShare = t.markers ? t.known / t.markers : 0
-  if (t.markers > 0 && knownShare >= KNOWN_SHARE_MIN) return { proven: true, chip: PROVEN_CHIP, knownShare }
+  if (t.markers > 0 && knownShare >= KNOWN_SHARE_MIN) return { proven: true, chip: PROVEN_CHIP, knownShare, profile: AXIOM }
+  // A chip given with its marker map is read when its map holds the file's markers and they are placed.
+  if (other && t.markers > 0 && (t.mapped ?? 0) / t.markers >= KNOWN_SHARE_MIN && build.build === 'GRCh37') {
+    return { proven: true, chip: other.profile.NAME, knownShare, profile: other.profile }
+  }
   const causes = [
     t.markers
       ? `the founder panel holds ${int(t.known)} of its ${int(t.markers)} autosomal markers (${pct(knownShare)}); `
@@ -500,10 +601,23 @@ export const unreadableText = (missing: string[]): string =>
 /** The proven-chip verdict for rows already parsed, as every reader that holds a whole file uses it. */
 export function recogniseRows(
   rows: Iterable<{ probesetId: string; chrom: string }>, build: BuildCall, missing: readonly string[], known: Known,
+  other?: OtherChip,
 ): ChipCall {
   const t = emptyChipTally()
-  for (const r of rows) tallyChip(t, r.probesetId, r.chrom, known)
-  return recogniseChip(t, build, [...missing])
+  t.mapped = 0
+  for (const r of rows) {
+    tallyChip(t, r.probesetId, r.chrom, known)
+    if (other && /^([1-9]|1\d|2[0-2])$/.test(r.chrom) && other.markers.has(r.probesetId)) t.mapped += 1
+  }
+  return recogniseChip(t, build, [...missing], other)
+}
+
+/** The refusal for a run whose arrays are not all one chip, or null. */
+export function mixedChips(chips: readonly { role: string; chip: string }[]): string | null {
+  const names = [...new Set(chips.map((c) => c.chip))]
+  if (names.length < 2) return null
+  return `Not scored: the run mixes two chips (${chips.map((c) => `${c.role} ${c.chip}`).join(', ')}). `
+    + 'Parents and cells are matched marker by marker, so every array of a run must be one chip.'
 }
 
 /**

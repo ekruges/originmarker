@@ -20,11 +20,16 @@
  * A line that is not a row is counted under the cause it was dropped for (`dropped`), so every line
  * after the header is a row or a named drop.
  *
+ * With a chip's marker map (platform.MarkerMap), a marker the map holds is placed where the map
+ * puts it on GRCh37, after the file's own place, where it gives one, is checked against the map's;
+ * a marker the map holds with no GRCh37 place, or whose file place differs, is a named drop. A
+ * marker the map does not hold is read as the file gives it. With no map nothing changes.
+ *
  * Self-check:  node src/reader.check.ts
  */
 import type { AB } from './informativity.ts'
 import { headerMap, parseRow, type ColumnMap, type ProbeRow } from './ingest.ts'
-import { missingColumn, missingSignals } from './platform.ts'
+import { missingColumn, missingSignals, type MarkerMap } from './platform.ts'
 
 export type Format = 'axiom' | 'final-report' | 'table' | 'vcf'
 
@@ -108,7 +113,10 @@ const col = (cells: string[], ...names: string[]) => {
   return -1
 }
 
-export function lineReader(): LineReader {
+export const NOT_PLACED = "no GRCh37 position in the chip's marker map"
+export const PLACE_DIFFERS = "the file's position differs from the chip's marker map"
+
+export function lineReader(markers?: MarkerMap): LineReader {
   let format: Format | null = null
   let map: ColumnMap | null = null
   let firstHeader = ''
@@ -141,8 +149,8 @@ export function lineReader(): LineReader {
       if (sample !== samples[0]) return drop('another sample')
       const pos = c.pos >= 0 ? num(f[c.pos]) : null
       if (!f[c.id]) return drop('no marker id')
-      if (c.chr < 0 || pos === null || !f[c.chr]) return drop('no chromosome or position')
-      return row(f[c.id], f[c.chr], pos, fromAlleles(f[c.a1] ?? '', f[c.a2] ?? ''),
+      if ((c.chr < 0 || pos === null || !f[c.chr]) && !markers?.has(f[c.id])) return drop('no chromosome or position')
+      return row(f[c.id], c.chr >= 0 ? f[c.chr] ?? '' : '', pos ?? NaN, fromAlleles(f[c.a1] ?? '', f[c.a2] ?? ''),
         `${f[c.a1] ?? ''}${f[c.a2] ?? ''}`, c.baf >= 0 ? num(f[c.baf]) : null,
         c.lrr >= 0 ? num(f[c.lrr]) : null, { quality: c.gc >= 0 ? num(f[c.gc]) : null })
     }
@@ -164,8 +172,8 @@ export function lineReader(): LineReader {
       const f = split(line, delim)
       const pos = num(f[at])
       if (!f[id]) return drop('no marker id')
-      if (pos === null || !f[chr]) return drop('no chromosome or position')
-      return row(f[id], f[chr], pos, fromGType(f[g] ?? ''), f[g] ?? '',
+      if ((pos === null || !f[chr]) && !markers?.has(f[id])) return drop('no chromosome or position')
+      return row(f[id], f[chr] ?? '', pos ?? NaN, fromGType(f[g] ?? ''), f[g] ?? '',
         baf >= 0 ? num(f[baf]) : null, lrr >= 0 ? num(f[lrr]) : null)
     }
     return true
@@ -193,12 +201,24 @@ export function lineReader(): LineReader {
     return true
   }
 
+  /** The row placed by the marker map, or a named drop. */
+  const place = (r: TableRow | null): TableRow | null => {
+    if (!r || !markers || !markers.has(r.probesetId)) return r
+    const m = markers.get(r.probesetId)
+    if (!m) return drop(NOT_PLACED)
+    const given = Number.isFinite(r.pos) && r.chrom !== ''
+    if (given && !(bare(r.chrom) === m.fileChrom && r.pos === m.filePos) && !(bare(r.chrom) === m.chrom && r.pos === m.pos)) {
+      return drop(PLACE_DIFFERS)
+    }
+    return { ...r, chrom: m.chrom, pos: m.pos }
+  }
+
   return {
     push(line: string): TableRow | null {
       if (format) {
-        if (format === 'axiom') return parseRow(line, map as ColumnMap)
+        if (format === 'axiom') return markers ? place(parseRow(line, map as ColumnMap)) : parseRow(line, map as ColumnMap)
         if (!line.trim()) return null
-        return parse(line)
+        return place(parse(line))
       }
       if (!line.trim()) return null
       if (line.startsWith('#CHROM')) {
@@ -224,7 +244,7 @@ export function lineReader(): LineReader {
     get missing() {
       if (format === 'axiom') return missingSignals(map as ColumnMap)
       return [
-        ...(placed ? [] : ['no chromosome or position column: a Final Report exported without Chr and Position is placed only by the marker map of a chip the tool is proven on']),
+        ...(placed || markers ? [] : ['no chromosome or position column: a Final Report exported without Chr and Position is placed only by the marker map of a chip the tool is proven on']),
         ...(has.lrr ? [] : [missingColumn('log2r')]), ...(has.baf ? [] : [missingColumn('baf')]),
       ]
     },
@@ -233,8 +253,8 @@ export function lineReader(): LineReader {
 }
 
 /** Every row of a file held as lines, through one reader. */
-export function readLines(lines: readonly string[]): { reader: LineReader; rows: TableRow[] } {
-  const reader = lineReader()
+export function readLines(lines: readonly string[], markers?: MarkerMap): { reader: LineReader; rows: TableRow[] } {
+  const reader = lineReader(markers)
   const rows: TableRow[] = []
   for (const l of lines) { const r = reader.push(l); if (r) rows.push(r) }
   return { reader, rows }

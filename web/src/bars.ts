@@ -65,6 +65,8 @@ export interface Bar {
   unit?: string
   need?: Need
   says: string
+  /** The run's chip did not measure the profile field this bar reads. */
+  notValidated?: true
 }
 
 const P: Need = { parent: 'any' }
@@ -396,19 +398,29 @@ export const PHYSICS: readonly string[] = [
   'timing.ts:SAME_BREAK_BP', 'partLost.ts:RESTATED_SHARE',
 ]
 
+/** The profile field a bar reads where its name is not the field's. */
+const FIELD_OF: Record<string, string> = {
+  MAX_HET_BAF_SD: 'HET_BAF_SD_MAX', BULK_MAX_BAF_SD: 'HET_BAF_SD_MAX', WRONG_HOMOZYGOTE_RATE: 'GENOTYPE_ERROR',
+}
+const unmeasured = (name: string): boolean => {
+  const field = FIELD_OF[name] ?? name
+  return field in platform.CHIP && !platform.validated(field as keyof platform.ChipProfile)
+}
+
 /** The bars with the values of the run's chip, read now. */
 const readBars = (): Bar[] => SPECS.map(([file, name, says, need, unit]) => {
   const value = MODULES[file]?.[name]
   if (typeof value !== 'number') throw new Error(`the registry: ${file} exports no number ${name}`)
-  return { file, name, value, says, ...(need ? { need } : {}), ...(unit ? { unit } : {}) }
+  return { file, name, value, says, ...(need ? { need } : {}), ...(unit ? { unit } : {}), ...(unmeasured(name) ? { notValidated: true as const } : {}) }
 })
 export const BARS: readonly Bar[] = readBars()
 
 /** A bar's value as every surface prints it. */
-export function barValue(b: Pick<Bar, 'value' | 'unit'>): string {
-  if (b.unit === 'bp') return `${+(b.value / 1e6).toPrecision(4)} Mb`
+export function barValue(b: Pick<Bar, 'value' | 'unit' | 'notValidated'>): string {
+  const note = b.notValidated ? ` (${platform.NOT_VALIDATED_TEXT})` : ''
+  if (b.unit === 'bp') return `${+(b.value / 1e6).toPrecision(4)} Mb${note}`
   const v = String(+b.value.toPrecision(4))
-  return b.unit === 'x' ? `${v}x` : b.unit ? `${v} ${b.unit}` : v
+  return `${b.unit === 'x' ? `${v}x` : b.unit ? `${v} ${b.unit}` : v}${note}`
 }
 
 export interface Setup {

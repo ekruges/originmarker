@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { BARS, NOT_BARS, PHYSICS, SAMPLE_SIZE, barValue, barsApplied, barIn } from './bars.ts'
-import { AXIOM, useChip } from './platform.ts'
+import { AXIOM, cytoSnp12, useChip, NOT_VALIDATED_TEXT } from './platform.ts'
 
 const dir = new URL('./', import.meta.url).pathname
 const closure = new Set<string>()
@@ -179,6 +179,39 @@ const key = (c: { file: string; name: string }) => `${c.file}:${c.name}`
     })
   }
   assert.deepEqual(once, [], `profile reads that do not follow the run's chip: ${once.join(', ')}`)
+}
+
+// ---------------------------------------------------------------- the second chip's profile
+// Every field it does not measure is named not validated, and only those; the run's constants read
+// it; a bar it did not measure prints so, a measured one does not, and on Axiom no bar does.
+{
+  const cyto = cytoSnp12(new Map())
+  assert.deepEqual(Object.keys(cyto).sort(), Object.keys(AXIOM).sort(), 'the same fields as the proven chip')
+  assert.equal(AXIOM.NOT_VALIDATED.length, 0)
+  const measured = Object.keys(AXIOM).filter((k) => (cyto as Record<string, unknown>)[k] !== (AXIOM as Record<string, unknown>)[k])
+  const structural = ['PANEL_ID_MAP', 'NAME', 'NOT_VALIDATED', 'FOUNDER_PANEL_PATH']
+  const unmeasured = Object.keys(AXIOM).filter((k) => !measured.includes(k) && !structural.includes(k))
+  assert.deepEqual([...cyto.NOT_VALIDATED].filter((k) => k !== 'STAGE_BOUNDS').sort(), unmeasured.sort(),
+    'every field holding the proven chip\'s value is named not validated')
+  assert.ok(cyto.NOT_VALIDATED.includes('STAGE_BOUNDS'), 'the rungs whose drop-outs are not measured are named')
+  for (const k of ['DELIVERED', 'SHIPPED_MAPS', 'F80_CHROMOSOME', 'VALIDATION_UNITS', 'SYSTEMATIC_ERROR_BOUND', 'ORIGIN_WITHOUT_CLASS']) {
+    assert.ok(cyto.NOT_VALIDATED.includes(k), `the accuracy table ${k} is not validated`)
+  }
+  const mods: Record<string, Record<string, unknown>> = {}
+  for (const f of ['segments.ts', 'stage.ts', 'sexing.ts', 'refine.ts']) mods[f] = await import(dir + f)
+  useChip(cyto)
+  try {
+    assert.equal(mods['segments.ts'].MIN_SEGMENT_MARKERS, cyto.MIN_SEGMENT_MARKERS)
+    assert.equal(mods['stage.ts'].HAPLOID_MAX_HET, cyto.HAPLOID_MAX_HET)
+    assert.equal(mods['sexing.ts'].Y_CALL_MIN, cyto.Y_CALL_MIN)
+    assert.equal(mods['refine.ts'].MIN_INTERVAL_MARKERS, cyto.MIN_INTERVAL_MARKERS)
+    const bars = barsApplied({ parents: 2, run: true, comparison: true })
+    const seg = bars.find((b) => b.name === 'MIN_SEGMENT_MARKERS')!
+    const lrt = bars.find((b) => b.name === 'SEGMENT_LRT')!
+    assert.ok(!seg.notValidated && !barValue(seg).includes(NOT_VALIDATED_TEXT), 'a measured bar prints its value')
+    assert.ok(lrt.notValidated && barValue(lrt).endsWith(`(${NOT_VALIDATED_TEXT})`), 'an unmeasured bar says so')
+  } finally { useChip(AXIOM) }
+  assert.ok(barsApplied({ parents: 2, run: true, comparison: true }).every((b) => !b.notValidated), 'on Axiom every bar is validated')
 }
 
 // ---------------------------------------------------------------- no value is written in the registry
