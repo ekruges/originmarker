@@ -84,7 +84,7 @@ export let EDGE_DROP = LR_DROP
  */
 export const SAME_GENOME_SHARE = 0.75
 /** Markers per block when the clustering is measured: under the shortest run reported. */
-export const BLOCK_MARKERS = 500
+export let BLOCK_MARKERS = CHIP.BLOCK_MARKERS
 /** Blocks needed before the clustering is read. */
 export const MIN_BLOCKS = 20
 /** Lowest `b` taken from a fit. A fitted intercept at or under zero is the fit's error. */
@@ -380,5 +380,6 @@ export function presentScore(
 onChip((p) => {
   OTHER_LRT = p.OTHER_LRT
   NOISE_FLOOR = p.NOISE_FLOOR
+  BLOCK_MARKERS = p.BLOCK_MARKERS
   EDGE_DROP = LR_DROP
 })

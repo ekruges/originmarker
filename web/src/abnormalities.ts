@@ -679,7 +679,7 @@ export const overlaps = (a: EventLocation, b: EventLocation): boolean =>
   a.chrom === b.chrom && a.startBp <= b.endBp && b.startBp <= a.endBp
 
 /** Markers per sliding window when copy-neutral LOH is scanned below chromosome scale. */
-export const LOH_SEGMENT_MARKERS = 600
+export let LOH_SEGMENT_MARKERS = CHIP.LOH_SEGMENT_MARKERS
 
 /**
  * Collapse the redundancy that overlapping windows and a whole-chromosome pass produce.
@@ -827,4 +827,5 @@ onChip((p) => {
   TRIPLOID_OCCUPANCY = p.TRIPLOID_OCCUPANCY
   DIPLOID_VACATED = p.DIPLOID_VACATED
   SAME_EMBRYO_AGREEMENT = p.SAME_EMBRYO_AGREEMENT
+  LOH_SEGMENT_MARKERS = p.LOH_SEGMENT_MARKERS
 })

@@ -396,17 +396,6 @@ export const PHYSICS: readonly string[] = [
   'timing.ts:SAME_BREAK_BP', 'partLost.ts:RESTATED_SHARE',
 ]
 
-/**
- * Named constants that are a length written as a count of markers (a segment floor, a block, a
- * window, a search radius), holding the proven chip's count until a measure of the file's own
- * density is shown to give that count on every array of the chip.
- */
-export const MEASURED_ON_ARRAY: readonly string[] = [
-  'segments.ts:MIN_SEGMENT_MARKERS', 'otherParentLoss.ts:BLOCK_MARKERS',
-  'abnormalities.ts:LOH_SEGMENT_MARKERS', 'refine.ts:SEARCH_RADIUS',
-  'refine.ts:MIN_INTERVAL_MARKERS',
-]
-
 /** The bars with the values of the run's chip, read now. */
 const readBars = (): Bar[] => SPECS.map(([file, name, says, need, unit]) => {
   const value = MODULES[file]?.[name]

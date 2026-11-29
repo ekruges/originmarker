@@ -318,6 +318,18 @@ const AXIOM_FIELDS = {
   NULL_FLOOR: 0.002,
   // read by otherParentLoss.ts
   NOISE_FLOOR: 0.005,
+  // lengths written as a count of markers: a measure of the file's own density (autosomal rows per
+  // Mb covered) does not give these counts on every Axiom array of the gate (ANY-CHIP step d), so
+  // they are this chip's counts
+  // read by segments.ts
+  MIN_SEGMENT_MARKERS: 2_400,
+  // read by otherParentLoss.ts
+  BLOCK_MARKERS: 500,
+  // read by abnormalities.ts
+  LOH_SEGMENT_MARKERS: 600,
+  // read by refine.ts
+  SEARCH_RADIUS: 3_000,
+  MIN_INTERVAL_MARKERS: 100,
   // read by dosageOrigin.ts
   VIF_CHROMOSOME: {
     bulk: 0.94, 'esc-single': 3.83, trophectoderm: 3.34, blastomere: 3.63,

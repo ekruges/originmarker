@@ -7,7 +7,7 @@
 // such constant. Each must be in bars.BARS or bars.NOT_BARS, and every entry must still exist.
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { BARS, NOT_BARS, PHYSICS, SAMPLE_SIZE, MEASURED_ON_ARRAY, barValue, barsApplied, barIn } from './bars.ts'
+import { BARS, NOT_BARS, PHYSICS, SAMPLE_SIZE, barValue, barsApplied, barIn } from './bars.ts'
 import { AXIOM, useChip } from './platform.ts'
 
 const dir = new URL('./', import.meta.url).pathname
@@ -75,23 +75,23 @@ const key = (c: { file: string; name: string }) => `${c.file}:${c.name}`
 // A number of the scoring code is one of three things. A fact about the chip it was measured on is
 // a field of the chip's profile (platform.ts) and the module's constant only names it. A number that
 // holds on any chip is in PHYSICS, or in SAMPLE_SIZE when it is the fewest values a statistic
-// reads. A length written as a count of markers is in MEASURED_ON_ARRAY. Nothing else is allowed.
+// reads. Nothing else is allowed.
 {
   const chip = found.filter((c) => CHIP.test(c.value))
   const literal = found.filter((c) => !CHIP.test(c.value))
-  const binned = new Set([...PHYSICS, ...SAMPLE_SIZE, ...MEASURED_ON_ARRAY])
+  const binned = new Set([...PHYSICS, ...SAMPLE_SIZE])
   const unbinned = literal.map(key).filter((k) => !binned.has(k))
   assert.deepEqual(unbinned, [], `named constants with no bin (physics, measured on the array, or a profile field): ${unbinned.join(', ')}`)
   const live = new Set(literal.map(key))
   const staleBin = [...binned].filter((k) => !live.has(k))
   assert.deepEqual(staleBin, [], `binned names that are not a literal constant of the scoring code: ${staleBin.join(', ')}`)
-  const all = [...PHYSICS, ...SAMPLE_SIZE, ...MEASURED_ON_ARRAY]
+  const all = [...PHYSICS, ...SAMPLE_SIZE]
   const both = all.filter((k, i) => all.indexOf(k) !== i)
   assert.deepEqual(both, [], `in two bins: ${both.join(', ')}`)
   const fields = new Set(Object.keys(AXIOM))
   const noField = chip.filter((c) => !fields.has(c.value.slice('CHIP.'.length))).map(key)
   assert.deepEqual(noField, [], `constants naming a profile field that does not exist: ${noField.join(', ')}`)
-  console.log(`${chip.length} constants read the profile, ${PHYSICS.length} physics, ${SAMPLE_SIZE.length} sample sizes, ${MEASURED_ON_ARRAY.length} lengths in markers`)
+  console.log(`${chip.length} constants read the profile, ${PHYSICS.length} physics, ${SAMPLE_SIZE.length} sample sizes`)
 }
 
 // ---------------------------------------------------------------- no profile value written bare in the scoring

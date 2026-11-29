@@ -62,7 +62,7 @@ import {
 import { refineEdges, SEARCH_RADIUS, LR_DROP } from './refine.ts'
 import { kthNumber } from './sortNumbers.ts'
 
-export const MIN_SEGMENT_MARKERS = 2_400
+export let MIN_SEGMENT_MARKERS = CHIP.MIN_SEGMENT_MARKERS
 
 /**
  * Absence rate below which a chromosome contributes nothing to the null.
@@ -717,6 +717,7 @@ export function scanCopyNumber(
 
 /** These constants follow the chip of the run: see platform.useChip. */
 onChip((p) => {
+  MIN_SEGMENT_MARKERS = p.MIN_SEGMENT_MARKERS
   NULL_FLOOR = p.NULL_FLOOR
   SEGMENT_LRT = p.SEGMENT_LRT
   SEGMENT_LRR_SHIFT = p.SEGMENT_LRR_SHIFT

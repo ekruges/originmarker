@@ -41,7 +41,7 @@ export let REFINE_CALL_FLOOR = CHIP.REFINE_CALL_FLOOR
 
 /** How far either side of the window edge to look. Beyond this the search costs more than the
  *  answer is worth, and about 2% of edges are mislocalised further out than any radius helps. */
-export const SEARCH_RADIUS = 3_000
+export let SEARCH_RADIUS = CHIP.SEARCH_RADIUS
 
 /**
  * Drop in the log-likelihood ratio that bounds the interval.
@@ -56,7 +56,7 @@ export let LR_DROP = CHIP.LR_DROP
 
 /** Below this, an interval would be claiming more precision than the data supports: the measured
  *  median interval is 151 markers and no method reached nominal coverage narrower than that. */
-export const MIN_INTERVAL_MARKERS = 100
+export let MIN_INTERVAL_MARKERS = CHIP.MIN_INTERVAL_MARKERS
 
 export interface RefinedEdge {
   /** Marker index of the best estimate. */
@@ -191,4 +191,6 @@ export function refineEdges(
 onChip((p) => {
   REFINE_CALL_FLOOR = p.REFINE_CALL_FLOOR
   LR_DROP = p.LR_DROP
+  SEARCH_RADIUS = p.SEARCH_RADIUS
+  MIN_INTERVAL_MARKERS = p.MIN_INTERVAL_MARKERS
 })
