@@ -20,6 +20,7 @@ import {
   BULK_MAX_BAF_SD, stageFacts, amplificationWord, hetSpread, HET_SPREAD_LOCALISED,
   stageDefaults,
 } from './stage.ts'
+import { AXIOM, cytoSnp12, useChip } from './platform.ts'
 
 const p = (hetRate: number, callRate = 0.95) => ({ hetRate, callRate })
 
@@ -527,6 +528,22 @@ console.log('stage.check.ts: ploidy is reported separately from the material')
     const b = inferStage({ ...p, dropIn: 0.27, information: 0.1 })
     assert.deepEqual(b, a, `an array under the ceiling is staged the same with the keys: ${JSON.stringify(p)}`)
   }
+}
+
+// --- a chip with no haploid material: under its diploid floor is not called haploid -----------
+{
+  const c = cytoSnp12(new Map())
+  useChip(c)
+  try {
+    const floor = c.HAPLOID_MAX_HET
+    const under = inferStage(p(floor - 0.005, 0.5))
+    assert.equal(under.stage, 'unknown')
+    assert.match(under.why, /under every diploid cell measured on this chip/)
+    assert.match(under.why, /a haploid reading is not validated on this chip/)
+    const at = inferStage(p(floor, 0.5))
+    assert.ok(at.stage === 'blastomere' && at.ploidy !== 'haploid', 'the lowest diploid cell reads diploid')
+    assert.equal(inferStage(p(c.BULK_HETEROZYGOSITY, 0.9)).stage, 'bulk')
+  } finally { useChip(AXIOM) }
 }
 
 console.log('stage.check.ts: over the ceiling, noise, a second genome and drop-in are told apart')

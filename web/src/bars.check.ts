@@ -191,9 +191,12 @@ const key = (c: { file: string; name: string }) => `${c.file}:${c.name}`
   const measured = Object.keys(AXIOM).filter((k) => (cyto as Record<string, unknown>)[k] !== (AXIOM as Record<string, unknown>)[k])
   const structural = ['PANEL_ID_MAP', 'NAME', 'NOT_VALIDATED', 'FOUNDER_PANEL_PATH']
   const unmeasured = Object.keys(AXIOM).filter((k) => !measured.includes(k) && !structural.includes(k))
-  assert.deepEqual([...cyto.NOT_VALIDATED].filter((k) => k !== 'STAGE_BOUNDS').sort(), unmeasured.sort(),
+  // Set on this chip but not validated: the rungs (three drop-outs are Axiom's), the haploid line (no
+  // haploid material) and the ceiling (no two-genome material).
+  const setNotValidated = ['STAGE_BOUNDS', 'HAPLOID_MAX_HET', 'MAX_DIPLOID_HET']
+  assert.deepEqual([...cyto.NOT_VALIDATED].filter((k) => !setNotValidated.includes(k)).sort(), unmeasured.sort(),
     'every field holding the proven chip\'s value is named not validated')
-  assert.ok(cyto.NOT_VALIDATED.includes('STAGE_BOUNDS'), 'the rungs whose drop-outs are not measured are named')
+  for (const k of setNotValidated) assert.ok(cyto.NOT_VALIDATED.includes(k) && measured.includes(k), `${k} is set and named`)
   for (const k of ['DELIVERED', 'SHIPPED_MAPS', 'F80_CHROMOSOME', 'VALIDATION_UNITS', 'SYSTEMATIC_ERROR_BOUND', 'ORIGIN_WITHOUT_CLASS']) {
     assert.ok(cyto.NOT_VALIDATED.includes(k), `the accuracy table ${k} is not validated`)
   }

@@ -359,8 +359,8 @@ export const CYTOSNP12_NAME = 'Illumina HumanCytoSNP-12 v2.1'
 
 /**
  * Illumina HumanCytoSNP-12 v2.1, measured once on the open GSE60909 material (the 8 parents of
- * PGD004, 006, 008 and 014 and their 21 day-4 blastomeres) by the measures M1 to M11 written in
- * joy-tables/dev/ANY-CHIP-plan-item.md before they were run. Every field not set here is Axiom's
+ * PGD004, 006, 008 and 014 and their 21 day-4 blastomeres) on marker map v2 by the measures written
+ * in joy-tables/dev/ANY-CHIP-plan-item.md before they were run. Every field not set here is Axiom's
  * value, named in NOT_VALIDATED, and printed as not validated on this chip; the accuracy tables are
  * among them, since no validated set exists on this chip.
  *
@@ -368,46 +368,47 @@ export const CYTOSNP12_NAME = 'Illumina HumanCytoSNP-12 v2.1'
  * GRCh37 is an input file given to the harness or the command line, as is the id map to the panel.
  */
 const CYTOSNP12_MEASURED = {
-  // M1, bulk heterozygosity of the 8 parents
-  BULK_HETEROZYGOSITY: 0.325,
-  // M2, heterozygosity cuts as the same share of bulk heterozygosity (r = 1.9334)
-  MAX_DIPLOID_HET: 0.483,
-  HAPLOID_MAX_HET: 0.203,
-  PB1_HET_MIN: 0.106,
-  HET_RATE_DIPLOID: 0.271,
-  TRIAGE_HET_DIPLOID: 0.329,
-  // M3, drop-out of the 21 cells against their parents
-  DEFAULT_DROPOUT: 0.727,
-  // M4, drop-in and genotype error at the parents' shared homozygotes
-  DROP_IN: 0.0087,
+  // V1, bulk heterozygosity of the 8 parents
+  BULK_HETEROZYGOSITY: 0.310,
+  // V4, the highest parent heterozygosity
+  MAX_DIPLOID_HET: 0.316,
+  // V5 (i), of the cells' called genotypes where the parents are opposite homozygotes, the share homozygous
+  DEFAULT_DROPOUT: 0.706,
+  // drop-in and genotype error at the parents' shared homozygotes
+  DROP_IN: 0.0147,
   GENOTYPE_ERROR: 0,
-  // M5, the panel drop-in against the parents' drop-in
-  PANEL_DROPIN_SLOPE: 0.259,
-  PANEL_DROPIN_INTERCEPT: 0.0068,
-  // M7, M8, the intensity null on the two cells the paper reads euploid
-  Z_CHROMOSOME: 2.35,
-  Z_WINDOW: 3.66,
-  // M9, the sex cuts on the 4 men and 4 women
-  SEX_RATIO_MALE_MAX: 0.395,
-  SEX_RATIO_FEMALE_MIN: 0.663,
-  Y_CALL_MIN: 0.194,
-  Y_LRR_MIN: -2.08,
-  Y_BAF_ABSENT: 0.543,
-  Y_BAF_PRESENT: 0.741,
-  // M10, the lengths in markers at 12.927 placed autosomal markers per Mb
-  MIN_SEGMENT_MARKERS: 108,
-  BLOCK_MARKERS: 22,
-  LOH_SEGMENT_MARKERS: 27,
-  SEARCH_RADIUS: 135,
-  MIN_INTERVAL_MARKERS: 4,
-  // M11, the lowest call rate of the 8 parents
-  VENDOR_CALL_RATE: 0.868,
+  // the panel drop-in against the parents' drop-in
+  PANEL_DROPIN_SLOPE: 0.269,
+  PANEL_DROPIN_INTERCEPT: 0.0052,
+  // the intensity null on the two cells the paper reads euploid
+  Z_CHROMOSOME: 2.52,
+  Z_WINDOW: 2.99,
+  // the sex cuts on the 4 men and 4 women
+  SEX_RATIO_MALE_MAX: 0.320,
+  SEX_RATIO_FEMALE_MIN: 0.564,
+  Y_CALL_MIN: 0.063,
+  Y_LRR_MIN: -1.576,
+  Y_BAF_ABSENT: 0.598,
+  Y_BAF_PRESENT: 0.664,
+  // the lengths in markers at 100.300 placed autosomal markers per Mb
+  MIN_SEGMENT_MARKERS: 836,
+  BLOCK_MARKERS: 174,
+  LOH_SEGMENT_MARKERS: 209,
+  SEARCH_RADIUS: 1_045,
+  MIN_INTERVAL_MARKERS: 35,
+  // the lowest call rate of the 8 parents
+  VENDOR_CALL_RATE: 0.795,
 }
-const STAGE_RUNGS = [0.305, 0.280, 0.244, 0.203]
+/** V2: the lowest parent (bulk; trophectoderm set to it, unreachable), the median cell, the lowest
+ *  cell (the diploid floor, the blastomere rung). */
+const STAGE_RUNGS = [0.303, 0.303, 0.086, 0.033]
+const DIPLOID_FLOOR = 0.033
 const CYTOSNP12_FIELDS: ChipProfile = {
   ...AXIOM_FIELDS,
   ...CYTOSNP12_MEASURED,
-  // M2 rungs and M3's blastomere drop-out; the other rungs' drop-outs are Axiom's
+  // The haploid line needs haploid material, which this chip has none of: it is set to the diploid
+  // floor and stays not validated, so a cell under it is read as under every diploid cell measured.
+  HAPLOID_MAX_HET: DIPLOID_FLOOR,
   STAGE_BOUNDS: AXIOM_FIELDS.STAGE_BOUNDS.map((b, i) => ({
     ...b, minHet: STAGE_RUNGS[i], ...(b.stage === 'blastomere' ? { dropout: CYTOSNP12_MEASURED.DEFAULT_DROPOUT } : {}),
   })) as unknown as ChipProfile['STAGE_BOUNDS'],
@@ -415,6 +416,8 @@ const CYTOSNP12_FIELDS: ChipProfile = {
   NOT_VALIDATED: [
     ...Object.keys(AXIOM_FIELDS).filter((k) => !(k in CYTOSNP12_MEASURED)
       && !['PANEL_ID_MAP', 'NAME', 'NOT_VALIDATED', 'FOUNDER_PANEL_PATH'].includes(k)),
+    // measured as the highest bulk adult, with no two-genome material to set a ceiling above it
+    'MAX_DIPLOID_HET',
   ],
 }
 

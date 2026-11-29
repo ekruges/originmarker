@@ -58,7 +58,7 @@
  * genomes no matter how few heterozygous calls survived, and that is the one path by which a
  * heavily dropped-out diploid was still being called haploid after the quality gate.
  */
-import { CHIP, onChip } from './platform.ts'
+import { CHIP, NOT_VALIDATED_TEXT, onChip, validated } from './platform.ts'
 import type { SampleProfile } from './ingest.ts'
 import { NO_INFORMATION_MIN } from './informationRatio.ts'
 import { BULK_HETEROZYGOSITY, DROP_IN } from './oneParentOrigin.ts'
@@ -523,7 +523,19 @@ export function inferStage(
   // DROP-IN CORRECTED HETEROZYGOSITY DOES NOT SEPARATE ONE COPY FROM TWO on this material: haploid
   // pronuclei read 0.002 to 0.014 with drop-in removed and diploid progeny from 0.015. So a corrected
   // array does not reach the haploid rung on heterozygosity; only the BAF band can call its ploidy.
-  if (h <= haploidMax && !bandSaysDiploid && dropInCorrected === undefined && alleles !== 'two genomes') {
+  // A CHIP WITH NO HAPLOID MATERIAL has no haploid line: its line is the lowest heterozygosity a
+  // known diploid cell shows there, and a cell under it is said to be under every diploid cell
+  // measured, never one genome.
+  const lineMeasured = validated('HAPLOID_MAX_HET')
+  if (!lineMeasured && h < haploidMax && !bandSaysDiploid && dropInCorrected === undefined && alleles !== 'two genomes') {
+    return {
+      stage: 'unknown', ploidy: 'unknown', dropout: CHIP.DEFAULT_DROPOUT, basis: 'none', templates: 'unknown',
+      markerFloor: 200, caveat: `a haploid reading is ${NOT_VALIDATED_TEXT}`,
+      why: `${(h * 100).toFixed(1)}% heterozygous is under every diploid cell measured on this chip `
+        + `(the lowest reads ${(haploidMax * 100).toFixed(1)}%); a haploid reading is ${NOT_VALIDATED_TEXT}`,
+    }
+  }
+  if (lineMeasured && h <= haploidMax && !bandSaysDiploid && dropInCorrected === undefined && alleles !== 'two genomes') {
     // PB2, pronuclei and sperm carry one chromatid and are homozygous throughout. A FIRST polar
     // body carries a dyad and is genuinely heterozygous distal to each crossover, expected h about
     // 0.074, so the two are distinguished by where in the band the sample sits rather than lumped.
@@ -570,7 +582,7 @@ export function inferStage(
     && (profile.dropIn as number) > 0 && (profile.dropIn as number) < 1) {
     const d = profile.dropIn as number
     const hc = Math.max(0, (h - d) / (1 - d))
-    if (hc <= haploidMax) {
+    if (lineMeasured && hc <= haploidMax) {
       return {
         stage: 'haploid', ploidy: 'haploid', dropout: CHIP.HAPLOID_DROPOUT, basis: 'stage-default',
         templates: '1 chromatid', markerFloor: 200,
