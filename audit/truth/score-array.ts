@@ -12,10 +12,13 @@ import {
   finishProfile,
 } from '../../web/src/ingest.ts'
 import { noParent, emptyParent, collectParentRow, finishParent, emptyCollected, collectRow, scoreSample } from '../../web/src/scoreSample.ts'
-import { parsePanel, panelThrough, FOUNDER_PANEL_PATH, emptySameHom, addSameHom } from '../../web/src/answerKeys.ts'
+import { parsePanel, panelThrough, parseIdMap, FOUNDER_PANEL_PATH, emptySameHom, addSameHom } from '../../web/src/answerKeys.ts'
 import { parseInferredBanner, MARK_BYTES } from '../../web/src/inferredArray.ts'
 import { emptyHomTally, addHomozygous } from '../../web/src/informationRatio.ts'
-import { AXIOM, unreadableLines, missingRequired, recogniseRows } from '../../web/src/platform.ts'
+import {
+  AXIOM, unreadableLines, missingRequired, recogniseRows, parseMarkerMap, cytoSnp12, mixedChips, useChip,
+  type ChipProfile, type OtherChip,
+} from '../../web/src/platform.ts'
 import { readLines, manySamples } from '../../web/src/reader.ts'
 import { sexCall } from '../../web/src/sexing.ts'
 import { classify } from '../../web/src/parentage.ts'
@@ -23,15 +26,41 @@ import { classify } from '../../web/src/parentage.ts'
 export const text = (p: string) => { const raw = readFileSync(p); return (p.endsWith('.gz') ? gunzipSync(raw) : raw).toString('utf8') }
 export function rows(path: string): any[] {
   const lines = text(path).split('\n')
-  const { reader, rows: o } = readLines(lines)
-  if (!reader.format) throw new ChipRefused(path, { text: unreadableLines(lines, panel.freqB),
+  const { reader, rows: o } = readLines(lines, other?.markers)
+  if (!reader.format) throw new ChipRefused(path, { text: unreadableLines(lines, axiomPanel.freqB),
     causes: missingRequired(reader.firstHeader) })
   const many = manySamples(reader)
   if (many) throw new ChipRefused(path, { text: many, causes: [many] })
   checkChip(path, o, reader.missing)
   return o
 }
-export const panel = panelThrough(parsePanel(text(new URL(`../../web/public/${FOUNDER_PANEL_PATH}`, import.meta.url).pathname)), AXIOM.PANEL_ID_MAP)
+const rawPanel = parsePanel(text(new URL(`../../web/public/${FOUNDER_PANEL_PATH}`, import.meta.url).pathname))
+const axiomPanel = panelThrough(rawPanel, AXIOM.PANEL_ID_MAP)
+/** The panel as the run's chip reads it. */
+export let panel = axiomPanel
+const panels = new Map<ChipProfile, typeof panel>([[AXIOM, axiomPanel]])
+
+/**
+ * A second chip for this run, from its two input files: the marker map that places its markers on
+ * GRCh37 and the id map that joins them to the panel. With none, every array reads as before.
+ */
+let other: OtherChip | undefined
+export function useMaps(markerMap: string, idMap: string): void {
+  other = { markers: parseMarkerMap(text(markerMap)), profile: cytoSnp12(parseIdMap(text(idMap))) }
+}
+const chipOfPath = new Map<string, ChipProfile>()
+/** Every array of a run read as one chip, or the run refused with the cause; the run's chip set. */
+export function runChip(paths: readonly (string | undefined)[]): void {
+  if (!other) return
+  const ps = paths.filter((p): p is string => !!p && p !== '-')
+  for (const p of ps) if (!chipOfPath.has(p)) rows(p)
+  const mixed = mixedChips(ps.map((p) => ({ role: p.split('/').pop()!, chip: chipOfPath.get(p)!.NAME })))
+  if (mixed) throw new ChipRefused(ps[0], { text: mixed, causes: [mixed] })
+  const profile = chipOfPath.get(ps[0])!
+  useChip(profile)
+  if (!panels.has(profile)) panels.set(profile, panelThrough(rawPanel, profile.PANEL_ID_MAP))
+  panel = panels.get(profile)!
+}
 export class ChipRefused extends Error {
   file: string; call: any
   constructor(file: string, call: any) { super(call.text); this.file = file; this.call = call }
@@ -40,8 +69,9 @@ export class ChipRefused extends Error {
 function checkChip(path: string, rs: any[], missing: readonly string[]) {
   const b = emptyBuildSums()
   for (const r of rs) accumulateBuild(r, b)
-  const call = recogniseRows(rs, buildVerdict(b), missing, panel.freqB)
+  const call = recogniseRows(rs, buildVerdict(b), missing, axiomPanel.freqB, other)
   if (!call.proven) throw new ChipRefused(path, call)
+  chipOfPath.set(path, call.profile)
 }
 const parents = new Map<string, any>()
 export function parentIndex(path: string) {
@@ -93,6 +123,7 @@ export const chromOf = { get: (id: string) => { const i = probeIndex.get(id); re
 
 /** One array read and collected as the page collects it, short of scoring. */
 export function collectArray(id: string, path: string, parentPath: string, otherPath: string | undefined) {
+  runChip([path, parentPath, otherPath])
   const pat = parentIndex(parentPath)
   const mat = otherPath ? parentIndex(otherPath) : null
   const acc = emptyCollected(pat, mat, panel as never)

@@ -230,7 +230,7 @@ function readRows(path: string) {
 function readArray(path: string) {
   const raw = readFileSync(path)
   const lines = (path.endsWith('.gz') ? gunzipSync(raw) : raw).toString('utf8').split('\n')
-  const { reader: rd, rows } = reader.readLines(lines)
+  const { reader: rd, rows } = reader.readLines(lines, otherChip()?.markers)
   if (!rd.format) die(`${path}: ${platform.unreadableLines(lines, shippedKnown())}`)
   const many = reader.manySamples(rd)
   if (many) die(`${path}: ${many}`)
@@ -262,8 +262,28 @@ function founderPanel(): Map<string, 'AA' | 'BB'> | null {
   const path = args.flags.get('panel') ?? join(dirname(W.replace(/\/$/, '')), 'public', answerKeys.FOUNDER_PANEL_PATH)
   if (!existsSync(path)) return (panelCache = null)
   const raw = readFileSync(path)
-  return (panelCache = answerKeys.parsePanel((path.endsWith('.gz') ? gunzipSync(raw) : raw).toString('utf8')))
+  return (panelCache = answerKeys.panelThrough(answerKeys.parsePanel((path.endsWith('.gz') ? gunzipSync(raw) : raw).toString('utf8')),
+    platform.CHIP.PANEL_ID_MAP))
 }
+
+/**
+ * A second chip, given as two input files: `--marker-map F` (its markers placed on GRCh37) and
+ * `--id-map F` (its markers joined to the founder panel). Neither is shipped. With both, a file
+ * whose markers the map holds is read as that chip with its profile (platform.cytoSnp12); with
+ * neither, nothing changes.
+ */
+let otherCache: platform.OtherChip | null | undefined
+function otherChip(): platform.OtherChip | null {
+  if (otherCache !== undefined) return otherCache
+  const m = args.flags.get('marker-map'), i = args.flags.get('id-map')
+  if (!m && !i) return (otherCache = null)
+  if (!m || !i) die('--marker-map and --id-map are given together')
+  return (otherCache = {
+    markers: platform.parseMarkerMap(readFileSync(m!, 'utf8')),
+    profile: platform.cytoSnp12(answerKeys.parseIdMap(readFileSync(i!, 'utf8'))),
+  })
+}
+const chipOf: { role: string; chip: string }[] = []
 
 /**
  * The marker ids the proven chip is recognised by: those of the frequency panel `--panel` names,
@@ -287,8 +307,12 @@ function provenChip(path: string, rows: { probesetId: string; chrom: string; pos
   if (!known) { process.stderr.write(`${path}: the founder panel is not on disk, so the chip is not checked\n`); return }
   const builds = ingest.emptyBuildSums()
   for (const r of rows) ingest.accumulateBuild(r as never, builds as never)
-  const call = platform.recogniseRows(rows, ingest.buildVerdict(builds as never), missing, known)
+  const call = platform.recogniseRows(rows, ingest.buildVerdict(builds as never), missing, known, otherChip() ?? undefined)
   if (!call.proven) die(`${path}: ${call.text}`)
+  chipOf.push({ role: basename(path), chip: call.chip })
+  const mixed = platform.mixedChips(chipOf)
+  if (mixed) die(mixed)
+  if (call.profile !== platform.CHIP) { platform.useChip(call.profile); panelCache = undefined }
 }
 
 /** The parent, through the accumulator the browser fills. Read once and reused across a cohort. */
@@ -1062,6 +1086,8 @@ Common flags
   --role paternal|maternal     which parent the loaded array is
   --region chr6:39302-294904   score one interval instead of the detected ones
   --out FILE            write the result, or the reconstructed array, to a file
+  --marker-map F --id-map F    read a second chip: its marker map on GRCh37 and its id map
+                        to the founder panel (Illumina HumanCytoSNP-12 v2.1)
 
 Every constant in \`om constants\` is a flag on the command that uses it. The browser tool at
 originmarker.app infers all of them and offers no knobs, on purpose. This does the opposite.

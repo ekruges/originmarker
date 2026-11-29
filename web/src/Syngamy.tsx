@@ -7,7 +7,7 @@ import {
 import { loadFounderPanel } from './answerKeys'
 import {
   emptyChipTally, idAt, idColumn, missingRequired, PANEL_UNREADABLE, recogniseChip,
-  tallyChip, unreadableRefusal,
+  tallyChip, unreadableRefusal, useChip,
 } from './platform'
 import { FORMAT_NAME, lineReader, manySamples } from './reader'
 import { syngamyTable, tableSampleOf } from './syngamyTable'
@@ -280,6 +280,7 @@ async function profileFile(
   }
   const call = recogniseChip(chip, profile.build, [...reader.missing])
   if (!call.proven) throw new Error(call.text)
+  useChip(call.profile)
   const g = gates(profile, inferred, role)
   log('PARSE', `${int(n)} markers, ${byChrom.size} chromosomes`)
   log('CALL', `call ${pct(profile.callRate, 1)}, het ${pct(profile.hetRate, 1)}, `

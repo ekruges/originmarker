@@ -11,7 +11,7 @@ import {
 import { loadFounderPanel } from './answerKeys'
 import {
   emptyChipTally, idAt, idColumn, missingRequired, PANEL_UNREADABLE, recogniseChip,
-  tallyChip, unreadableRefusal,
+  tallyChip, unreadableRefusal, useChip,
 } from './platform'
 import { lineReader, manySamples } from './reader'
 import {
@@ -157,6 +157,7 @@ async function chipRefusal(file: File): Promise<string | null> {
   const many = manySamples(reader)
   if (many) return many
   const call = recogniseChip(chip, buildVerdict(builds), [...reader.missing])
+  if (call.proven) useChip(call.profile)
   return call.proven ? null : call.text
 }
 
