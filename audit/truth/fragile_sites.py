@@ -3,8 +3,11 @@
 The rule is written in joy-tables/dev/FRAGILE-SITES-plan-item.md (sections 2 to 4) and follows the
 owner's decision D9. In short:
   break      a printed start or end of a non-whole gain or loss piece on the result card, not within
-             0.5 Mb of the chip's first or last marker on its chromosome, and not the centromere-side
-             edge of an arm call (no chip marker between it and the hg19 acen band)
+             0.5 Mb of the chip's first or last marker on its chromosome, not the centromere-side
+             edge of an arm call (no chip marker between it and the hg19 acen band), and not an edge
+             that was not placed: a piece printed on its scan window (the card piece's `placed`
+             false, or, on records older than that field, a piece on the scan's window lattice read
+             from the array by audit/truth/window_pieces.ts and passed with --unplaced)
   at a site  start <= printed coordinate <= end
   guide      a break within 1 Mb of a guide site is left out and counted apart
   embryo     breaks of one embryo on one chromosome within 1 Mb of each other are one break; the
@@ -14,8 +17,9 @@ owner's decision D9. In short:
              10,000 rounds; one-sided share (1 + rounds >= observed) / (rounds + 1)
 Prints counts and positions, never a sample name.
 
-Run: python3 -I audit/truth/fragile_sites.py <records dir> <np list> <lab list> <h list> <chip probes>
-       <truth.tsv> <embryo-lab.tsv> <guides-s1.tsv> <cytoband.tsv> <catalogue.tsv>...
+Run: python3 -I audit/truth/fragile_sites.py [--unplaced <window pieces jsonl>] <records dir> <np list>
+       <lab list> <h list> <chip probes> <truth.tsv> <embryo-lab.tsv> <guides-s1.tsv> <cytoband.tsv>
+       <catalogue.tsv>...
 With no arguments it runs its own known-answer checks.
 """
 import bisect
@@ -158,8 +162,26 @@ def list_lines(path):
     return out
 
 
-def main(rec_dir, np_list, lab_list, h_list, chip, truth, emb_lab, guides_s1, cyto, *cats):
+def list_paths(path):
+    return {(p[0], p[3]): p[1] for p in (line.rstrip('\n').split('\t') for line in open(path)) if len(p) >= 4}
+
+
+def window_pieces(path):
+    """(array path, chrom, start, end) of every piece the lattice reading puts on the scan window."""
+    out = set()
+    for line in open(path):
+        if line.startswith('{'):
+            r = json.loads(line)
+            for c, s, e, on, *_ in r.get('r', []):
+                if on:
+                    out.add((r['path'], str(c), s, e))
+    return out
+
+
+def main(rec_dir, np_list, lab_list, h_list, chip, truth, emb_lab, guides_s1, cyto, *cats, unplaced=None):
     pos_of = chip_markers(chip)
+    window = window_pieces(unplaced) if unplaced else set()
+    paths = {'np': list_paths(np_list), 'lab': list_paths(lab_list), 'h': list_paths(h_list)}
     cen = acen(cyto)
     order = {'np': list_lines(np_list), 'lab': list_lines(lab_list), 'h': list_lines(h_list)}
     rank = {'np': 0, 'lab': 1, 'h': 2}
@@ -209,6 +231,9 @@ def main(rec_dir, np_list, lab_list, h_list, chip, truth, emb_lab, guides_s1, cy
                 if p['kind'] not in PIECE_KINDS or c not in pos_of:
                     seen[f'pieces of kind {p["kind"]} on chr{c} left out'] += 1
                     continue
+                if p.get('placed') is False or (paths[setup][(rid, tag)], c, p['start'], p['end']) in window:
+                    seen['edges not a break: not placed (a piece printed on its scan window)'] += 2
+                    continue
                 pos = pos_of[c]
                 k = int(np.searchsorted(pos, p['end'], 'right') - np.searchsorted(pos, p['start'], 'left'))
                 for side, x in (('start', p['start']), ('end', p['end'])):
@@ -248,7 +273,8 @@ def main(rec_dir, np_list, lab_list, h_list, chip, truth, emb_lab, guides_s1, cy
     P = print
     P('FRAGILE SITES: printed breaks on the open rows against two catalogues (plan 3.4b, decision D9)')
     P('Rule: joy-tables/dev/FRAGILE-SITES-plan-item.md, sections 2 to 4, written before this run.')
-    P('Records: 6.27.1, tesla:/root/om-fastgate/S17/rec (np 330, lab 271, h 252 rows). Run once.')
+    P(f'Records: {rec_dir} (np 330, lab 271, h 252 rows). Run once.'
+      + (f' Unplaced edges left out by the lattice reading {unplaced}.' if unplaced else ''))
     P(f'Chip markers: {sum(len(v) for v in pos_of.values())} on chr1-22 and X. Seed {SEED}, {ROUNDS} rounds.')
     P(f'Guide sites: {n_s1} of the lab\'s Table S1 (hg19) and {n_jer} published on-target or off-target '
       f'break intervals of Jerabek 2026; a break within {GUIDE_BP / 1e6:g} Mb is left out.\n')
@@ -363,5 +389,7 @@ def demo():
 if __name__ == '__main__':
     if len(sys.argv) == 1:
         demo()
+    elif sys.argv[1] == '--unplaced':
+        main(*sys.argv[3:], unplaced=sys.argv[2])
     else:
         main(*sys.argv[1:])

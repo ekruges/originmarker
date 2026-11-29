@@ -85,7 +85,7 @@ export function shownSex(
   if (said) return said.word
   if (m && !m.diploid) {
     return m.haploid ? 'not read: staged haploid, one sex chromosome is its normal complement'
-      : 'not read: two copies of the autosomes not shown'
+      : 'not read: the array does not show two copies of the autosomes'
   }
   if (!sc || sex === 'ambiguous') return sex
   if (sc.yBearing === null) return `not read: ${sc.yWhy ?? 'chrY was not read'}`

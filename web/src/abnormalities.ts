@@ -422,6 +422,12 @@ export function detectUpd(
     backgroundHet?: number
     /** Whether the file carries intensity. `false` reports each run as loss-or-isodisomy. */
     intensity?: boolean
+    /** No parental array loaded: the run is named by what was measured, since a stretch the two
+     *  parents share by descent reads the same and only a parent's array tells the two apart. */
+    noParent?: boolean
+    /** The array does not show two copies of its autosomes (staged haploid, or its genome count not
+     *  read): no sentence says two copies or the same homologue. */
+    copiesNotShown?: boolean
   } = {},
 ): Finding[] {
   // A UNIPARENTAL GENOME IS HOMOZYGOUS END TO END BY CONSTRUCTION, so every long run in it is the
@@ -460,10 +466,20 @@ export function detectUpd(
       evidence: `a homozygous run of ${mb} Mb over ${r.markers} markers, heterozygosity `
         + `${(100 * r.hets / r.markers).toFixed(1)}% against this array's own ${(100 * bg).toFixed(1)}%, `
         + `past the ${minMb} Mb at which such runs are worth reporting. `
-        + `${blind ? 'Where two copies are present this' : 'This'} is ISOdisomy: the two copies are `
-        + `the same homologue. Heterodisomy leaves heterozygosity normal and is invisible here, and `
-        + `${(100 * UPD_NO_STRETCH_RATE).toFixed(0)}% of confirmed uniparental disomy carries no `
-        + 'significant run at all, so the absence of one is not the absence of disomy',
+        + (opts.copiesNotShown
+          ? 'This array does not show two copies of its autosomes, and one copy reads homozygous end '
+            + 'to end as well, so how many copies this stretch holds is not read here'
+          : opts.noParent
+          ? 'A stretch with no heterozygous calls at the level of two copies is consistent with both '
+            + 'copies from one parent; it also arises where the two parents share the stretch by '
+            + 'descent, and only a parent\'s array tells the two apart. Heterodisomy leaves '
+            + `heterozygosity normal and is invisible here, and ${(100 * UPD_NO_STRETCH_RATE).toFixed(0)}% `
+            + 'of confirmed uniparental disomy carries no significant run at all, so the absence of '
+            + 'one is not the absence of disomy'
+          : `${blind ? 'Where two copies are present this' : 'This'} is ISOdisomy: the two copies are `
+            + `the same homologue. Heterodisomy leaves heterozygosity normal and is invisible here, and `
+            + `${(100 * UPD_NO_STRETCH_RATE).toFixed(0)}% of confirmed uniparental disomy carries no `
+            + 'significant run at all, so the absence of one is not the absence of disomy'),
       flag: flags.length ? flags.join('. ') : undefined,
     }
   })

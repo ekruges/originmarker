@@ -28,6 +28,8 @@ const samples = process.argv.slice(2).flatMap((f) => readFileSync(f, 'utf8').spl
       pieces: g.pieces.map((p: any) => ({
         kind: p.kind, startBp: p.start, endBp: p.end, mechanism: p.mechanism,
         mechanismStretches: p.stretches?.map((m: string) => ({ mechanism: m })),
+        // A loss on a chromosome the record marks as having no DNA signal, as the card reads it.
+        noSignal: (r.chroms ?? []).some((c: any) => c.chrom === g.chrom && c.noSignal) || undefined,
       })),
     })),
     once: Array(r.card.once).fill(null),

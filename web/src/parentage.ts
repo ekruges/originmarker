@@ -1024,6 +1024,8 @@ export interface ParentageResult {
     why: string
     /** The change's stretches, each read once for the embryo; more than one word where they differ. */
     stretches: import('./timing.ts').Stretch[]
+    /** False on a piece printed on its scan window. */
+    placed?: boolean
   }[]
   /**
    * Whether the parental array matched the role it was declared under. See parentSanity.ts: a
@@ -1307,16 +1309,17 @@ export function classify(
       `Drop-in of ${pct(opts.dropIn as number, 1)}, at markers where this array cannot be `
       + 'heterozygous, puts heterozygous calls in the band by itself, at or over the '
       + `${pct(HET_BAND_EXCESS, 0)} excess that separates one parental contribution from two. `
-      + 'Zygosity is not read from the band here. The presence or absence of this parent\'s '
-      + 'contribution is unaffected: that is Mendelian and does not rest on heterozygous calls.',
+      + 'Zygosity is not read from the band here.'
+      + (t.noParent ? '' : ' The presence or absence of this parent\'s contribution is unaffected: that is '
+        + 'Mendelian and does not rest on heterozygous calls.'),
     )
   } else if (!hetUsable) {
     limits.push(
       `Call rate ${pct(callRate, 1)} is below ${pct(CALL_RATE_FLOOR, 0)}, where erroneous `
       + 'heterozygous calls become common. Zygosity is read from the heterozygous band, so it is '
-      + 'not reported here and the genome cannot be separated into uniparental or biparental. '
-      + 'The presence or absence of this parent\'s contribution is unaffected: that is Mendelian '
-      + 'and does not rest on heterozygous calls.',
+      + 'not reported here and the genome cannot be separated into uniparental or biparental.'
+      + (t.noParent ? '' : ' The presence or absence of this parent\'s contribution is unaffected: that is '
+        + 'Mendelian and does not rest on heterozygous calls.'),
     )
   } else if (Number.isFinite(hetBand) && homBand > 0) {
     // Against this array's own homozygous clusters, never against a flat level: B_hom sets where

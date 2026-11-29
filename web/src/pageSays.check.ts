@@ -5,7 +5,10 @@ import { readFileSync } from 'node:fs'
 import {
   callTitle, changeList, changesText, COUNTED, defectsForResult, disturbedText, figureTitle, headlineOf, kindOf, MEASURED, pairText, pdfCells, readAgainst, rowLine,
   saidOf, spanMb, whereText, whoseText, WORD, type HeadInput,
+  NO_SIGNAL_SAYS, partGainsUnreadSays, reportOf, chromCells,
 } from './pageSays.ts'
+import { headline as defectHeadline } from './defects.ts'
+import { syngamyTable, tableSampleOf } from './syngamyTable.ts'
 import { KIND_WORD, withMechanism, type Defect } from './defects.ts'
 
 const root = new URL('../../audit/truth/', import.meta.url)
@@ -111,7 +114,7 @@ const cellA: Defect[] = [
     { who: 'mother', check: 'carries', present: 19, read: 22, absent: false }] }, changesText(l))
   assert.equal(head.line, "Both parents' genomes are in this cell. 3 changes found on chromosomes 1 to 22; 1 more stretch seen once, not confirmed.")
   assert.equal(figureTitle(head, l, { failed: false, zygosity: 'diploid', cls: 'x', loaded: [] }),
-    "Both parents' copies are present on every chromosome, except three stretches.")
+    "Both parents' copies are present on every chromosome, except three stretches and one stretch seen once.")
   // One set of coordinates: the card line, the PDF cells and the figure all print the pieces' own.
   const six = l.counted.find((g) => g.chrom === '6')!
   assert.equal(whereText(six), 'chr6 71.1-107.0, 107.0-163.8 Mb')
@@ -297,23 +300,28 @@ const cellA: Defect[] = [
     gains: [{ where: 'chr7', called: true, origin: 'maternal', why: 'w' }],
     losses: [{ where: 'chr16 0.1-36.6Mb', called: false, origin: 'not determinable', why: 'w' }],
   }) as never
-  const seen = changeLogLines(r([{ claim: 'sample', gate: 'integrity.uninterpretable' }]), 'S', 'paternal').map((x) => x[1])
+  const seen = changeLogLines(r([{ claim: 'sample', gate: 'integrity.uninterpretable' }]), 'S').map((x) => x[1])
   assert.deepEqual(seen, ['chr7: higher than the rest of this array. Not reported: this sample is not reportable.',
     'chr16 0.1-36.6Mb: lower than the rest of this array. Not reported: this sample is not reportable.'])
   for (const l of seen) assert.ok(!/copy missing|extra copy|maternal|paternal|not determinable/.test(l), l)
-  const shown = changeLogLines(r([]), 'S', 'paternal').map((x) => x[1])
-  assert.equal(shown[1], 'loss chr16 0.1-36.6Mb: not determinable copy missing. w')
+  const shown = changeLogLines(r([]), 'S').map((x) => x[1])
+  assert.equal(shown[1], 'loss chr16 0.1-36.6Mb: parent not named. W')
+  // A chromosome with no DNA signal says so in the log, as on the card, and names no copy missing.
+  const nosig = changeLogLines({ ...(r([]) as object), losses: [{ where: 'chr5', called: false, origin: 'not determinable', why: 'w' }],
+    chroms: [{ chrom: '5', aneuploidy: 'loss', noSignal: true }] } as never, 'S', 'paternal').map((x) => x[1])
+  assert.equal(nosig[1], `chr5: ${NO_SIGNAL_SAYS}.`)
   // The origin channel's lines, one interval and several for one reason, go the same way.
   const calls = (refusals: unknown[]) => ({ ...(r(refusals) as object), gains: [], losses: [], dosageCalls: [
     { where: 'chr1 0.1-20.0Mb', cls: 'copy-loss', verdict: 'not-evaluable', why: 'too few markers' },
     { where: 'chr1 30.0-60.0Mb', cls: 'copy-loss', verdict: 'not-evaluable', why: 'too few markers' },
     { where: 'chr1 70.0-90.0Mb', cls: 'copy-loss', verdict: 'not-evaluable', why: 'too few markers' },
     { where: 'chr2 1.0-9.0Mb', cls: 'copy-gain', verdict: 'loaded-parent', why: 'the father' }] }) as never
-  const off = changeLogLines(calls([{ claim: 'sample', gate: 'integrity.uninterpretable' }]), 'S', 'paternal').map((x) => x[1])
+  const off = changeLogLines(calls([{ claim: 'sample', gate: 'integrity.uninterpretable' }]), 'S').map((x) => x[1])
   assert.deepEqual(off, ['4 intervals, on chr1, chr2: origin not read: the sample is not reportable'])
-  const on = changeLogLines(calls([]), 'S', 'paternal').map((x) => x[1])
-  assert.deepEqual(on, ['copy-gain origin chr2 1.0-9.0Mb: the father',
-    '3 copy-loss intervals not evaluable for the same reason, on chr1: too few markers'])
+  const on = changeLogLines(calls([]), 'S').map((x) => x[1])
+  assert.deepEqual(on, ['origin (extra copy) chr2 1.0-9.0Mb: the father',
+    '3 intervals (copy lost) not evaluable for the same reason, on chr1: too few markers'])
+  for (const l of on) assert.ok(!/\b[a-z]+-[a-z]+(-[a-z]+)* (origin|intervals)\b/.test(l), `a code name in the run log: ${l}`)
 }
 
 // ---------------------------------------------------------------- a whole call withdrawn after its note was written
@@ -323,7 +331,7 @@ const cellA: Defect[] = [
     note: "LOST: this chromosome calls at 50% of the genome's median rate" }
   const rows = [{ chrom: '17', kind: 'copy-loss', startBp: 6157, endBp: 52_598_275 },
     { chrom: '17', kind: 'copy-gain', startBp: 52_618_539, endBp: 78_359_420 }, { chrom: '3', kind: 'copy-loss', startBp: 0, endBp: 0 }]
-  assert.equal(chromCells(false, c, rows).note, 'not called whole: read in pieces, loss 0.0 to 52.6 Mb, gain 52.6 to 78.4 Mb')
+  assert.equal(chromCells(false, c, rows).note, 'not called whole: read in pieces, loss 0.0 to 52.6 Mb; gain 52.6 to 78.4 Mb')
   assert.equal(chromCells(false, c).note, 'not called whole: no change stands on it')
   assert.ok(chromCells(false, { ...c, aneuploidy: 'loss' }, rows).note.startsWith('LOST: '), 'a whole call that stands keeps its note')
   assert.ok(!chromCells(true, c, rows).note.includes('LOST'))
@@ -541,8 +549,8 @@ const cellA: Defect[] = [
   assert.equal(P.chromCells(false, lost).note, lost.note, 'a reportable sample keeps its note')
   assert.deepEqual(P.aneuploidyCells(true, lost), ['lower than the rest of this array', 'not named: the sample is not reportable'])
   assert.equal(P.aneuploidyCells(false, lost)[0], 'LOSS')
-  assert.equal(P.segmentKindText(true, { kind: 'copy-loss' }, 'paternal'), 'lower than the rest of this array')
-  assert.equal(P.segmentKindText(false, { kind: 'copy-loss' }, 'paternal'), 'DNA absent')
+  assert.equal(P.segmentKindText(true, { kind: 'copy-loss' }), 'lower than the rest of this array')
+  assert.equal(P.segmentKindText(false, { kind: 'copy-loss' }), 'copy lost')
   assert.deepEqual(P.gainCells(true, { kind: 'whole chromosome', origin: 'paternal', why: 'an extra copy' }),
     { kind: 'higher than the rest of this array', origin: 'not named', why: P.NOT_REPORTED_SAYS })
   assert.equal(P.levelWord(true, 'none', 0.2, 0.68, 1.65), 'lower than the rest of this array')
@@ -550,7 +558,7 @@ const cellA: Defect[] = [
   assert.equal(P.seenHeading(true, 'Aneuploidy'), 'Aneuploidy: readings seen on this array, not reported')
   const words = /\b(LOST|LOSS|GAIN|GAINED|lost|extra|missing|absent|trisomy|monosomy|none|one copy)\b/
   for (const t of [...Object.values(P.chromCells(true, lost)), ...P.aneuploidyCells(true, lost),
-    P.levelWord(true, 'none', 0.2, 0.68, 1.65), P.segmentKindText(true, { kind: 'parental-absence', absentParent: 'paternal' }, 'paternal')]) {
+    P.levelWord(true, 'none', 0.2, 0.68, 1.65), P.segmentKindText(true, { kind: 'parental-absence', absentParent: 'paternal' })]) {
     assert.ok(!words.test(t), t)
   }
   // No surface keeps its own copy of the rule: each prints a state word only through the guard.
@@ -580,8 +588,9 @@ const cellA: Defect[] = [
   assert.equal(x.chrom, 'X')
   assert.equal(rowLine(x), 'chrX, whole chromosome · no X · position only')
   assert.deepEqual(cardCounts(s.list), { changes: 1, findings: 0 })
-  // The list now covers the sex chromosomes, so the sentence names no scope.
-  assert.equal(changesText(s.list), '1 change found.')
+  // The list now covers the sex chromosomes too, and the sentence names both, so two cells of one run
+  // read in the same words whether or not a sex row entered the list.
+  assert.equal(changesText(s.list), '1 change found on chromosomes 1 to 22 and the sex chromosomes.')
   // The figure has no X track: it draws none of it, counts none of it and says so.
   assert.deepEqual(drawnOf({ refusals: [] }, s.defects), { listed: 0, withheld: 0 })
   assert.equal(figureNote(s.list, { listed: 0, withheld: 0 }), SEX_COUNTED_NOT_DRAWN)
@@ -597,10 +606,10 @@ const cellA: Defect[] = [
   // The same reading where two copies are not shown is a finding, not a change.
   const f = cardSays(result('unresolved', true, true, false), undefined, 'unclear', false)
   assert.deepEqual(cardCounts(f.list), { changes: 0, findings: 1 })
-  assert.equal(changesText(f.list), 'No gain or loss found, 1 finding.')
+  assert.equal(changesText(f.list), 'No gain or loss found on chromosomes 1 to 22 and the sex chromosomes, 1 finding.')
   assert.ok(whoseText(f.list.counted[0]).startsWith('no X; one genome with a Y'))
   // A normal reading makes no row and the list covers the sex chromosomes; no reading keeps the scope.
-  assert.equal(changesText(cardSays(result('XY', true, false, true), undefined, 'unclear', false).list), 'No gain or loss found.')
+  assert.equal(changesText(cardSays(result('XY', true, false, true), undefined, 'unclear', false).list), 'No gain or loss found on chromosomes 1 to 22 and the sex chromosomes.')
   assert.equal(changesText(cardSays(result('unresolved', null, false, true), undefined, 'unclear', false).list),
     'No gain or loss found on chromosomes 1 to 22.')
   // With a parent the row is its own kind and is counted.
@@ -629,3 +638,48 @@ const cellA: Defect[] = [
   assert.equal(listChroms(at), '8 chromosomes, chr1 to chrX', 'first to last in chromosome order, X after 22')
   assert.equal(listChroms(['chr9:1', 'chr2:1']), 'chr2, chr9')
 }
+
+// A SAMPLE UNDER THE PART-GAIN LINE SAYS SO, whether or not a gain was proposed on it: on the card's
+// line, so the headline never reads "No gain or loss found" without it, and in the download.
+{
+  const l = { ...changeList([], 'none'), partGainsUnread: 0.5836 }
+  const said = partGainsUnreadSays(0.5836)
+  assert.equal(said, 'Gains of part of a chromosome are not read on this sample: its call rate on chromosomes 1 to 22 '
+    + 'is 58.4%, under the 70.0% at or over which they have been checked against known answers.')
+  assert.ok(changesText(l).startsWith('No gain or loss found') && changesText(l).endsWith(said), changesText(l))
+  assert.ok(!changesText(changeList([], 'none')).includes('Gains of part'), 'a sample at 70% and over says nothing')
+  const t = syngamyTable([tableSampleOf('s', { originClass: 'x', noParent: true } as never,
+    { head: { word: 'W' }, setup: 'none', list: l, defects: [] } as never)]).trim().split('\n')
+  assert.equal(t.length, 2, 'a sample with no change and a note still has its row')
+  assert.ok(t[1].includes(said), t[1])
+}
+// A SAMPLE WHOSE CHANGES WERE READ AGAINST AN UNDISTURBED REMAINDER IS REPORTABLE: only a disturbed
+// call that withholds something (a cause other than none) makes it limited.
+assert.equal(reportOf({ refusals: [{ claim: 'sample', gate: 'integrity.disturbed', cause: 'none' }] }), 'reportable')
+assert.equal(reportOf({ refusals: [{ claim: 'sample', gate: 'integrity.disturbed', cause: 'no-intensity-reference' }] }), 'limited')
+// A CHROMOSOME WITH NO DNA SIGNAL is said so by its headline, its chromosome-table note and the
+// download, never as a copy lost.
+{
+  const c = { chrom: '5', verdict: 'not_measured', note: 'LOST: this chromosome calls at 55%.', aneuploidy: 'loss' as const,
+    noSignal: true, callFraction: 0.55, lrrShift: -1.44 }
+  assert.ok(chromCells(false, c).note.startsWith(`NO DNA SIGNAL: ${NO_SIGNAL_SAYS}.`), chromCells(false, c).note)
+  const [d] = defectsForResult({ role: 'paternal', noParent: true, chroms: [c], segments: [], gains: [], losses: [],
+    oneParent: [], dosageCalls: [], findings: [], refusals: [] } as never)
+  assert.equal(defectHeadline(d), 'chr5 no DNA signal')
+  assert.ok(d.why.startsWith('No DNA signal from this chromosome'), d.why)
+  const row = syngamyTable([tableSampleOf('s', { originClass: 'x', noParent: true } as never,
+    { head: { word: 'W' }, setup: 'none', list: changeList([d], 'none'), defects: [d] } as never)]).trim().split('\n')[1]
+  assert.ok(row.includes('\tno-dna-signal\t') && !row.includes('copy-loss'), row)
+}
+// A piece read on a chromosome with no DNA signal, its whole call withdrawn, says so first.
+{
+  const c = { chrom: '3', verdict: 'absent', note: 'LOST: x', noSignal: true, callFraction: 0.5, lrrShift: -1.2 }
+  const ds = defectsForResult({ role: 'paternal', chroms: [c], gains: [], losses: [], oneParent: [], dosageCalls: [], findings: [], refusals: [],
+    segments: [{ kind: 'parental-absence', chrom: '3', markers: 9000, absent: 900, rate: 0.1, startBp: 1e5, endBp: 197.8e6, spanBp: 197.7e6,
+      score: 400, nullRate: 0.05, refined: { startBp: 1e5, startLoBp: 9e4, startHiBp: 1.1e5, endBp: 197.8e6, endLoBp: 197.7e6, endHiBp: 197.8e6, spanBp: 197.7e6 } }] } as never)
+  const g = changeList(ds, 'measured')
+  const row = [...g.counted, ...g.once, ...g.seen][0]
+  assert.ok(whoseText(row).startsWith(`${NO_SIGNAL_SAYS}; read here as `), whoseText(row))
+  assert.ok(chromCells(false, c, ds).note.startsWith('NO DNA SIGNAL: '), chromCells(false, c, ds).note)
+}
+console.log('pageSays.check: part-gain line, reportable, no-signal ok')

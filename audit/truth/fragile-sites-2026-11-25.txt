@@ -653,3 +653,44 @@ Breaks left out at a guide site (chromosome, printed coordinate):
     chr17  78,359,420
     chr17  78,359,420
     chr17  79,366,663
+
+UNPLACED EDGES LEFT OUT (added 26 November). The same rule, seed (20261125), rounds (10000), records
+(the 6.27.1 gate's: 330 no-parent, 271 lab, 252 with-parent rows) and guide sites as the corrected
+run above, with one change: an edge of a piece printed on its scan window is not a break, because
+where its true edge lies was not placed (the window does not bound it). Those pieces were read from
+each array again by the window-piece reading, and their edges left out.
+
+Counting                                       shipped run   unplaced edges left out
+  edges not a break: not placed                          -     136
+  edges not a break: chromosome end                     84      69
+  edges not a break: arm edge at the centromere         15      15
+  printed edges that are breaks                        341     220
+  breaks, one per embryo                               280     194 (47 embryos with a break)
+  left out at a guide site                              20      16
+  breaks in the test                                   260     178 (41 first seen on no-parent
+                                                                     rows, 82 lab, 55 with-parent)
+  by side (start, end)                            114, 146   83, 95
+
+Result against each catalogue                  shipped run   unplaced edges left out
+  Georgakilas 2014 (26 sites)
+    observed of breaks                            6 of 260    5 of 178
+    expected                                         13.26       10.24
+    observed over expected                            0.45        0.49
+    one-sided share                                 0.9967      0.9841
+    chance rounds, 5th to 95th percentile           8 to 19     6 to 15
+  HumCFS (124 sites)
+    observed of breaks                           88 of 260   52 of 178
+    expected                                         83.28       57.12
+    observed over expected                            1.06        0.91
+    one-sided share                                 0.2658      0.8424
+    chance rounds, 5th to 95th percentile         72 to 95    48 to 66
+
+By length, a comparison and not the rule        shipped run   unplaced edges left out
+  Georgakilas 2014, expected by length               7.52        5.70
+  HumCFS, expected by length                        84.92       56.88
+  five embryos with most breaks carry             80 of 260   63 of 178
+
+Georgakilas 2014 breaks at a site with unplaced edges left out: FRA6H 3 (expected 5.59), FRA7B 1
+(1.03), FRA6E 1 (0.84). The FRA6E edge at chr6 162.4 Mb of the shipped run was a scan-window edge
+and is gone. The reading stands as before: breaks do not gather at either catalogue's sites beyond
+what their marker density gives.

@@ -89,6 +89,8 @@ export interface IntegrityInput {
   /** The physical failure the stage refusal named, or `proxy` where its test names none. Read on a
    *  failed stage only. */
   stageCause?: PhysicalCause | 'proxy'
+  /** No parental array loaded: the limits speak of no parental call. */
+  noParent?: boolean
 }
 
 /**
@@ -159,7 +161,7 @@ export function assessIntegrity(input: IntegrityInput): IntegrityCall {
         + 'so there is no material whose dropout could parameterise a likelihood and no genome the '
         + 'statistics could describe. Anything listed as seen on this sample was read by a measurement '
         + 'that is not measuring a genome.',
-      limits: 'Nothing on this sample is reportable. Do not read its changes, its parental calls '
+      limits: `Nothing on this sample is reportable. Do not read its changes${input.noParent ? '' : ', its parental calls'} `
         + 'or its counts, and do not include it in any comparison across samples.',
       measures,
       cause,
@@ -169,7 +171,8 @@ export function assessIntegrity(input: IntegrityInput): IntegrityCall {
   if (Number.isFinite(deviantFraction) && deviantFraction >= COMPLEX_DEVIANT_FRACTION) {
     return {
       level: 'uninterpretable',
-      headline: `DAMAGED SAMPLE: ${affectedAutosomes} of ${totalAutosomes} autosomes are affected`,
+      // The array may be sound: the word names the genome, not the sample.
+      headline: `GENOME TOO DISTURBED: ${affectedAutosomes} of ${totalAutosomes} autosomes are affected`,
       why: `A share of ${deviantFraction.toFixed(2)} is over the ${COMPLEX_DEVIANT_FRACTION} at `
         + 'which self-reference fails. The array may be perfect: it is the GENOME that is '
         + 'disturbed, and there is no undisturbed part of it left to measure the disturbed parts '
@@ -187,7 +190,8 @@ export function assessIntegrity(input: IntegrityInput): IntegrityCall {
     return {
       level: 'disturbed',
       headline: (events > 0
-        ? `${events} change${events === 1 ? '' : 's'} on ${affectedAutosomes} of ${totalAutosomes} autosomes`
+        ? `${events} reading${events === 1 ? '' : 's'} on ${affectedAutosomes} of ${totalAutosomes} autosomes, `
+          + 'each whole chromosome, piece and finding counted apart (the change list joins pieces into changes)'
         : 'No change by call rate or intensity') + byAlleles,
       why: 'Changes were found and the rest of the genome is undisturbed enough to measure them '
         + 'against, which is the condition every origin statistic here depends on.',

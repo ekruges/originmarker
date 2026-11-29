@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 // Self-check for the phase-0 ingestion layer. Run: node src/ingest.check.ts
 //
 // Fixtures are synthetic on purpose. The real files this module reads are patient genotypes
@@ -392,6 +393,9 @@ assert.equal(sexRatio(0.462), 'ambiguous')
     assert.equal(verdict(prof(0.90, h), 'heterozygosity plausible'), 'usable', `het ${h}`)
   }
 }
+// The heterozygosity sentences hold at any genome count: none names one diploid genome.
+assert.ok(!/one diploid/.test(readFileSync(new URL('./ingest.ts', import.meta.url), 'utf8')),
+  'a heterozygosity sentence names one diploid genome')
 
 // The degree call is REFUSED under asymmetric chemistry, because on real data it is not merely
 // noisy but INVERTED: a bulk parent against a WGA'd embryo (dropout 0.00 vs 0.33) gave

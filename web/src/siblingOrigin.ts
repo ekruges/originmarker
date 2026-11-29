@@ -245,7 +245,7 @@ export function callSiblingOrigin(
     ...base,
     hypothesis: names[best],
     posterior: post[best],
-    why: `${names[best]} at posterior ${post[best].toFixed(4)} over ${used.length} markers, `
+    why: `${['the reference copy lost', 'the other copy lost', 'both copies present'][best]} at posterior ${post[best].toFixed(4)} over ${used.length} markers, `
       + `${siblings} siblings agreeing ${agreement}, false-het fraction ${phi.toFixed(3)}`,
   }
 }

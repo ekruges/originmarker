@@ -80,7 +80,11 @@ export const measuredText = (m: Record<string, number> | undefined): string =>
     return Number.isFinite(v) ? `${say.label} ${say.fmt(v)}` : ''
   }).filter(Boolean).join(', ')
 
-export interface WithheldRow { what: string; why: string; measured: string }
+export interface WithheldRow {
+  what: string; why: string; measured: string
+  /** How many refusals this row stands for: refusals with the same words are one row. */
+  times?: number
+}
 
 export interface IntegrityFacts {
   level: string; headline: string; limits: string
@@ -120,21 +124,35 @@ export function sampleCause(i: IntegrityFacts | undefined): string | null {
  * counts no change, so it cannot disagree with the card's count.
  */
 export function withheldRows(
-  r: { refusals?: readonly Refusal[]; integrity?: IntegrityFacts },
+  r: { refusals?: readonly Refusal[]; integrity?: IntegrityFacts; noParent?: boolean },
   list: Pick<ChangeList, 'notReported'>,
 ): WithheldRow[] {
   const sample = sampleCause(r.integrity)
-  const refused = (r.refusals ?? []).filter((x) => x.claim !== 'sample' || sample).map((x): WithheldRow => ({
-    what: `${known(CLAIM_SAYS, x.claim, 'claim')}${x.chrom ? `, chr${x.chrom}` : ''}${x.soft ? ' (labelled, not removed)' : ''}`,
+  // With no parent loaded no row speaks of one: whether "the loaded parent" is this sample's is no claim.
+  const refused = (r.refusals ?? []).filter((x) => (x.claim !== 'sample' || sample) && !(r.noParent && x.claim === 'relatedness')).map((x): WithheldRow => ({
+    what: `${known(CLAIM_SAYS, x.claim, 'claim')}${x.chrom ? (x.chrom === 'genome' ? ', whole genome' : `, chr${x.chrom}`) : ''}${x.soft ? ' (labelled, not removed)' : ''}`,
+    // A stand-in cause names no physical cause, so the row says only what its gate measured.
     why: x.claim === 'sample' ? sample!
-      : `${known(GATE_SAYS, x.gate, 'gate')}: ${known(CAUSE_SAYS, x.cause, 'cause')}`,
+      : x.cause === 'proxy' ? known(GATE_SAYS, x.gate, 'gate')
+        : `${known(GATE_SAYS, x.gate, 'gate')}: ${known(CAUSE_SAYS, x.cause, 'cause')}`,
     measured: measuredText(x.measured),
   }))
   const seen = (list.notReported?.rows ?? []).map((g): WithheldRow => ({
     what: `${whereText(g)}: ${whoseText(g)}`, why: NOT_REPORTED_SAYS, measured: '',
   }))
-  return [...refused, ...seen]
+  // Rows with the same words are one row, which says how many it stands for.
+  const one = new Map<string, WithheldRow>()
+  for (const w of [...refused, ...seen]) {
+    const k = `${w.what}|${w.why}|${w.measured}`
+    const at = one.get(k)
+    if (at) at.times = (at.times ?? 1) + 1
+    else one.set(k, { ...w })
+  }
+  return [...one.values()].map((w) => (w.times ? { ...w, what: `${w.what} (${w.times}, for the same reason)` } : w))
 }
+
+/** How many refusals and rows not reported a list stands for: the count the record keeps. */
+export const withheldCount = (rows: readonly WithheldRow[]): number => rows.reduce((n, w) => n + (w.times ?? 1), 0)
 
 /** The heading over the list, with its count. */
 export const withheldHeading = (n: number): string => `Withheld, and why: ${n}`

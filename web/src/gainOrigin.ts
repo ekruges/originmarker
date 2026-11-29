@@ -454,7 +454,7 @@ export function callHomologue(
     return {
       ...base,
       verdict: 'indistinguishable',
-      why: `${regionMarkers} markers is under the ${minMarkers} this needs`,
+      why: `only ${regionMarkers} informative markers here, under the ${minMarkers} this test needs`,
     }
   }
   // Order matters: each refusal has to give ITS OWN reason. A region sitting at the background

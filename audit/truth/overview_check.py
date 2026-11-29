@@ -61,14 +61,17 @@ def recount(records):
 
     recs = [r for r in records if r.get("card")]
     gates = lambda r: {x["gate"] for x in r.get("refusals", []) if x["claim"] == "sample"}
+    # A disturbed sample whose cause is none withholds nothing and is reportable.
+    limits = lambda r: any(x["claim"] == "sample" and x["gate"] == "integrity.disturbed" and x.get("cause") != "none"
+                           for x in r.get("refusals", []))
     cls = lambda r: ("not reportable" if "integrity.uninterpretable" in gates(r)
-                     else "limited" if "integrity.disturbed" in gates(r) else "reportable")
+                     else "limited" if limits(r) else "reportable")
     want = {"samples": len(recs)}
     stage = lambda r: (r.get("stage") or {}).get("stage") or ""
     for st in ["single-cell", "blastomere", "trophectoderm", "haploid", "bulk", "failed"] + sorted({stage(r) for r in recs}):
         want["stage: " + STAGE_WORD.get(st, st)] = sum(stage(r) == st for r in recs)
     want["reportable"] = sum(cls(r) == "reportable" for r in recs)
-    want["limited (integrity disturbed)"] = sum(cls(r) == "limited" for r in recs)
+    want["limited (copy number not read)"] = sum(cls(r) == "limited" for r in recs)
     want["not reportable (integrity uninterpretable)"] = sum(cls(r) == "not reportable" for r in recs)
     read = [r for r in recs if cls(r) != "not reportable"]
     rows = [g for r in read for g in r["card"]["counted"]]
@@ -82,6 +85,10 @@ def recount(records):
         for p in ("maternal", "paternal"):
             want[f"{d}, {p}"] = sum(g["origin"] == p for g in of)
         want[f"{d}, parent not named"] = sum(g["origin"] not in ("maternal", "paternal") for g in of)
+    # Losses on a chromosome the record marks as having no DNA signal.
+    quiet = {(id(r), c["chrom"]) for r in read for c in r.get("chroms", []) if c.get("noSignal")}
+    want["loss, no DNA signal"] = sum(1 for r in read for g in r["card"]["counted"]
+                                      if direction(g) == "loss" and (id(r), g["chrom"]) in quiet)
     want["findings (copy-neutral, uneven shares, complex genome)"] = (
         sum(1 for g in rows if not direction(g)) + sum(1 for r in read if r["card"]["disturbed"]))
     want["stretches seen once, not counted"] = sum(r["card"]["once"] for r in read)
@@ -104,7 +111,7 @@ def recount(records):
 
     sums = [
         ("stage lines", sum(v for k, v in want.items() if k.startswith("stage: ")), want["samples"]),
-        ("reportable classes", want["reportable"] + want["limited (integrity disturbed)"]
+        ("reportable classes", want["reportable"] + want["limited (copy number not read)"]
          + want["not reportable (integrity uninterpretable)"], want["samples"]),
         ("losses and gains", want["losses"] + want["gains"], want["changes with a gain or a loss"]),
         ("embryo lines", want["samples in them"] + want["samples in no embryo group"], want["samples"]),

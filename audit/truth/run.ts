@@ -26,7 +26,9 @@
  *
  * `genomeVerdicts` holds the loaded parent's genome-wide verdict and, with both parents, the
  * mother's, read as the page reads it; `changes` holds each printed change as the result card lists
- * it, with its band and the second test's verdict over it (pageSays.ts).
+ * it, with its band, the second test's verdict over it (pageSays.ts) and its printed interval text
+ * (segments.segmentCoords: the refined interval, or that its edges are not placed), null on a row
+ * that is not a piece. A card piece printed on its scan window carries `placed: false`.
  *
  * `copyReference` is the result's own. Where the row names other arrays of its run, `sisterGains` is
  * the page's sister reading (sisterGain.ts) over this array and those others, each other scored as
@@ -190,17 +192,20 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
   const surfaces = async () => {
     const s = says()
     const ov = new Map(overviewMod.overviewTable([overviewMod.overviewSampleOf(s.list, res)], new Map()))
-    const tsv = table.syngamyTable([table.tableSampleOf(id, res, s)]).trim().split('\n').slice(1).map((l: string) => l.split('\t'))
+    const tsv = table.syngamyTable([table.tableSampleOf(id, res, s, profile.build?.build)]).trim().split('\n').slice(1).map((l: string) => l.split('\t'))
     const at = (c: string) => tsv.map((x: string[]) => x[table.COLUMNS.indexOf(c)])
     const out: any = {
       overview: { changes: ov.get('changes with a gain or a loss'), findings: ov.get('findings (copy-neutral, uneven shares, complex genome)') },
       download: { rows: tsv.length, notReported: at('word').filter((w: string) => w === 'not reported').length,
         loadedParent: [...new Set(at('loaded_parent'))],
         fragile: at('fragile_site').filter(Boolean),
+        edgesPlaced: at('edges_placed').filter(Boolean),
         ...(s.list.notReported ? { classes: [...new Set(at('class'))], parents: [...new Set(at('parent'))],
           evidence: [...new Set(at('evidence'))] } : {}) },
       // The fragile-site lines the card and the PDF print (fragileSites.fragileLines).
       cardFragile: fragileMod.fragileLines(s.list),
+      // Where the stage word may not name the material, what the card and the PDF say (stage.stageDoubt).
+      stageDoubt: res.stage ? stageMod.stageDoubt(res.stage, profile, res.sexMaterial) ?? null : null,
       // Every sentence the card prints of a row with neither a gain nor a loss.
       findingTexts: s.list.counted.filter((g: any) => pageSays.rowDirection(g) === 'none')
         .map((g: any) => [pageSays.whoseText(g), pageSays.rowSays(g, s.setup), pageSays.callTitle(g)].join(' | ')),
@@ -209,19 +214,19 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
     // state the final call, as the change list does.
     if (!s.list.notReported) {
       const gone = (res.chroms ?? []).filter((c: any) => /^(LOST|GAINED): /.test(c.note ?? '') && !c.aneuploidy)
-      if (gone.length) out.wholeWithdrawn = gone.map((c: any) => `chr${c.chrom}: ${pageSays.chromCells(false, c, s.defects).note}`)
+      if (gone.length) out.wholeWithdrawn = gone.map((c: any) => `chr${c.chrom}: ${pageSays.chromCells(false, c, pageSays.listPieces(s.list)).note}`)
     }
     if (s.list.notReported) {
       const nr = s.list.notReported
       // The run log's gain, loss and stretch lines of this sample, as the page prints them.
-      out.log = pageSays.changeLogLines(res, id, res.role).map((x: any) => x[1])
+      out.log = pageSays.changeLogLines(res, id).map((x: any) => x[1])
       out.seenWhose = nr.rows.map((g: any) => pageSays.whoseText(g))
       // Every state cell of the page's and the report's tables of this sample, as each prints it.
       const P = pageSays
       const sexRows = (res.chroms ?? []).filter((c: any) => c.chrom === 'X' || c.chrom === 'Y' || c.chrom === '23')
       const chromRows = [...sexRows, ...(res.chroms ?? []), ...(maternal?.chroms ?? [])]
       const chromCells = chromRows.flatMap((c: any) => Object.values(P.chromCells(true, c)) as string[])
-      const segCells = (res.segments ?? []).map((sg: any) => P.segmentKindText(true, sg, res.role))
+      const segCells = (res.segments ?? []).map((sg: any) => P.segmentKindText(true, sg))
       const gainCells = (res.gains ?? []).flatMap((g: any) => Object.values(P.gainCells(true, g)) as string[])
       const aneu = (res.chroms ?? []).filter((c: any) => c.aneuploidy || c.lostParent || c.mixed
         || c.alleleGain?.verdict === 'gain' || c.alleleGain?.verdict === 'imbalance')
@@ -272,6 +277,8 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
         stateStrings: s.list.notReported ? strings.filter((x) => /^(LOSS|GAIN|GAIN \(ALLELES\)|PARENT ABSENT|IMBALANCE|MIXED|DNA absent|extra copies|(paternal|maternal) alleles absent|alleles absent, both parents)$/.test(x)
           || /^(LOST|GAINED):/.test(x)) : [],
         seenHeadings: s.list.notReported ? strings.filter((x) => x.endsWith(': readings seen on this array, not reported')).length : 0,
+        // How often the report says a piece's edges are not placed.
+        unplaced: (all.match(/edges not placed/g) ?? []).length,
         changeBanner: (all.match(/Chromosomal change in 1 of 1 sample\(s\): (.*?)\. Coordinates/) ?? [])[1] ?? null }
       // What the outputs print: the withheld count, the bars listed, the methods paragraph, the file itself.
       const input = { files, tool: TOOL, runArrays: run.length }
@@ -281,7 +288,7 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
       out.outputs = {
         figureTitle: s.title,
         withheldHeading: strings.find((x) => x.startsWith('Withheld, and why: ')) ?? null,
-        withheldRows: withheldMod.withheldRows(res, s.list).length,
+        withheldRows: withheldMod.withheldCount(withheldMod.withheldRows(res, s.list)),
         barsListed: [...new Set(strings.filter((x) => names.has(x)))],
         barsApplied: [...new Set(barsMod.barsApplied(reportPdf.reportSetup(input as never)).map((b: any) => b.name))],
         barValues: barsMod.barsApplied(reportPdf.reportSetup(input as never)).map((b: any) => barsMod.barValue(b)),
@@ -311,7 +318,8 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
     return out
   }
   const cardRow = (g: any) => ({ chrom: g.chrom, gain: g.gain, whole: g.whole, origin: g.origin, start: g.startBp, end: g.endBp,
-    word: g.word, pieces: g.pieces.map((p: any) => ({ kind: p.kind, start: p.startBp, end: p.endBp })) })
+    word: g.word, pieces: g.pieces.map((p: any) => ({ kind: p.kind, start: p.startBp, end: p.endBp,
+      ...(p.placed === false ? { placed: false } : {}) })) })
   const rec: any = {
     id, tag, parent: parentPath.split('/').pop(),
     callRate: profile.callRate, hetRate: profile.hetRate,
@@ -335,7 +343,7 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
     chroms: (res.chroms ?? []).map((c: any) => ({ chrom: c.chrom, aneuploidy: c.aneuploidy ?? '',
       lostParent: c.lostParent ?? '', aneuploidyParent: c.aneuploidyParent ?? '', gain: c.alleleGain?.verdict ?? '', gainParent: c.alleleGain?.parent ?? '',
       lrrShift: c.lrrShift ?? null, lrrZ: c.lrrZ ?? null, state: c.copyState?.state ?? '',
-      ...(c.noSignal && c.aneuploidy === 'loss' ? { noSignal: true } : {}) })),
+      ...(c.noSignal ? { noSignal: true } : {}) })),
     segments: (res.segments ?? []).map(seg),
     findings: (res.findings ?? []).map((f: any) => ({ cls: f.cls, chrom: f.chrom, start: f.startBp, end: f.endBp,
       whole: !!f.wholeChromosome, originBlocked: f.originBlocked ? true : undefined, flag: f.flag })),
@@ -346,7 +354,8 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
     genomeVerdicts: { loaded: res.verdict ?? null, mother: maternal?.verdict ?? null },
     // Each printed change with the band it carries and the second test's verdict over it.
     changes: pageSays.defectsForResult(res).map((d: any) => ({ chrom: d.chrom, start: d.startBp, end: d.endBp,
-      kind: d.kind, origin: d.origin, step: d.step ?? null, band: d.band ?? null, second: d.second?.verdict ?? null })),
+      kind: d.kind, origin: d.origin, step: d.step ?? null, band: d.band ?? null, second: d.second?.verdict ?? null,
+      interval: d.interval ?? null })),
     ...(res.motherFromRun ? { motherFromRun: { ...res.motherFromRun,
       drawArrays: res.motherFromRun.drawArrays.map((i: number) => run[i]) } } : {}),
     copyReference: res.copyReference ?? null,

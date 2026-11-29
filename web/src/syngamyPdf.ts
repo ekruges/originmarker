@@ -7,10 +7,11 @@
  * reference it was made against, every constant carries where it came from, and every file carries
  * its SHA-256.
  */
+import { MATERIAL_SAYS, type Material } from './dosageOrigin.ts'
 import { LETTER, Pdf, wrap, type FontName } from './pdf.ts'
-import { BAND_WORD, KIND_WORD, runAlerts, type Defect } from './defects.ts'
+import { BAND_WORD, kindWordOf, runAlerts } from './defects.ts'
 import { unanswerable } from './abnormalities.ts'
-import { directionOf, split, stretchWhere, stretchWord, type Mechanism, type Stretch } from './timing.ts'
+import { directionOf, placedTag, split, stretchWhere, stretchWord, type Mechanism, type Stretch } from './timing.ts'
 import {
   pct,
   type ChromResult, type PairResult, type ParentageResult,
@@ -19,11 +20,11 @@ import { segmentCoords } from './segments.ts'
 import { fragileLines } from './fragileSites.ts'
 import {
   aneuploidyCells, cardSays, chromCells, countText, disturbedText, gainCells, kindSeen, notReportable, NOT_REPORTED_SAYS,
-  readAgainst, seenHeading, seenLocus, segmentKindText, stateWord, summaryParts, verdictText, kindBesideWord, MEASURED, MEASURED_WHERE, pdfCells,
-  PARENT_SENTENCE, sexLine, WORD,
+  readAgainst, seenHeading, seenLocus, PART_GAINS_UNREAD_SHORT, segmentKindText, noSignalChroms, segmentSpanText, stateWord, summaryParts, verdictText, kindBesideWord, MEASURED, MEASURED_WHERE, pdfCells,
+  PARENT_SENTENCE, sexLine, tagOf, WORD, assemblyText, finalWhereOf, foldUnmeasured, NO_PARENT_TABLE_SAYS, listPieces, type TablePiece,
   type CardSays, type ChangeRow,
 } from './pageSays.ts'
-import { locus } from './stage.ts'
+import { locus, stageDoubt } from './stage.ts'
 import { sexGates, shownSex } from './sexMaterial.ts'
 import { DEFAULT_PERMUTATIONS, MIN_REGIONS } from './features.ts'
 import { drawComparison } from './comparisonPdf.ts'
@@ -34,13 +35,17 @@ import type { RunResult } from './runlength.ts'
 import { int, utc } from './fmt.ts'
 import { EXAMPLE_CITATION, EXAMPLE_DENSITY } from './examples.ts'
 import { barIn, barsApplied, barValue, type Setup } from './bars.ts'
-import { withheldHeading, withheldRows } from './withheld.ts'
+import { withheldCount, withheldHeading, withheldRows } from './withheld.ts'
 import { methodsParagraph, type Methods } from './methods.ts'
 import { CHIP } from './platform.ts'
 
 export const DISCLAIMER = 'Research use only. Parent of origin here is a statistical call from '
   + 'array genotypes and requires confirmation by an independent method in a qualified genetics '
   + 'laboratory. Not a clinical diagnostic.'
+/** The same where no parental array was loaded: the report makes no parental call. */
+export const DISCLAIMER_NO_PARENT = 'Research use only. Stage, sex chromosomes and copy number here are '
+  + 'read from array genotypes and intensity and require confirmation by an independent method in a '
+  + 'qualified genetics laboratory. Not a clinical diagnostic.'
 
 const INK = '#000000'
 const GREY = '#666666'
@@ -238,9 +243,9 @@ function svgPolys(d: string): [number, number][][] {
  * The Where cell of the timing table. A whole-chromosome row carries no coordinates: its end is the
  * chromosome's length only where a parent was loaded, so printed it would read as a measured span.
  */
-export const timingWhere = (u: { chrom: string; startBp: number; endBp: number; whole?: boolean }): string =>
+export const timingWhere = (u: { chrom: string; startBp: number; endBp: number; whole?: boolean; placed?: boolean }): string =>
   (u.whole ? `chr${u.chrom}, whole chromosome`
-    : `chr${u.chrom} ${(u.startBp / 1e6).toFixed(1)}-${(u.endBp / 1e6).toFixed(1)}Mb`)
+    : `chr${u.chrom} ${(u.startBp / 1e6).toFixed(1)}-${(u.endBp / 1e6).toFixed(1)}Mb${placedTag(u)}`)
 
 /**
  * The timing table's lines: one per gain or loss, or one per stretch where its stretches read
@@ -248,7 +253,7 @@ export const timingWhere = (u: { chrom: string; startBp: number; endBp: number; 
  * and listing it here too printed each finding of a sample twice.
  */
 export function timingRows(uniformity: readonly {
-  chrom: string; kind: string; startBp: number; endBp: number; whole?: boolean; mechanism: Mechanism; why: string; stretches?: Stretch[]
+  chrom: string; kind: string; startBp: number; endBp: number; whole?: boolean; placed?: boolean; mechanism: Mechanism; why: string; stretches?: Stretch[]
 }[]): { where: string; mechanism: Mechanism; why: string }[] {
   return uniformity.filter((u) => directionOf(u.kind)).flatMap((u) => (u.stretches && split(u.stretches)
     ? u.stretches.map((s) => ({ where: stretchWhere(u, s), mechanism: s.mechanism, why: s.why }))
@@ -272,7 +277,8 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
     pdf.setFont('Helvetica-Oblique', 7)
     pdf.setFillColor(INK)
     let yy = 44
-    for (const line of wrap(DISCLAIMER, 'Helvetica-Oblique', 7, R - L)) {
+    const words = input.files.some((f) => f.role === 'donor' || f.role === 'oocyte') ? DISCLAIMER : DISCLAIMER_NO_PARENT
+    for (const line of wrap(words, 'Helvetica-Oblique', 7, R - L)) {
       pdf.drawString(L, yy, line)
       yy -= 8.5
     }
@@ -417,15 +423,17 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
     ['Generated:', input.generatedAt],
     ['Run started:', input.startedAt ? utc(input.startedAt) : 'not recorded'],
     ['Software:', `${toolLine(input.tool)}, Syngamy module`],
-    ['Sperm donor:', donor ? `${donor.name}  (${int(donor.markers)} markers, SHA-256 `
-      + `${donor.sha256.slice(0, 16)})` : 'none'],
-    // The inference sentence holds only where a father was loaded; with no parent nothing is inferred.
-    ['Oocyte donor:', oocyte ? `${oocyte.name}  (${int(oocyte.markers)} markers, SHA-256 `
-      + `${oocyte.sha256.slice(0, 16)})`
-      : donor ? 'none supplied, so a maternal origin is inferred from paternal absence rather than '
-        + 'measured' : 'none'],
-    ['Donor heterozygosity:', Number.isFinite(input.donorHeterozygosity)
-      ? `${pct(input.donorHeterozygosity, 3)} autosomal, of called markers` : 'not measured'],
+    // With no parent loaded the header says so once and names no donor.
+    ...(noParent ? [['Parents:', 'none loaded'] as [string, string]] : [
+      ['Sperm donor:', donor ? `${donor.name}  (${int(donor.markers)} markers, SHA-256 `
+        + `${donor.sha256.slice(0, 16)})` : 'none'],
+      // The inference sentence holds only where a father was loaded.
+      ['Oocyte donor:', oocyte ? `${oocyte.name}  (${int(oocyte.markers)} markers, SHA-256 `
+        + `${oocyte.sha256.slice(0, 16)})`
+        : 'none supplied, so a maternal origin is inferred from paternal absence rather than measured'],
+      ['Donor heterozygosity:', Number.isFinite(input.donorHeterozygosity)
+        ? `${pct(input.donorHeterozygosity, 3)} autosomal, of called markers` : 'not measured'],
+    ] as [string, string][]),
     ['Samples:', `${results.length} analysed  (`
       + `${[...counts].map(([k, v]) => `${v} ${k.toLowerCase()}`).join(', ')
         || 'none called'})`],
@@ -504,8 +512,9 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
         { head: 'Mat abs', w: 42, right: true }, { head: 'Mat x', w: 36, right: true }]
       : [{ head: 'Absence', w: 44, right: true }, { head: 'Ceiling', w: 44, right: true },
         { head: 'x ceiling', w: 44, right: true }]),
-    { head: 'Zygosity', w: 54 },
-    { head: 'Sperm', w: 38 },
+    { head: 'Zygosity', w: 54 + (noParent ? 38 : 0) },
+    // The sperm type is read against the loaded father: with no parent there is no column for it.
+    ...(noParent ? [] : [{ head: 'Sperm', w: 38 }]),
     { head: 'Informative', w: 40, right: true },
   ], results.map((f) => {
     const r = f.result!
@@ -514,15 +523,17 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
     return [
       f.name,
       { v: head.word.toLowerCase(), colour: head.decided ? INK : WARN },
-      says(f).list.notReported ? { v: 'not reportable', colour: GREY }
-        : { v: [changeOf(f), findingOf(f) ? `findings: ${findingOf(f)}` : ''].filter(Boolean).join('; ') || 'none detected',
+      says(f).list.notReported ? { v: `not reportable${says(f).list.partGainsUnread !== undefined ? `; ${PART_GAINS_UNREAD_SHORT}` : ''}`, colour: GREY }
+        : { v: [[changeOf(f), findingOf(f) ? `findings: ${findingOf(f)}` : ''].filter(Boolean).join('; ') || 'none detected',
+          // A clean result says what it did not read, as the card does.
+          says(f).list.partGainsUnread !== undefined ? PART_GAINS_UNREAD_SHORT : ''].filter(Boolean).join('; '),
           colour: changeOf(f) ? WARN : GREY },
       ...(paired
         ? [pct(r.genomeRate), times(r.genomeRate, r.explainable),
           m ? pct(m.genomeRate) : '-', m ? times(m.genomeRate, m.explainable) : '-']
         : [pct(r.genomeRate), pct(r.explainable), times(r.genomeRate, r.explainable)]),
       r.zygosity.replace(/_/g, ' '),
-      r.spermType === 'unknown' ? '-' : r.spermType.replace('_', '-'),
+      ...(noParent ? [] : [r.spermType === 'unknown' ? '-' : r.spermType.replace('_', '-')]),
       int(r.informative),
     ]
   }))
@@ -576,7 +587,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
   for (const f of results) {
     const r = f.result!
     const m = f.maternal
-    const { setup, list, head, defects } = says(f)
+    const { setup, list, head } = says(f)
     // Every state word below comes from pageSays.stateWord through its helpers.
     const seen = notReportable(r)
     need(96)
@@ -633,7 +644,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
     // Every refusal and every row not reported, with its cause, as the page lists them.
     {
       const held = withheldRows(r, list)
-      text(withheldHeading(held.length), 7.6, 'Helvetica-Bold', 2, GREY)
+      text(withheldHeading(withheldCount(held)), 7.6, 'Helvetica-Bold', 2, GREY)
       if (held.length) {
         table([{ head: 'What', w: 190 }, { head: 'Why', w: 220 }, { head: 'Measured', w: 122 }],
           held.map((w) => [w.what, { v: w.why, colour: GREY }, { v: w.measured || '-', colour: GREY }]))
@@ -734,7 +745,8 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
     if (sex.length) {
       heading(seenHeading(seen, 'Sex chromosomes'), 8.6)
       if (r.sexChromosome) text(sexLine(r.sexChromosome, r.sexMaterial), 7.6, 'Helvetica', 2)
-      chromTable(sex, r.explainable, seen, defects)
+      // With no parent the main table's sentence says this reading was not made; said once.
+      if (!r.noParent) chromTable(sex, r.explainable, seen, listPieces(list))
     }
     const aneu = r.chroms.filter((c) => c.aneuploidy || c.lostParent || c.mixed
       || c.alleleGain?.verdict === 'gain' || c.alleleGain?.verdict === 'imbalance')
@@ -743,7 +755,9 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
       text('A chromosome that is not there cannot be genotyped, so a whole-chromosome change '
         + 'shows up as a collapse in call rate rather than as an allelic mismatch; the intensity '
         + 'then says which way it went. Measured over 1,012 chromosomes, an intact one calls at '
-        + '0.78x to 1.16x of its genome median and never leaves -0.79 to +0.42 log2. A parent is '
+        + '0.78x to 1.16x of its genome median and never leaves -0.79 to +0.42 log2.'
+        // How a parent is attached is said only where a parent was loaded.
+        + (r.noParent ? '' : ' A parent is '
         + 'attached only where something survives on the chromosome to attribute and the sample '
         + 'carries that parent elsewhere. With both parents loaded, a chromosome reading one '
         + 'parent\'s allele alone where the parents are opposite homozygotes is missing the other '
@@ -751,7 +765,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
         + 'same at those markers and only the intensity can separate them. An extra copy is read '
         + 'from the paternal share against the cell\'s own other chromosomes, with intensity as a '
         + 'gate: a shift with intensity below the cell\'s level is an IMBALANCE and names no parent, '
-        + 'because a partial loss of the other parent reads the same way.',
+        + 'because a partial loss of the other parent reads the same way.'),
       7.4, 'Helvetica', 2.4, GREY)
       table(
         [{ head: 'Chromosome', w: 92 }, { head: 'Change', w: 56 },
@@ -777,7 +791,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
           [{ head: 'Class', w: 132 }, { head: 'Where', w: 110 },
             { head: 'Origin', w: 92 }, { head: 'Evidence', w: 198 }],
           r.findings.map((f) => [
-            { v: stateWord(seen, KIND_WORD[f.cls] ?? f.cls, kindSeen(f.cls)), colour: INK },
+            { v: stateWord(seen, kindWordOf(f.cls, r.noParent) ?? f.cls, kindSeen(f.cls)), colour: INK },
             f.chrom === 'genome' ? 'whole genome' : `chr${f.chrom}`,
             { v: f.originBlocked ? 'none for this class' : 'scored below',
               colour: f.originBlocked ? GREY : INK },
@@ -808,7 +822,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
           { head: 'Confidence', w: 108 },
           { head: 'Evidence', w: 152 }],
         r.gains.map((g) => [
-          g.where,
+          `${finalWhereOf(r.segments)(g.where)}${tagOf(r)(finalWhereOf(r.segments)(g.where))}`,
           gainCells(seen, g).kind,
           { v: gainCells(seen, g).origin, colour: g.called ? INK : WARN },
           { v: g.confidence !== undefined && Number.isFinite(g.confidence)
@@ -818,7 +832,8 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
           { v: gainCells(seen, g).why, colour: GREY },
         ]),
       )
-      text('An extra copy in a cell carrying ONE parent\'s genome is that parent\'s by '
+      // Whose an extra copy is needs a parent loaded: with none the paragraph has nothing to say.
+      if (!r.noParent) text('An extra copy in a cell carrying ONE parent\'s genome is that parent\'s by '
         + 'construction, and the question worth asking is whether it is that parent\'s other '
         + 'homologue, which is meiotic and shows as heterozygosity in a genome that should have '
         + 'none, or a duplicate of the same homologue, which is bit-identical to a single copy '
@@ -866,16 +881,19 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
           { head: 'Against', w: 44, right: true }, { head: 'Score', w: 40, right: true }],
         r.segments.map((sg) => [
           locus(sg.chrom, segmentCoords(sg).start, segmentCoords(sg).end),
-          { v: segmentKindText(seen, sg, 'paternal'), colour: sg.kind === 'parental-absence' || seen ? INK : WARN },
-          { v: seen && sg.arm ? seenLocus({ locus: '', chrom: sg.chrom, arm: sg.arm }).replace(/^, /, '') : segmentCoords(sg).interval,
+          { v: segmentKindText(seen, sg, noSignalChroms(r.chroms)), colour: sg.kind === 'parental-absence' || seen ? INK : WARN },
+          { v: seen && sg.arm ? seenLocus({ locus: '', chrom: sg.chrom, arm: sg.arm }).replace(/^, /, '')
+            : segmentCoords(sg).localised ? segmentCoords(sg).interval : `edges ${segmentCoords(sg).interval}`,
             colour: segmentCoords(sg).localised ? GREY : WARN },
-          `${(segmentCoords(sg).spanBp / 1e6).toFixed(1)} Mb`,
-          int(sg.markers), pct(sg.rate, 1), pct(sg.nullRate, 1), sg.arm ? 'n/a' : sg.score.toFixed(0),
+          segmentSpanText(sg),
+          int(sg.markers), sg.kind === 'copy-gain' ? '-' : pct(sg.rate, 1), sg.kind === 'copy-gain' ? '-' : pct(sg.nullRate, 1),
+          sg.arm ? 'n/a' : sg.score.toFixed(0),
         ]),
       )
     }
     // PARENT OF ORIGIN, GENOTYPE CHANNEL.
-    if (r.oneParent?.length) {
+    // With no parent loaded this channel has nothing to read, so the section is not printed.
+    if (r.oneParent?.length && !r.noParent) {
       const two = r.oneParent.some((o) => o.twoParents)
       heading(seenHeading(seen, 'Parent of origin, from genotypes'), 8.6)
       text('A marker where a loaded parent is homozygous and the sample carries the allele that '
@@ -905,7 +923,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
           { head: 'Exclusive', w: 54, right: true },
           { head: 'Confidence', w: 92 }],
         r.oneParent.map((o) => [
-          o.where,
+          `${o.where}${tagOf(r)(o.where)}`,
           { v: seen ? verdictText(true, o.verdict) : o.verdict.replace(/-/g, ' '),
             colour: o.verdict === 'refused' ? GREY : INK },
           { v: o.twoParents
@@ -926,7 +944,10 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
     // from a different measurement, on the events the genotype channel structurally cannot reach.
     if (r.dosageCalls?.length) {
       heading(seenHeading(seen, 'Whole chromosomes, from allele dosage'), 8.6)
-      text('A whole chromosome is DETECTED by the collapse of its genotype call rate, so on exactly '
+      // With no parent loaded the channel names no parent, and the paragraph says only that.
+      if (r.noParent) text('No parental array was loaded, so allele dosage names no parent: each row lists what was '
+        + 'measured on the chromosome against the rest of this array.', 7.4, 'Helvetica', 2.4, GREY)
+      else text('A whole chromosome is DETECTED by the collapse of its genotype call rate, so on exactly '
         + 'those events the genotype channel above has no evidence left. Allele dosage is read '
         + 'whether or not a genotype is emitted. Each chromosome is measured against the rest of '
         + "THIS array's own genome, which is what removes a directional bias that otherwise points "
@@ -946,7 +967,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
           { head: 'Fraction', w: 40, right: true },
           { head: 'Window', w: 42, right: true }],
         r.dosageCalls.map((d) => [
-          d.where,
+          `${d.where}${tagOf(r)(d.where)}`,
           { v: seen ? verdictText(true, d.verdict) : d.verdict.replace(/-/g, ' '),
             colour: (d.verdict === 'loaded-parent' || d.verdict === 'other-parent')
               ? INK : GREY },
@@ -955,7 +976,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
             ? `${d.confidence.toFixed(3)}  ${BAND_WORD[d.band ?? ''] ?? ''}`.trim()
             : 'not stated',
           colour: d.band === 'A' || d.band === 'B' ? INK : GREY },
-          d.material,
+          MATERIAL_SAYS[d.material as Material] ?? d.material,
           Number.isFinite(d.shift) ? d.shift.toFixed(4) : '-',
           Number.isFinite(d.z) ? d.z.toFixed(2) : '-',
           Number.isFinite(d.impliedF) ? d.impliedF.toFixed(3) : '-',
@@ -965,10 +986,10 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
     }
 
     heading(seenHeading(notReportable(r), m ? 'Chromosomes, sperm donor' : 'Chromosomes'), 8.6)
-    chromTable(r.chroms, r.explainable, notReportable(r), defects)
+    chromTable(r.chroms, r.explainable, notReportable(r), listPieces(list), r.noParent)
     if (m) {
       heading(seenHeading(notReportable(r), 'Chromosomes, oocyte donor'), 8.6)
-      chromTable(m.chroms, m.explainable, notReportable(r), defects)
+      chromTable(m.chroms, m.explainable, notReportable(r), listPieces(list))
     }
 
     if (f.profile) {
@@ -977,10 +998,15 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
         const d = Number.isFinite(r.stage.dropout) ? r.stage.dropout.toFixed(3) : 'not assigned'
         const sd = Number.isFinite(f.profile.hetBafSd)
           ? f.profile.hetBafSd.toFixed(4) : 'not measured'
-        text(`Inferred stage: ${r.stage.stage}. ${r.stage.why}. Template copies per locus `
-          + `${r.stage.templates}, reported for context and not used to predict dropout. Allele `
-          + `dropout ${d} (basis: ${r.stage.basis}) parameterises every directional call, and `
+        const doubt = stageDoubt(r.stage, f.profile, r.sexMaterial)
+        // Where the genome count is not read, neither is the template count it implies.
+        const counted = !doubt || !doubt.startsWith('How many genomes')
+        text(`Inferred stage: ${r.stage.stage}. ${r.stage.why}. ${counted ? `Template copies per locus `
+          + `${r.stage.templates}, reported for context and not used to predict dropout.` : 'Template copies per locus are not '
+          + 'stated: how many genomes this cell carries is not read.'} Allele `
+          + `dropout ${d} (${r.stage.basis.replace(/-/g, ' ')}) parameterises every directional call, and `
           + `${r.stage.markerFloor} informative markers are required for one.`, 7.6)
+        if (doubt) text(doubt, 7.6, 'Helvetica-Bold', 2, WARN)
         text(`The stage rests on TWO measurements. Heterozygosity, `
           + `${pct(f.profile.hetRate, 2)} of called markers, is how many heterozygous markers `
           + `SURVIVED, which tracks how much template this sample had. Allele-fraction spread at `
@@ -1004,7 +1030,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
       const baf = [p.coding.meanBafHom0, p.coding.meanBafHet, p.coding.meanBafHom2]
         .map((x) => (x === null ? '-' : x.toFixed(3))).join('  /  ')
       card([
-        ['Markers:', `${int(p.markers)} read, ${int(p.called)} called (${pct(p.callRate, 1)})`],
+        ['Markers:', `${int(p.markers)} read, ${int(p.called)} called (${pct(p.callRate, 1)} of all markers)`],
         ['No-call:', pct(p.nocallRate, 2)],
         ['Heterozygous:', `${pct(p.hetRate, 2)} of called`],
         ['Allele-fraction spread:', Number.isFinite(p.hetBafSd)
@@ -1014,10 +1040,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
         ['chrX / autosomal het:', p.chrXHetRatio === null ? '-' : p.chrXHetRatio.toFixed(3)],
         ['Sex call:', shownSex(p.sex, r.sexMaterial, r.sexChromosome)],
         ['Product:', p.product],
-        ['Assembly:', p.build.build
-          ? `${p.build.build}  (${int(p.build.illegal.GRCh37)} placements illegal under GRCh37, `
-            + `${int(p.build.illegal.GRCh38)} under GRCh38, ${int(p.build.tested)} tested)`
-          : `undetermined  (${p.build.note})`],
+        ['Assembly:', assemblyText(p.build)],
         ['Allele coding:', `${p.coding.verdict}  ${p.coding.note}`],
         ['Mean BAF AA/AB/BB:', baf],
         ['SHA-256:', f.sha256],
@@ -1052,8 +1075,11 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
     }
   }
 
-  function chromTable(chroms: ChromResult[], ceiling: number, seen = false, rows: readonly Defect[] = []): void {
-    table([
+  function chromTable(chroms: ChromResult[], ceiling: number, seen = false, rows: readonly TablePiece[] = [], noParent = false): void {
+    // With no parental array the table's reading was not made: one sentence says so, no rows.
+    if (noParent) { text(NO_PARENT_TABLE_SAYS, 7.4, 'Helvetica', 2, GREY); return }
+    const { shown, line } = foldUnmeasured(chroms, seen, rows)
+    if (shown.length) table([
       { head: 'Chr', w: 34 },
       { head: 'Informative', w: 52, right: true },
       { head: 'Absent', w: 46, right: true },
@@ -1061,7 +1087,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
       { head: 'x ceiling', w: 44, right: true },
       { head: 'Verdict', w: 76 },
       { head: 'Note', w: 234 },
-    ], chroms.map((c) => [
+    ], shown.map((c) => [
       `chr${c.chrom}`, int(c.informative), int(c.absent), pct(c.rate),
       // A chromosome whose calls are not measuring it has no ratio to report; printing one
       // invites the reader to take the number and ignore the verdict beside it.
@@ -1070,6 +1096,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
       { v: chromCells(seen, c, rows).verdict, colour: c.verdict === 'absent' && !seen ? WARN : INK },
       chromCells(seen, c, rows).note,
     ]))
+    if (line) text(line, 7.4, 'Helvetica', 2, GREY)
   }
 
   // --- per-locus test -------------------------------------------------------------------------
@@ -1225,7 +1252,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
       + 'the shift then gives the direction. Extra copies use the same machinery reversed; no '
       + 'segmental gain occurs in those 46 arrays, so that direction was validated on a '
       + 'constructed positive class, a block of a whole-chromosome-gain array spliced into a '
-      + 'clean array of the same series, called copy-gain at all four sizes tested while the same '
+      + 'clean array of the same series, called an extra copy at all four sizes tested while the same '
       + 'splice from a euploid array returns nothing. A chromosome already called whole is not '
       + 'scanned for a region inside it, since that is one event described twice.',
     8, 'Helvetica', 2.6)
@@ -1332,11 +1359,11 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
     + 'itself. Bars of a step this run did not take (a parent not loaded, no other arrays, no '
     + 'comparison) are not listed. Assembly was read against the UCSC chromInfo and gap tables, hg19 '
     + 'and hg38; no liftOver chain file is used or shipped.', 7.4, 'Helvetica', 2.4, GREY)
+  // Each bar by what it decides, in words; the name the code gives it is not printed.
   table([
-    { head: 'Bar', w: 150 },
-    { head: 'Value', w: 62, right: true },
-    { head: 'What it decides', w: 320 },
-  ], applied.map((b) => [{ v: b.name, colour: INK }, barValue(b), { v: b.says, colour: GREY }]))
+    { head: 'What it decides', w: 400 },
+    { head: 'Value', w: 132, right: true },
+  ], applied.map((b) => [{ v: b.says, colour: INK }, barValue(b)]))
 
   // --- inventory ------------------------------------------------------------------------------
   heading('Files read', 10)

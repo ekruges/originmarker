@@ -236,7 +236,7 @@ const one = (where: string, verdict: string) => ({
   assert.equal(d.chrom, '7')
   assert.ok(d.locus.includes('chr7'), 'it must carry a genome-browser locus like any other defect')
   assert.ok(d.why.includes('heterozygosity'))
-  assert.ok(d.why.includes('dropout floor'), 'the caveat travels with the finding')
+  assert.ok(d.why.includes('Dropout floor'), 'the caveat travels with the finding, as its own sentence')
   assert.equal(d.basis, undefined,
     'no channel has scored an origin yet, and an absent basis must not imply one declined')
 
@@ -252,7 +252,7 @@ const one = (where: string, verdict: string) => ({
   assert.equal(scored.confidence, 0.9964)
   assert.equal(scored.band, 'A')
   assert.equal(scored.impliedF, 0.31)
-  assert.ok(scored.why.includes('from dosage'), 'the scorer\'s reasoning joins the evidence')
+  assert.ok(scored.why.includes('From dosage'), 'the scorer\'s reasoning joins the evidence, as its own sentence')
 
   // And the same call against a maternal load names the father.
   assert.equal(findingToDefect(f, undefined, {

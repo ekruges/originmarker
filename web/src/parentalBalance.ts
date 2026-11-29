@@ -549,3 +549,24 @@ export function pairedWithinSample(samples: readonly PairedSample[]): PairedResu
     p, methods,
   }
 }
+
+/** What the exclusions were, in the panel's words: the counts, and whether they sit within one of
+ *  each other. Nothing where no sample left out declared a parent: a run with no parent loaded has
+ *  none to count. */
+export const exclusionText = (e: { maternal: number; paternal: number; balanced: boolean }): string =>
+  (!e.maternal && !e.paternal ? ''
+    // A sample left out is counted by the parent it was read against: one read against the father
+    // would have joined the maternal group had it carried no paternal genome, and the reverse.
+    : `Samples left out as unclear: ${e.maternal} read against the father and ${e.paternal} read against the mother, `
+      + (e.balanced ? 'within one of each other, so leaving them out does not unbalance the groups.'
+        : 'more than one apart, so the groups may differ in quality and the comparison is not balanced.'))
+
+/**
+ * What the two groups' artefact propensity is, in one sentence: the ratio of their median noise
+ * ceilings against the tolerance, or, where a group holds no sample, that it is not compared.
+ */
+export const powerText = (p: { skew: number; withinTolerance: boolean }): string =>
+  (Number.isFinite(p.skew)
+    ? `The groups are matched on artefact propensity, not marker count: their median noise ceilings differ by ${p.skew.toFixed(2)}x, `
+      + (p.withinTolerance ? `within the ${MAX_POWER_SKEW}x this comparison allows.` : `past the ${MAX_POWER_SKEW}x this comparison allows.`)
+    : 'The groups\' artefact propensity is not compared: a group holds no sample to measure it on.')

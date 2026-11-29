@@ -13,9 +13,10 @@ import {
   mergeBins, normalRange, perForStretch, sheet, tickStepMb, totalBars, viewOf, wrap, zoomOrder,
   type Bin, type PlotData, type Role, type Track,
 } from './plotSeries.ts'
-import { direction, headline, KIND_WORD, type Defect, type Direction } from './defects.ts'
+import { direction, headline, KIND_WORD, NO_SIGNAL_SAYS, NO_SIGNAL_WORD, type Defect, type Direction } from './defects.ts'
 import { levelWord, saidOf } from './pageSays.ts'
 import { segmentCoords, type Segment } from './segments.ts'
+import { NOT_PLACED_TAG } from './timing.ts'
 import { OTHER_MIN_SPAN_BP } from './otherParentLoss.ts'
 import type { Refusal } from './refusals.ts'
 import { savePdf } from './svgPdf.ts'
@@ -99,6 +100,8 @@ export interface Mark {
   lrr?: number
   /** The call's own numbers as a plain sentence, for the line under its bars. */
   said?: string
+  /** The call is printed on the scan window that found it: its drawn edges are not placed. */
+  unplaced?: boolean
 }
 
 function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
@@ -197,7 +200,8 @@ function SaveFigure({ box, name, cols }: {
           c.removeAttribute('style')
           return c.outerHTML
         })
-        const label = 'Every chromosome of this cell, how many copies came from each parent,'
+        // True with or without a parent: the bars are split by parent only where both are loaded.
+        const label = 'Every chromosome of this cell, how many copies it carries,'
           + ' and every change along its own chromosome'
         saveText(fixVars(
           `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"`
@@ -444,7 +448,7 @@ export function WholeCell({ data, marks, name, numbers, focus, title, note, chip
     <div ref={ref} style={{ position: 'relative', margin: '8px 0 2px', maxWidth: '100%' }}>
       <svg ref={svg} xmlns="http://www.w3.org/2000/svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`}
         fontFamily="system-ui, -apple-system, sans-serif" fontSize={11} role="img"
-        aria-label="Every chromosome of this cell, how many copies came from each parent"
+        aria-label="Every chromosome of this cell, how many copies it carries"
         style={{ display: 'block', touchAction: 'pan-y' }}
         onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setTip(null)}
       >
@@ -648,7 +652,7 @@ export function Zoom({ data, mark, marks, number, width, title, caption, saveNam
         <text x={L - 6} y={axisY + 14} textAnchor="end" fontSize={10} fill={DIM}>Mb</text>
         <rect x={x(mark.startBp)} y={axisY + 22} width={Math.max(3, x(mark.endBp) - x(mark.startBp))} height={3} fill={colour} />
         <text x={x(mark.startBp)} y={axisY + 38} fontSize={10} fontWeight={600} fill={colour}>
-          {mark.withheld ? `found, not reported: ${mark.withheld}` : 'called here'}
+          {mark.withheld ? `found, not reported: ${mark.withheld}` : mark.unplaced ? 'scan window, edges not placed' : 'called here'}
         </text>
         {capLines.map((l, i) => (
           <text key={`c${i}`} x={1} y={axisY + 56 + i * 13} fontSize={10} fill={DIM}>{l}</text>
@@ -690,19 +694,22 @@ const CAPTION_LEVELS = 'None against one copy is read from the alleles, which ne
 const CAPTION_GAIN = 'Read the doubled track: in a single cell a doubled copy takes more than its share of '
   + 'what is read, so the other parent\'s track dips below one copy although that copy is present. A '
   + 'surviving copy beside a lost one reads a little high for the same reason.'
+/** The scale where the bars are not split by parent (one parent loaded, or none). */
+const CAPTION_SCALE_ALL = 'Each bar is a stretch of DNA and its height is how many copies are here in all, '
+  + "against the level this cell holds on its chromosomes with no change, which is the grey band."
 const CAPTION_SOLO = 'With one parent or none the figure draws the copies in all and names nobody: the '
   + 'markers that say whose DNA is here are the ones where the parents carry different alleles, and they '
   + 'cannot be built from one parent.'
 
 /** What a zoom must carry on its own: the scale, the band, and the caveat that bears on it. */
-function zoomCaption(data: PlotData, mark: Mark): string {
+export function zoomCaption(data: Pick<PlotData, 'split'>, mark: Pick<Mark, 'gain' | 'parent'>): string {
+  // Unsplit bars name nobody; a parent in the zoom's title is the row's own, from its own test.
   const scale = data.split
     ? 'Each bar is a stretch of DNA and its height is how many copies of it came from that parent. '
       + "One from each is a normal chromosome; the grey band is this cell's own range on the "
       + 'chromosomes with no change.'
-    : 'Each bar is a stretch of DNA and its height is how many copies are here in all, against the '
-      + "level this cell holds on its chromosomes with no change, which is the grey band. No parent "
-      + 'is named.'
+    : `${CAPTION_SCALE_ALL} ${mark.parent ? "The bars do not show whose copies they are: the parent in the title is the row's, from its own test."
+      : 'No parent is named.'}`
   const gain = data.split && mark.gain
     ? ' Read the doubled track: in a single cell a doubled copy takes more than its share of what is '
       + "read, so the other parent's track dips below one copy although that copy is present." : ''
@@ -711,6 +718,11 @@ function zoomCaption(data: PlotData, mark: Mark): string {
       + 'still calling, which the call rate does not support as a zero.' : ''
   return scale + gain + guard
 }
+
+/** The whole cell's legend: bars split by parent where both are loaded, copies in all otherwise. */
+export const cellCaption = (split: boolean, hasGain: boolean): string =>
+  `${split ? CAPTION_SCALE : CAPTION_SCALE_ALL} ${split ? CAPTION_GUARD : CAPTION_SOLO}`
+    + `${split ? ` ${CAPTION_LEVELS}` : ''}${split && hasGain ? ` ${CAPTION_GAIN}` : ''}`
 
 /** The figure for a result card: the whole cell, then a zoom for each change, numbered to match. */
 export function CellFigure({ data, marks, name, title, note }: {
@@ -744,7 +756,8 @@ export function CellFigure({ data, marks, name, title, note }: {
       chrom: m.chrom,
       where: m.whole ? 'whole chromosome' : `${mb(m.startBp)} to ${mb(m.endBp)} Mb`,
       what: m.word,
-      note: m.withheld ? 'found but not reported' : NOTE[m.status ?? 'counted'],
+      // The word already says it is not reported; the note says why.
+      note: m.withheld ? m.withheld : NOTE[m.status ?? 'counted'],
       colour: markColour(m),
       bg: quiet ? '#f6f7f8' : m.gain ? 'var(--om-gain-bg)' : 'var(--om-defect-bg)',
       muted: quiet,
@@ -755,8 +768,7 @@ export function CellFigure({ data, marks, name, title, note }: {
   const hasGain = marks.some((m) => m.gain)
   // One source of words, and it lives inside the picture: the card offers the figure for saving and
   // a file that travels without its caption claims more than the measurement supports.
-  const caption = `${CAPTION_SCALE} ${data.split ? CAPTION_GUARD : CAPTION_SOLO}`
-    + `${data.split ? ` ${CAPTION_LEVELS}` : ''}${data.split && hasGain ? ` ${CAPTION_GAIN}` : ''}`
+  const caption = cellCaption(data.split, hasGain)
   return (
     <div ref={ref} style={{ marginTop: 14 }}>
       <div ref={box}>
@@ -797,22 +809,25 @@ const where = (chrom: string, s: number, e: number) =>
  * A class that is neither a plain loss nor a plain gain keeps its own words: a row the card calls
  * an imbalance must not read in the figure as a copy gone.
  */
-function wordOf(gain: boolean, parent: Role | null, both: boolean, withheld?: string, kind?: string): string {
+function wordOf(gain: boolean, parent: Role | null, both: boolean, withheld?: string, kind?: string, kindWord?: string): string {
   if (withheld) return gain ? 'extra copy, not reported' : 'copy gone, not reported'
   const plain = !kind || kind === 'copy-loss' || kind === 'copy-gain' || kind === 'parental-absence'
     || kind === 'monosomy' || kind === 'trisomy' || kind === 'segmental-deletion'
     || kind === 'segmental-duplication'
-  if (!plain) return KIND_WORD[kind] ?? (gain ? 'extra copy' : 'copy gone')
+  if (!plain) return kindWord ?? KIND_WORD[kind] ?? (gain ? 'extra copy' : 'copy gone')
   if (parent) return `${parent === 'paternal' ? "father's" : "mother's"} copy ${gain ? 'doubled' : 'gone'}`
   return both ? (gain ? 'both copies doubled' : 'both copies gone') : gain ? 'an extra copy' : 'a copy gone'
 }
 
 /** A segment row as a mark. */
 export function segmentMark(
-  sg: Segment, loaded: Role | null, lines: string[], origin?: Role | 'unclear',
+  // The loaded slot names no parent here (see below); kept so every caller passes the same arguments.
+  sg: Segment, _loaded: Role | null, lines: string[], origin?: Role | 'unclear',
   /** The list calls this piece a second copy lost on a chromosome already lost whole, so the title
    *  says the same: a card must not say one thing in the row and another in the title. */
   deeper?: boolean,
+  /** The piece is a loss on a chromosome with no DNA signal: the sentence says so first, as the row does. */
+  noSignal?: boolean,
 ): Mark {
   const co = segmentCoords(sg)
   const r = sg.refined
@@ -826,13 +841,18 @@ export function segmentMark(
   } else if (sg.contested) {
     parent = null; what = "both parents' alleles read missing, so no parent is named"
   } else {
-    parent = sg.absentParent ?? loaded
-    what = parent ? `${WHOSE[parent]} copy is missing` : "a parent's alleles are missing"
+    // The parent is the row's where a row is drawn, else the run's that found the piece; never the
+    // loaded slot, so a piece the card names no parent for names none here.
+    parent = origin !== undefined ? (origin === 'paternal' || origin === 'maternal' ? origin : null) : sg.absentParent ?? null
+    what = parent ? `${WHOSE[parent]} copy is missing` : "a parent's copy is missing, parent not named"
   }
+  // A piece on its scan window says so wherever its span is printed, and its drawn edges are labelled.
+  const unplaced = !sg.refined && !sg.arm
+  const at = `${where(sg.chrom, co.start, co.end)}${unplaced ? `, ${NOT_PLACED_TAG.slice(1, -1)}` : ''}`
   return {
     chrom: sg.chrom, startBp: co.start, endBp: co.end, outLoBp: r?.startLoBp, outHiBp: r?.endHiBp, whole: false, gain,
-    parent, sentence: `${where(sg.chrom, co.start, co.end)}: ${what}.`, lines,
-    word: wordOf(gain, parent, !!sg.contested),
+    parent, sentence: noSignal ? `${at}: ${NO_SIGNAL_SAYS}; read here as ${what.replace(/ is (missing|lost)/, ' $1')}.` : `${at}: ${what}.`, lines,
+    word: noSignal ? NO_SIGNAL_WORD : wordOf(gain, parent, !!sg.contested), ...(unplaced ? { unplaced } : {}),
   }
 }
 
@@ -856,11 +876,15 @@ export function defectMark(
 ): Mark | null {
   // The figure has no X track: a sex-chromosome row is read on the card and in the report.
   if (d.chrom === 'genome' || d.step === 'sex') return null
-  const lines = [`${d.locus}${d.interval ? ` ${d.interval}` : ''}`,
+  const lines = [`${d.locus}${d.interval ? `, edges ${d.interval}` : ''}`,
     ...(d.informative !== undefined ? [`${d.informative.toLocaleString('en-US')} markers`] : []), d.why]
   const origin = d.origin
   const sg = segments.find((s) => s.chrom === d.chrom && segmentCoords(s).start === d.startBp && segmentCoords(s).end === d.endBp)
-  if (sg) return { ...segmentMark(sg, loaded, [headline(d), ...lines], origin, deeper), quoted: true, lrr: d.lrr, said: saidOf(d) }
+  if (sg) {
+    // A piece on a chromosome with no DNA signal says that first, as its row does.
+    const m = segmentMark(sg, loaded, [headline(d), ...lines], origin, deeper, d.noSignal)
+    return { ...m, quoted: true, lrr: d.lrr, said: saidOf(d) }
+  }
   const whole = d.locus === `chr${d.chrom}`
   const end = whole ? endBp ?? d.endBp : d.endBp
   const named = origin === 'paternal' || origin === 'maternal' ? origin : null
@@ -870,8 +894,10 @@ export function defectMark(
   return {
     chrom: d.chrom, startBp: whole ? 0 : d.startBp, endBp: end, whole, gain, parent: named,
     dir: direction(gain, d.kind),
-    word: wordOf(gain, named, !!deeper, undefined, d.kind),
-    sentence: whole ? `Whole chromosome ${d.chrom} (${(end / 1e6).toFixed(0)} Mb): ${what}${named ? `, ${WHOSE[named]}` : ', parent not named'}.`
+    // A chromosome with no DNA signal says so in the legend and the zoom, as the card does.
+    word: d.noSignal ? NO_SIGNAL_WORD : wordOf(gain, named, !!deeper, undefined, d.kind, d.kindWord),
+    sentence: d.noSignal ? `Whole chromosome ${d.chrom} (${(end / 1e6).toFixed(0)} Mb): ${NO_SIGNAL_SAYS}.`
+      : whole ? `Whole chromosome ${d.chrom} (${(end / 1e6).toFixed(0)} Mb): ${what}${named ? `, ${WHOSE[named]}` : ', parent not named'}.`
       : `${where(d.chrom, d.startBp, d.endBp)}: ${what}${named ? `, ${WHOSE[named]}` : ''}.`,
     lines: [headline(d), ...lines],
     quoted: true,

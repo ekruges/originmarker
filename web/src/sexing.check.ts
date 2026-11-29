@@ -230,7 +230,7 @@ const alleles = (o: { yCall: number; yLrr: number; share: number; floor: number 
   assert.equal(callSexChromosomes({ ...np, hetSex: 'female', hetRatio: 1.0, xShift: 0.02, xZ: 0.3, y: yTwoX }).yWhy,
     undefined, 'a Y read carries no not-read reason')
   // Not shown two copies with no parent, and a loaded parent with no sex-chromosome call: as before.
-  assert.equal(shownSex('female', notShown, sc(false)), 'not read: two copies of the autosomes not shown')
+  assert.equal(shownSex('female', notShown, sc(false)), 'not read: the array does not show two copies of the autosomes')
   assert.equal(shownSex('male', undefined), 'male')
 }
 

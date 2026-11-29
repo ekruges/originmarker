@@ -63,6 +63,9 @@ export function StageCallout({ facts }: { facts: StageFacts | null }) {
       <Text style={{ fontSize: 11, color: 'var(--om-text-dim)', marginTop: 4, lineHeight: 1.45 }}>
         Limits of this figure: {f.caveat}.
       </Text>
+      {f.doubt ? (
+        <Text style={{ fontSize: 11, color: 'var(--om-higher)', marginTop: 4, lineHeight: 1.45 }}>{f.doubt}</Text>
+      ) : null}
     </div>
   )
 }

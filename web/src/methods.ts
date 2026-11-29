@@ -90,8 +90,8 @@ export function methodsParagraph(run: MethodsRun): Methods {
     + 'was changed, or where its stage did not resolve; what was seen on it was listed apart, and every claim '
     + `withheld was listed with its cause. A gain of part of a chromosome was not read on a sample calling under `
     + `${v('COMPLEX_CALL_RATE')} on chromosomes 1 to 22. A chromosome read as lost whose heterozygous share of calls `
-    + `was ${v('NO_TEMPLATE_HET')} or more was reported as carrying no DNA signal: both copies gone and a chromosome `
-    + 'that did not amplify read the same on one array.')
+    + `was ${v('NO_TEMPLATE_HET')} or more was reported as carrying no DNA signal: a chromosome gone from the cell and a `
+    + 'chromosome that did not amplify read the same on one array.')
   s.push('The stage was read from the heterozygosity and the spread of the allele fractions, a cell under '
     + `${v('HAPLOID_MAX_HET')} heterozygous carrying one genome.`)
   s.push('The sex chromosomes were read from chrX and chrY against the array\'s own autosomes, from the chrY '

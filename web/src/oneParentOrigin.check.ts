@@ -230,3 +230,23 @@ console.log('oneParentOrigin.check.ts: dropout inference pinned across four stag
     + 'grade its own answer, and a parent attached to one is a coin flip wearing a name.')
   console.log(`  band F: ${bandF} rows in the sweep, 0 naming a parent`)
 }
+
+// ONE SAMPLE NEVER NAMES TWO PARENTS FOR ONE COPY. Where the verdict names nobody and the chromosome's
+// copy-state reading names the absent copy, a "both present" verdict or an allele-class naming of the
+// other copy reads otherwise, and its line names no parent. A verdict that names a parent is the
+// row's own conflict test (pageSays.defectsForResult), not this one.
+{
+  const { readsOtherwise } = await import('./oneParentOrigin.ts')
+  assert.equal(readsOtherwise('both-present', undefined, 'maternal'), true)
+  assert.equal(readsOtherwise('refused', 'paternal', 'maternal'), true)
+  assert.equal(readsOtherwise('refused', 'maternal', 'maternal'), false)
+  assert.equal(readsOtherwise('known-parent-lost', 'paternal', 'maternal'), false)
+  assert.equal(readsOtherwise('both-present', undefined, undefined), false)
+  // A verdict that names a copy itself: an allele-class naming of the other copy is said to disagree.
+  const { classesDisagree } = await import('./oneParentOrigin.ts')
+  assert.equal(classesDisagree('other-parent-lost', 'paternal', 'paternal', 'maternal'), true)
+  assert.equal(classesDisagree('known-parent-lost', 'maternal', 'paternal', 'maternal'), true)
+  assert.equal(classesDisagree('other-parent-lost', 'maternal', 'paternal', 'maternal'), false)
+  assert.equal(classesDisagree('both-present', 'paternal', 'paternal', 'maternal'), false)
+  console.log('oneParentOrigin: a line that reads otherwise than its row names no parent')
+}

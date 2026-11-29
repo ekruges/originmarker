@@ -16,6 +16,9 @@ export const ALLOW = new Set(['chrX', 'chrY', 'chromInfo', 'cytoBand', 'refGene'
   // The panel page's sources and units: the gnomAD and dbSNP databases, the deCODE map, cM, dNTP.
   'gnomAD', 'dbSNP', 'deCODE', 'cM', 'dNTP'])
 const CAMEL = /\b[a-z]+[A-Z][A-Za-z0-9]*\b/g
+/** A constant's name (COMPLEX_DEVIANT_FRACTION; a RefSeq id such as NM_000518 is not one), and a code value that reads as a word: the material
+ *  class esc-single and the class and basis codes (copy-gain, heterozygosity-shortfall), and "chrgenome" (a chromosome label built from the genome-wide finding). */
+const CONSTANT = /\b[A-Z][A-Z0-9]*_[A-Z][A-Z0-9_]*\b|\b(?:esc-single|copy-gain|copy-loss|parental-absence|segmental-upd|cnn-loh|heterozygosity-shortfall)\b|\bchrgenome\b/g
 const FILE = /\b[\w-]+\.tsx?\b/g
 /** A path into the repository, printed or held for printing: a top folder of the repo, a slash, and a
  *  file with an extension. Read in every literal, prose or not, since a path is one word. */
@@ -63,6 +66,7 @@ export function proseFaults(src: string): string[] {
     // Prose has a space; markup (attribute="value") and a web address are not prose.
     if (!/\S \S/.test(text) || /\w="/.test(text) || /^https?:\/\//.test(text)) continue
     for (const w of text.match(CAMEL) ?? []) if (!ALLOW.has(w)) out.push(`${line}: ${w}`)
+    for (const w of text.match(CONSTANT) ?? []) out.push(`${line}: ${w}`)
     for (const w of text.match(FILE) ?? []) out.push(`${line}: ${w}`)
     for (const w of text.match(PROSE_PATH) ?? []) if (!(text.match(REPO_PATH) ?? []).includes(w)) out.push(`${line}: ${w}`)
   }
@@ -77,6 +81,8 @@ export function proseFaults(src: string): string[] {
   assert.deepEqual(proseFaults("const d = 'audit/truth/page-says-2026-11-17.txt'"), ['1: audit/truth/page-says-2026-11-17.txt'],
     'a repo path held in a one-word string is caught')
   assert.deepEqual(proseFaults("const e = 'Counts from notes/counts.tsv here.'"), ['1: notes/counts.tsv'])
+  assert.deepEqual(proseFaults("const f = 'a share over COMPLEX_DEVIANT_FRACTION here'"), ['1: COMPLEX_DEVIANT_FRACTION'])
+  assert.deepEqual(proseFaults("const g = 'on esc-single material'"), ['1: esc-single'])
 }
 
 const dir = new URL('./', import.meta.url).pathname
