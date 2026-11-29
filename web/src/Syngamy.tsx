@@ -59,7 +59,7 @@ import { CallFigure, CellFigure, defectMark, rowMark, segmentMark, withheldMark,
 import { runAlerts, type Defect } from './defects'
 import {
   callTitle, cardSays, chromCells, countText, noSignalChroms, segmentSpanText, defectsForResult, gainCells, notReportable, seenHeading, segmentKindText, drawnOf, figureNote, kindBesideWord, MEASURED_WHERE, measuredSentence,
-  PARENT_SENTENCE, readAgainst, seenMarkText, sexLine, tagOf, WORD, assemblyText, foldUnmeasured, type ChangeList,
+  PARENT_SENTENCE, readAgainst, seenMarkText, sexLine, tagOf, WORD, assemblyText, finalWhereOf, foldUnmeasured, NO_PARENT_TABLE_SAYS, listPieces, type TablePiece, type ChangeList,
 } from './pageSays'
 import { groupUnits } from './abnormalities'
 import { ORIGIN_WORD, readingOf, split, stretchText, timeGroup } from './timing'
@@ -349,7 +349,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
   const downloadTable = () => {
     const rebuilt = !!entries.find((x) => x.role === 'donor')?.inferred
     const rows = entries.filter((e) => e.result).map((e) => tableSampleOf(e.file.name, e.result!,
-      cardSays(e.result!, e.maternal, e.paired?.originClass ?? e.result!.originClass, rebuilt)))
+      cardSays(e.result!, e.maternal, e.paired?.originClass ?? e.result!.originClass, rebuilt), e.profile?.build.build))
     const blob = new Blob([syngamyTable(rows)], { type: 'text/tab-separated-values' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
@@ -1283,13 +1283,13 @@ function ResultCard({ entry, donorName, oocyteName, rebuilt, expect }: {
               {!r.noParent && <Axis label={m ? 'paternal' : ''} r={r} />}
               {m && <Axis label="maternal" r={m} />}
             </div>
-            <StageCallout facts={r.stage && entry.profile ? stageFacts(r.stage, entry.profile) : null} />
+            <StageCallout facts={r.stage && entry.profile ? stageFacts(r.stage, entry.profile, undefined, r.sexMaterial) : null} />
             {r.gains.length > 0 && (
               <div style={{ marginTop: 10 }}>
                 <Text size="xs" fw={700} mb={4}>{seenHeading(notReportable(r), 'Extra copies, and where they came from')}</Text>
                 {r.gains.map((g) => (
                   <div key={g.where} style={{ fontSize: 11, marginBottom: 5, lineHeight: 1.45 }}>
-                    <span style={{ fontFamily: 'var(--om-mono)', fontWeight: 600 }}>{g.where}{tagOf(r)(g.where)}</span>
+                    <span style={{ fontFamily: 'var(--om-mono)', fontWeight: 600 }}>{finalWhereOf(r.segments)(g.where)}{tagOf(r)(finalWhereOf(r.segments)(g.where))}</span>
                     {'  '}
                     <span style={{ color: g.called ? 'var(--om-blue)' : 'var(--om-higher)' }}>{gainCells(notReportable(r), g).origin}</span>
                     <div style={{ color: 'var(--om-text-dim)' }}>{gainCells(notReportable(r), g).why}</div>
@@ -1298,7 +1298,7 @@ function ResultCard({ entry, donorName, oocyteName, rebuilt, expect }: {
               </div>
             )}
             {notReportable(r) ? null : <SegmentCallout segments={r.segments} />}
-            <GainCallout gains={r.gains} seen={notReportable(r)} tag={tagOf(r)} />
+            <GainCallout gains={r.gains.map((g) => ({ ...g, where: finalWhereOf(r.segments)(g.where) }))} seen={notReportable(r)} tag={tagOf(r)} />
             {entry.paired && entry.paired.notes.length > 0 && (
               <Section title="Both parents">
                 {entry.paired.notes.filter((x) => !head.decided || !/cannot be classified/.test(x))
@@ -1725,7 +1725,7 @@ function SegmentCallout({ segments }: { segments: Segment[] }) {
         including a 44.9 Mb one on a bulk diploid adult who cannot have it, to 17 with none on any of
         the six bulk arrays. Extra copies are found by the same machinery with the shift reversed,
         validated on a constructed positive class: a block of a whole-chromosome-gain array spliced
-        into a clean one is called copy-gain at all four sizes tested, and the same splice from a
+        into a clean one is called an extra copy at all four sizes tested, and the same splice from a
         euploid array returns nothing.
       </Text>
     </Section>
@@ -1807,12 +1807,13 @@ function SampleDetail({ result: r, maternal, profile, gates: g, series, name }: 
               {sexLine(r.sexChromosome, r.sexMaterial)}
             </Text>
           )}
-          <ChromTable chroms={sex} ceiling={r.explainable} seen={notReportable(r)} rows={defectsForResult(r)} />
+          {/* With no parent the main table's sentence says this reading was not made; said once. */}
+          {r.noParent ? null : <ChromTable chroms={sex} ceiling={r.explainable} seen={notReportable(r)} rows={defectsForResult(r)} />}
         </Section>
       )}
 
       <Section title={seenHeading(notReportable(r), maternal ? 'Chromosomes, sperm donor' : 'Chromosomes')}>
-        <ChromTable chroms={r.chroms} ceiling={r.explainable} seen={notReportable(r)} rows={defectsForResult(r)} />
+        <ChromTable chroms={r.chroms} ceiling={r.explainable} seen={notReportable(r)} rows={listPieces(cardSays(r, maternal, r.originClass, false).list)} noParent={r.noParent} />
       </Section>
 
       {r.segments.length > 0 && (
@@ -1924,7 +1925,7 @@ function SampleDetail({ result: r, maternal, profile, gates: g, series, name }: 
 
       {maternal && (
         <Section title="Chromosomes, oocyte donor">
-          <ChromTable chroms={maternal.chroms} ceiling={maternal.explainable} seen={notReportable(r)} rows={defectsForResult(r)} />
+          <ChromTable chroms={maternal.chroms} ceiling={maternal.explainable} seen={notReportable(r)} rows={listPieces(cardSays(r, maternal, r.originClass, false).list)} />
         </Section>
       )}
 
@@ -1950,11 +1951,14 @@ function SampleDetail({ result: r, maternal, profile, gates: g, series, name }: 
   )
 }
 
-function ChromTable({ chroms, ceiling, seen = false, rows = [] }: {
+function ChromTable({ chroms, ceiling, seen = false, rows = [], noParent = false }: {
   chroms: ChromResult[]; ceiling: number; seen?: boolean
+  /** No parental array loaded: the table's reading was not made, and one sentence says so. */
+  noParent?: boolean
   /** The sample's change list, which states the final call where a whole call was withdrawn. */
-  rows?: Defect[]
+  rows?: TablePiece[]
 }) {
+  if (noParent) return <Text size="xs" c="dimmed">{NO_PARENT_TABLE_SAYS}</Text>
   const { shown, line } = foldUnmeasured(chroms, seen, rows)
   const bare = line ? <Text size="xs" c="dimmed">{line}</Text> : null
   if (!shown.length) return bare

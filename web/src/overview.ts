@@ -25,6 +25,8 @@ export interface OverviewRow {
   when: string[]
   /** The row's pieces, so a harness can attach the timing of each as the page does. */
   pieces: { startBp: number; endBp: number; kind: string }[]
+  /** A loss whose chromosome has no DNA signal (pageSays.whoseText says so on the card). */
+  noSignal?: boolean
 }
 
 /** What the overview reads of one sample. */
@@ -61,6 +63,7 @@ export function overviewSampleOf(
       when: [...new Set(g.pieces.flatMap((p) => (p.mechanismStretches ? p.mechanismStretches.map(stretchWord)
         : p.mechanism && ORIGIN_WORD[p.mechanism] ? [ORIGIN_WORD[p.mechanism]] : [])))],
       pieces: g.pieces.map((p) => ({ startBp: p.startBp, endBp: p.endBp, kind: p.kind })),
+      ...(rowDirection(g) === 'loss' && g.pieces.every((p) => p.noSignal) ? { noSignal: true } : {}),
     })),
     once: list.once.length,
     disturbed: !!list.disturbed,
@@ -123,6 +126,8 @@ export function overviewTable(samples: readonly OverviewSample[], arms: Arms): [
     for (const e of ['whole', 'arm', 'piece'] as const) n(`${d}, ${e}`, of.filter((r) => extentOf(r, arms) === e).length)
     for (const p of ['maternal', 'paternal'] as const) n(`${d}, ${p}`, of.filter((r) => r.origin === p).length)
     n(`${d}, parent not named`, of.filter((r) => r.origin !== 'maternal' && r.origin !== 'paternal').length)
+    // A chromosome with no DNA signal is counted as a loss; this line says how many of them there are.
+    if (d === 'loss') n('loss, no DNA signal', of.filter((r) => r.noSignal).length)
   }
   n('findings (copy-neutral, uneven shares, complex genome)',
     rows.filter((r) => r.direction === 'none').length + read.filter((s) => s.disturbed).length)

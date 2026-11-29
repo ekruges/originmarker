@@ -185,7 +185,7 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
   const surfaces = async () => {
     const s = says()
     const ov = new Map(overviewMod.overviewTable([overviewMod.overviewSampleOf(s.list, res)], new Map()))
-    const tsv = table.syngamyTable([table.tableSampleOf(id, res, s)]).trim().split('\n').slice(1).map((l: string) => l.split('\t'))
+    const tsv = table.syngamyTable([table.tableSampleOf(id, res, s, profile.build?.build)]).trim().split('\n').slice(1).map((l: string) => l.split('\t'))
     const at = (c: string) => tsv.map((x: string[]) => x[table.COLUMNS.indexOf(c)])
     const out: any = {
       overview: { changes: ov.get('changes with a gain or a loss'), findings: ov.get('findings (copy-neutral, uneven shares, complex genome)') },
@@ -198,7 +198,7 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
       // The fragile-site lines the card and the PDF print (fragileSites.fragileLines).
       cardFragile: fragileMod.fragileLines(s.list),
       // Where the stage word may not name the material, what the card and the PDF say (stage.stageDoubt).
-      stageDoubt: res.stage ? stageMod.stageDoubt(res.stage, profile) ?? null : null,
+      stageDoubt: res.stage ? stageMod.stageDoubt(res.stage, profile, res.sexMaterial) ?? null : null,
       // Every sentence the card prints of a row with neither a gain nor a loss.
       findingTexts: s.list.counted.filter((g: any) => pageSays.rowDirection(g) === 'none')
         .map((g: any) => [pageSays.whoseText(g), pageSays.rowSays(g, s.setup), pageSays.callTitle(g)].join(' | ')),
@@ -207,7 +207,7 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
     // state the final call, as the change list does.
     if (!s.list.notReported) {
       const gone = (res.chroms ?? []).filter((c: any) => /^(LOST|GAINED): /.test(c.note ?? '') && !c.aneuploidy)
-      if (gone.length) out.wholeWithdrawn = gone.map((c: any) => `chr${c.chrom}: ${pageSays.chromCells(false, c, s.defects).note}`)
+      if (gone.length) out.wholeWithdrawn = gone.map((c: any) => `chr${c.chrom}: ${pageSays.chromCells(false, c, pageSays.listPieces(s.list)).note}`)
     }
     if (s.list.notReported) {
       const nr = s.list.notReported

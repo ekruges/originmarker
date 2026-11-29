@@ -125,6 +125,9 @@ export interface Defect {
   sexSays?: string
   /** A whole loss whose calls are at noise (parentage.ChromResult.noSignal): its words are NO_SIGNAL_SAYS. */
   noSignal?: boolean
+  /** The class's words where they differ from KIND_WORD: with no parent loaded a homozygous stretch
+   *  is named by what was measured (kindWordOf). */
+  kindWord?: string
   /** The one-parent Mendelian test over the same interval, where it ran. */
   second?: { verdict: string; parent?: 'paternal' | 'maternal' | null }
   /** The scan's own pair: the missing-copy signal inside the call and with both copies present. */
@@ -345,6 +348,21 @@ export const KIND_WORD: Record<string, string> = {
   'sex-chromosomes': 'the sex chromosomes read two ways',
 }
 
+/**
+ * With no parental array loaded, the classes a homozygous stretch is read as, named by what was
+ * measured: such a stretch also arises where the two parents share it by descent, and only a
+ * parent's array tells that from both copies coming from one parent.
+ */
+export const NO_PARENT_KIND_WORD: Record<string, string> = {
+  'cnn-loh': 'stretch with heterozygosity lost, copy number at the cell\'s level',
+  isodisomy: 'whole chromosome with no heterozygous calls',
+  'segmental-upd': 'stretch with no heterozygous calls',
+}
+
+/** A class's words, with no parent loaded or with one. */
+export const kindWordOf = (kind: string, noParent?: boolean): string | undefined =>
+  (noParent ? NO_PARENT_KIND_WORD[kind] : undefined) ?? KIND_WORD[kind]
+
 /** Which way the copies went. A class that is neither a plain loss nor a plain gain has no
  *  direction, and the figure must not colour it as though it had one. */
 export type Direction = 'gain' | 'loss' | 'none'
@@ -366,7 +384,7 @@ export const headline = (d: Defect): string => {
   const where = d.chrom === 'genome' ? 'genome' : `chr${d.chrom}`
   // No copy is named lost and no parent is sought where the array reads no signal at all.
   if (d.noSignal) return `${where} ${NO_SIGNAL_WORD}`
-  const what = KIND_WORD[d.kind] ?? (d.kind === 'copy-gain' ? 'extra copy' : 'copy lost')
+  const what = d.kindWord ?? KIND_WORD[d.kind] ?? (d.kind === 'copy-gain' ? 'extra copy' : 'copy lost')
   // When a change arose is a different finding from whose it was, so it sits in the headline
   // whether or not a parent is named.
   const word = d.mechanismStretches ? 'origin read by stretch' : d.mechanism ? ORIGIN_WORD[d.mechanism] : ''

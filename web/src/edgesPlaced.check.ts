@@ -62,6 +62,13 @@ const texts: [string, string][] = [
   ...syngamyTable([tableSampleOf('s', r, { head: { word: 'W' }, setup: 'none', list, defects } as never)]).trim().split('\n')
     .map((l) => ['download row', l] as [string, string]),
 ]
+// The download's marker count is the row's own: the piece's segment, not the whole array's.
+{
+  const { COLUMNS } = await import('./syngamyTable.ts')
+  const rowsOut = syngamyTable([tableSampleOf('s', r, { head: { word: 'W' }, setup: 'none', list, defects } as never)]).trim().split('\n').slice(1).map((l) => l.split('\t'))
+  const at = (row: string[], c: string) => row[COLUMNS.indexOf(c as never)]
+  assert.deepEqual(rowsOut.map((x) => [at(x, 'chrom'), at(x, 'informative_markers')]), [['6', '9600'], ['3', '9600']])
+}
 const mark = defectMark(w, (r as { segments: Segment[] }).segments, null, undefined)
 texts.push(['figure sentence', mark.sentence], ['figure lines', mark.lines.join(' | ')])
 assert.equal(mark.unplaced, true, 'the zoom labels its drawn edges as not placed')

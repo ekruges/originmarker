@@ -502,8 +502,8 @@ export function gates(p: SampleProfile, inferred = false, role: 'parent' | 'samp
       name: 'heterozygosity plausible, per chromosome',
       value: worst[1],
       verdict: 'exclude',
-      detail: `chr${worst[0]} is ${(100 * worst[1]).toFixed(1)}% heterozygous, which one diploid `
-        + 'genome cannot be. The genome-wide figure can stay inside its bounds while individual '
+      detail: `chr${worst[0]} is ${(100 * worst[1]).toFixed(1)}% heterozygous, which a cell carrying `
+        + 'one genome or two cannot read. The genome-wide figure can stay inside its bounds while individual '
         + 'chromosomes sit far outside them, so this is tested per chromosome: a chromosome whose '
         + 'B-allele frequencies carry no homozygous population is a clustering failure on that '
         + 'chromosome, not biology, and both the noise ceiling and the zygosity call read it as '
@@ -521,7 +521,7 @@ export function gates(p: SampleProfile, inferred = false, role: 'parent' | 'samp
       : p.hetRate > 0.40
         ? `heterozygosity ${(100 * p.hetRate).toFixed(1)}% is above the plausible range for a `
           + 'single diploid genome on this array; treat allelic calls with suspicion'
-        : 'within the plausible range for one diploid genome',
+        : 'within the range a cell carrying one genome or two can read on this array',
   })
 
   // A file this module cannot read at all is a different finding from a file that failed to

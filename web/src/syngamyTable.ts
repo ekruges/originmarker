@@ -13,7 +13,9 @@
  * column would invite exactly the counting error the panel warns about.
  */
 import type { ParentageResult } from './parentage.ts'
-import { kindOf, NOT_REPORTED_SAYS, partGainsUnreadSays, SEEN, seenLocus, WORD, type CardSays } from './pageSays.ts'
+import { kindOf, NOT_REPORTED_SAYS, partGainsUnreadSays, reportOf, SEEN, seenLocus, WORD, type CardSays } from './pageSays.ts'
+import { segmentCoords } from './segments.ts'
+import { CHROM_LEN, type Build } from './buildref.ts'
 import { directionOf, originText } from './timing.ts'
 import { countedBreakPieces, fragileSiteText } from './fragileSites.ts'
 
@@ -37,6 +39,8 @@ export type TableChange = {
   fragile?: string
   /** Whether the piece's ends were placed (edgesPlacedText); absent on a row that is not a piece. */
   edges?: string
+  /** The parent is the mother, read from the father's absence with no mother loaded. */
+  inferred?: boolean
 }
 
 /** The download's words for whether a piece's two ends were placed. */
@@ -66,8 +70,21 @@ export type TableSample = {
  * result's role is a placeholder there. On a sample not reportable every row's word is "not
  * reported", as on the card, and its class column states only how it read against the array.
  */
-export function tableSampleOf(name: string, r: ParentageResult, says: CardSays): TableSample {
+export function tableSampleOf(name: string, r: ParentageResult, says: CardSays,
+  /** The array's assembly: a whole chromosome read with no parent carries that chromosome's length. */
+  build?: string | null): TableSample {
   const breaks = new Set(countedBreakPieces(says.list))
+  const len = CHROM_LEN[(build === 'GRCh38' ? 'GRCh38' : 'GRCh37') as Build]
+  // A whole chromosome is its whole extent: with no parent its last marker is not kept, so its length.
+  const endOf = (d: { chrom: string; locus: string; endBp: number }) =>
+    (d.locus === `chr${d.chrom}` && !d.endBp && len[d.chrom] ? len[d.chrom] : d.endBp)
+  // The row's own marker count: the test's over the interval, else the piece's own segment.
+  const markersOf = (d: { chrom: string; startBp: number; endBp: number; informative?: number }) => d.informative
+    ?? r.segments?.find((x) => x.chrom === d.chrom && segmentCoords(x).start === d.startBp && segmentCoords(x).end === d.endBp)?.markers
+  // With the father alone a maternal origin is inferred from his absence, as the report's header says.
+  const inferred = says.setup === 'measured' || says.setup === 'rebuilt'
+  const failed = reportOf(r) === 'not reportable' && !says.defects.length && r.integrity?.headline
+    ? `${r.integrity.headline}. Nothing on this sample is reported.` : undefined
   return {
     name,
     headline: says.head.word,
@@ -78,18 +95,19 @@ export function tableSampleOf(name: string, r: ParentageResult, says: CardSays):
     explainable: r.explainable,
     informative: r.informative,
     stage: r.stage?.stage,
-    note: says.list.partGainsUnread !== undefined ? partGainsUnreadSays(says.list.partGainsUnread) : undefined,
+    note: [failed, says.list.partGainsUnread !== undefined ? partGainsUnreadSays(says.list.partGainsUnread) : '']
+      .filter(Boolean).join(' ') || undefined,
     // On a sample not reportable a row states what was seen against the rest of the array, with no
     // class, parent or evidence sentence that would state a copy lost or gained.
     changes: says.defects.map((d) => (says.list.notReported
-      ? { chrom: d.chrom, startBp: d.startBp, endBp: d.endBp, kind: SEEN[directionOf(d.kind) ?? 'none'],
-        stage: d.stage, informative: d.informative, word: 'not reported', edges: edgesPlacedText(d),
+      ? { chrom: d.chrom, startBp: d.startBp, endBp: endOf(d), kind: SEEN[directionOf(d.kind) ?? 'none'],
+        stage: d.stage, informative: markersOf(d), word: 'not reported', edges: edgesPlacedText(d),
         why: d.arm ? `${seenLocus(d)}. ${NOT_REPORTED_SAYS}` : NOT_REPORTED_SAYS }
       : {
         // A chromosome with no DNA signal is not called a copy loss here either.
-        chrom: d.chrom, startBp: d.startBp, endBp: d.endBp, kind: d.noSignal ? 'no-dna-signal' : d.kind,
-        origin: d.origin, band: d.band, confidence: d.confidence,
-        inheritedMargin: d.inheritedMargin, stage: d.stage, informative: d.informative,
+        chrom: d.chrom, startBp: d.startBp, endBp: endOf(d), kind: d.noSignal ? 'no-dna-signal' : d.kind,
+        origin: d.origin, band: d.band, confidence: d.confidence, inferred: inferred && d.origin === 'maternal',
+        inheritedMargin: d.inheritedMargin, stage: d.stage, informative: markersOf(d),
         why: d.why, word: WORD[kindOf(d, says.setup)], when: originText(d), fragile: breaks.has(d) ? fragileSiteText(d) : undefined,
         edges: edgesPlacedText(d),
       })),
@@ -114,6 +132,7 @@ const basisOf = (c: TableChange): string => {
   if (c.band === 'inherited') return 'inherited-from-genome-call'
   if (c.band === 'F') return 'direction-only'
   if (!c.origin || c.origin === 'unclear') return 'none'
+  if (c.inferred) return 'inferred-from-paternal-absence'
   return 'measured-on-interval'
 }
 
@@ -154,7 +173,7 @@ export function syngamyTable(samples: readonly TableSample[]): string {
         // them anyway would be the channel through which they are quoted.
         cell(c.band === 'A' || c.band === 'B' ? c.confidence : undefined),
         cell(c.inheritedMargin), independent,
-        cell(c.informative ?? s.informative), cell(c.fragile), cell(c.why),
+        cell(c.informative), cell(c.fragile), cell(c.why),
       ].join('\t'))
     }
   }

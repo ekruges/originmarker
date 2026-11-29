@@ -114,7 +114,7 @@ const cellA: Defect[] = [
     { who: 'mother', check: 'carries', present: 19, read: 22, absent: false }] }, changesText(l))
   assert.equal(head.line, "Both parents' genomes are in this cell. 3 changes found on chromosomes 1 to 22; 1 more stretch seen once, not confirmed.")
   assert.equal(figureTitle(head, l, { failed: false, zygosity: 'diploid', cls: 'x', loaded: [] }),
-    "Both parents' copies are present on every chromosome, except three stretches.")
+    "Both parents' copies are present on every chromosome, except three stretches and one stretch seen once.")
   // One set of coordinates: the card line, the PDF cells and the figure all print the pieces' own.
   const six = l.counted.find((g) => g.chrom === '6')!
   assert.equal(whereText(six), 'chr6 71.1-107.0, 107.0-163.8 Mb')
@@ -331,7 +331,7 @@ const cellA: Defect[] = [
     note: "LOST: this chromosome calls at 50% of the genome's median rate" }
   const rows = [{ chrom: '17', kind: 'copy-loss', startBp: 6157, endBp: 52_598_275 },
     { chrom: '17', kind: 'copy-gain', startBp: 52_618_539, endBp: 78_359_420 }, { chrom: '3', kind: 'copy-loss', startBp: 0, endBp: 0 }]
-  assert.equal(chromCells(false, c, rows).note, 'not called whole: read in pieces, loss 0.0 to 52.6 Mb, gain 52.6 to 78.4 Mb')
+  assert.equal(chromCells(false, c, rows).note, 'not called whole: read in pieces, loss 0.0 to 52.6 Mb; gain 52.6 to 78.4 Mb')
   assert.equal(chromCells(false, c).note, 'not called whole: no change stands on it')
   assert.ok(chromCells(false, { ...c, aneuploidy: 'loss' }, rows).note.startsWith('LOST: '), 'a whole call that stands keeps its note')
   assert.ok(!chromCells(true, c, rows).note.includes('LOST'))
@@ -550,7 +550,7 @@ const cellA: Defect[] = [
   assert.deepEqual(P.aneuploidyCells(true, lost), ['lower than the rest of this array', 'not named: the sample is not reportable'])
   assert.equal(P.aneuploidyCells(false, lost)[0], 'LOSS')
   assert.equal(P.segmentKindText(true, { kind: 'copy-loss' }), 'lower than the rest of this array')
-  assert.equal(P.segmentKindText(false, { kind: 'copy-loss' }), 'DNA absent')
+  assert.equal(P.segmentKindText(false, { kind: 'copy-loss' }), 'copy lost')
   assert.deepEqual(P.gainCells(true, { kind: 'whole chromosome', origin: 'paternal', why: 'an extra copy' }),
     { kind: 'higher than the rest of this array', origin: 'not named', why: P.NOT_REPORTED_SAYS })
   assert.equal(P.levelWord(true, 'none', 0.2, 0.68, 1.65), 'lower than the rest of this array')

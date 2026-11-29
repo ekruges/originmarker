@@ -21,7 +21,7 @@ import { COMPLEX_CALL_RATE } from './abnormalities.ts'
 import { pct, type ParentageResult } from './parentage.ts'
 import type { DosageVerdict } from './dosageOrigin.ts'
 import {
-  defectsFrom, findingToDefect, KIND_WORD, mendelParent, parentNamed, withMechanism, type Defect, NO_SIGNAL_SAYS, NO_SIGNAL_WORD } from './defects.ts'
+  defectsFrom, findingToDefect, KIND_WORD, kindWordOf, NO_PARENT_KIND_WORD, mendelParent, parentNamed, withMechanism, type Defect, NO_SIGNAL_SAYS, NO_SIGNAL_WORD } from './defects.ts'
 import { segmentCoords, type Segment } from './segments.ts'
 import { directionOf, NOT_PLACED_TAG, placedTag, split, stretchWhere, stretchWord } from './timing.ts'
 import { sexRow, type SexChromosomeCall } from './sexChromosome.ts'
@@ -605,8 +605,8 @@ export const listChroms = (wheres: readonly string[]): string => {
  * or parent, as every other surface of that sample does.
  */
 /** A class in its plain phrase for a log line (defects.KIND_WORD), the dosage channel by its name. */
-export const classWord = (cls: string): string =>
-  (cls === 'dosage' ? 'allele dosage' : KIND_WORD[cls] ?? cls.replace(/-/g, ' '))
+export const classWord = (cls: string, noParent?: boolean): string =>
+  (cls === 'dosage' ? 'allele dosage' : kindWordOf(cls, noParent) ?? cls.replace(/-/g, ' '))
 
 /**
  * The tag a run-log label of a piece gets where that piece prints its scan window: the labels are
@@ -641,7 +641,7 @@ export function finalWhereOf(segments: readonly Segment[] | undefined): (where: 
 }
 
 export function changeLogLines(
-  r: Pick<ParentageResult, 'gains' | 'losses' | 'segments' | 'refusals'> & { dosageCalls?: ParentageResult['dosageCalls'] }
+  r: Pick<ParentageResult, 'gains' | 'losses' | 'segments' | 'refusals'> & { dosageCalls?: ParentageResult['dosageCalls']; noParent?: boolean }
     & { chroms?: readonly { chrom: string; aneuploidy?: string; noSignal?: boolean }[] },
   sampleName: string,
 ): ['DONE' | 'WARN', string][] {
@@ -659,7 +659,7 @@ export function changeLogLines(
   for (const c of r.dosageCalls ?? []) {
     const named = c.verdict === 'loaded-parent' || c.verdict === 'other-parent'
     const cls = (c as { cls?: string }).cls ?? 'dosage'
-    if (named && !seen) { out.push(['DONE', `origin (${classWord(cls)}) ${c.where}${tag(c.where)}: ${c.why}`]); continue }
+    if (named && !seen) { out.push(['DONE', `origin (${classWord(cls, r.noParent)}) ${c.where}${tag(c.where)}: ${c.why}`]); continue }
     const key = seen ? '' : `${cls}|${c.why}`
     const at = refusals.get(key)
     if (at) at.at.push(c.where)
@@ -668,8 +668,8 @@ export function changeLogLines(
   for (const { cls, why, at } of refusals.values()) {
     if (seen) {
       out.push(['WARN', `${at.length === 1 ? at[0] : `${at.length} intervals, on ${listChroms(at)}`}: origin ${verdictText(true, '')}`])
-    } else if (at.length === 1) out.push(['WARN', `origin (${classWord(cls)}) ${at[0]}${tag(at[0])}: ${why}`])
-    else out.push(['WARN', `${at.length} intervals (${classWord(cls)}) not evaluable for the same reason, on ${listChroms(at)}: ${why}`])
+    } else if (at.length === 1) out.push(['WARN', `origin (${classWord(cls, r.noParent)}) ${at[0]}${tag(at[0])}: ${why}`])
+    else out.push(['WARN', `${at.length} intervals (${classWord(cls, r.noParent)}) not evaluable for the same reason, on ${listChroms(at)}: ${why}`])
   }
   for (const g0 of r.gains ?? []) {
     const g = { ...g0, where: final(g0.where) }
@@ -740,19 +740,38 @@ const signed = (x: number): string => `${x > 0 ? '+' : ''}${x.toFixed(2)}`
  */
 const WHOLE_NOTE = /^(LOST|GAINED): /
 
-function withdrawnNote(c: ChromState, rows: readonly { chrom: string; kind: string; startBp: number; endBp: number }[]): string {
+/** What the card says of a row, for a chromosome table's note: counted, or why not. */
+const STATUS_SAYS: Record<Word, string> = {
+  'found two ways': 'counted as a change', consistent: 'counted as a change', 'position only': 'counted as a change',
+  'one reading': 'seen once, not counted as a change', 'also seen': 'read, not counted as a change',
+  'not reported': 'not reported',
+}
+
+/** A piece as a chromosome table reads it: where, which way, and the card's word on its row. */
+export type TablePiece = { chrom: string; kind: string; startBp: number; endBp: number; noSignal?: boolean; word?: Word }
+
+/** Every piece of a change list with the word its row carries, for the chromosome tables. */
+export const listPieces = (l: ChangeList): TablePiece[] =>
+  [...l.counted, ...l.once, ...l.seen, ...l.notReported?.rows ?? []].flatMap((g) => g.pieces.map((p) => ({ ...p, word: g.word })))
+
+function withdrawnNote(c: ChromState, rows: readonly TablePiece[]): string {
   const on = rows.filter((d) => d.chrom === c.chrom)
+  // A piece on a chromosome with no DNA signal is named as the card names it, with its status.
   return on.length
-    ? `not called whole: read in pieces, ${on.map((d) => `${directionOf(d.kind) ?? 'finding'} ${mb1(d.startBp)} to ${mb1(d.endBp)} Mb`).join(', ')}`
+    ? `not called whole: read in pieces, ${on.map((d) => `${d.noSignal ? NO_SIGNAL_WORD : directionOf(d.kind) ?? 'finding'} ${mb1(d.startBp)} to ${mb1(d.endBp)} Mb`
+      + `${d.word ? `, ${STATUS_SAYS[d.word]}` : ''}`).join('; ')}`
     : 'not called whole: no change stands on it'
 }
 
 /** A chromosome's verdict and note, as every chromosome table prints them. `rows` is the sample's
  *  change list (defectsForResult), read where a whole call was withdrawn. */
 export function chromCells(
-  seen: boolean, c: ChromState, rows: readonly { chrom: string; kind: string; startBp: number; endBp: number }[] = [],
+  seen: boolean, c: ChromState, rows: readonly TablePiece[] = [],
 ): { verdict: string; note: string } {
-  const verdict = stateWord(seen && c.verdict === 'absent', c.verdict.replace(/_/g, ' '), 'none')
+  // "not measured" names what was not measured: this table's reading, whether a parent's alleles are
+  // absent. A chromosome with no DNA signal reads so, as the card reads it.
+  const verdict = !seen && c.noSignal ? NO_SIGNAL_WORD
+    : stateWord(seen && c.verdict === 'absent', c.verdict === 'not_measured' ? ABSENCE_NOT_MEASURED : c.verdict.replace(/_/g, ' '), 'none')
   if (!seen && c.noSignal && !c.aneuploidy) {
     return { verdict, note: `NO DNA SIGNAL: ${NO_SIGNAL_SAYS}; ${c.note && WHOLE_NOTE.test(c.note) ? withdrawnNote(c, rows) : 'not called whole'}` }
   }
@@ -797,7 +816,7 @@ export const noSignalChroms = (chroms: readonly { chrom: string; noSignal?: bool
 export function segmentKindText(seen: boolean,
   sg: { kind: string; chrom?: string; contested?: boolean; absentParent?: string }, quiet: ReadonlySet<string> = new Set()): string {
   const word = sg.kind !== 'copy-gain' && sg.chrom !== undefined && quiet.has(sg.chrom) ? NO_SIGNAL_WORD
-    : sg.kind === 'copy-loss' ? 'DNA absent'
+    : sg.kind === 'copy-loss' ? 'copy lost'
     : sg.kind === 'copy-gain' ? 'extra copies'
       : sg.contested ? 'alleles absent, both parents'
         : sg.absentParent ? `${sg.absentParent} alleles absent` : "a parent's alleles absent"
@@ -868,7 +887,8 @@ export const LIST_SCOPE = 'chromosomes 1 to 22'
 
 /** The count line used under every headline. */
 export function changesText(l: ChangeList): string {
-  if (l.notReported) return 'Not reportable, so no change is reported.'
+  const partGains = l.partGainsUnread !== undefined ? ` ${partGainsUnreadSays(l.partGainsUnread)}` : ''
+  if (l.notReported) return `Not reportable, so no change is reported.${partGains}`
   const { changes: n, findings } = cardCounts(l)
   const once = l.once.length
   // Scoped to what the list reads, so it cannot contradict the sex-chromosome line beside it.
@@ -914,7 +934,7 @@ function whoseBase(g: ChangeRow): string {
     const kind = g.pieces[0].kind ?? ''
     // With the parent where the row has one, so the row does not withhold what its own figure
     // prints: the figure's heading is defects.headline, which names it.
-    return `${KIND_WORD[kind] ?? kind.replace(/-/g, ' ')}${who ? `, the ${who}` : ''}`
+    return `${g.pieces[0].kindWord ?? KIND_WORD[kind] ?? kind.replace(/-/g, ' ')}${who ? `, the ${who}` : ''}`
   }
   if (g.gain) return who ? `extra copy, the ${who}` : 'extra copy, parent not named'
   if (g.deeper) return 'second copy lost too'
@@ -939,7 +959,7 @@ export function callTitle(g: ChangeRow): string {
   const where = g.chrom === 'genome' ? 'The whole genome'
     : g.whole ? `Whole chromosome ${g.chrom}`
       : `Chromosome ${g.chrom}, ${mb1(g.startBp)} to ${mb1(g.endBp)} Mb `
-        + `(${((g.endBp - g.startBp) / 1e6).toFixed(1)} Mb${rowPlacedTag(g)})`
+        + `(${((g.endBp - g.startBp) / 1e6).toFixed(1)} Mb${rowPlacedTag(g) ? `, ${NOT_PLACED_TAG.slice(1, -1)}` : ''})`
   return `${where}: ${whoseText(g)}${stretched ? ', origin read by stretch' : ''}.`
 }
 
@@ -1041,6 +1061,7 @@ function drawnTitle(head: Headline, l: ChangeList, h: HeadInput): string {
   if (l.notReported) {
     return `${h.noParent ? 'Copy number along every chromosome' : head.line.split('. ')[0].replace(/\.$/, '')}. `
       + 'This sample is not reportable, so nothing marked is reported.'
+      + (l.partGainsUnread !== undefined ? ` ${partGainsUnreadSays(l.partGainsUnread)}` : '')
   }
   // The figure counts only what it draws.
   const { changes: n, findings: f } = cardCounts({ ...l, counted: l.counted.filter((g) => !isSexRow(g)) })
@@ -1048,7 +1069,9 @@ function drawnTitle(head: Headline, l: ChangeList, h: HeadInput): string {
   const findings = f ? count(f, 'finding', 'findings') : ''
   const join = (a: string) => [a, findings].filter(Boolean).join(' and ')
   const what = join(n ? count(n, allPieces ? 'stretch' : 'change', allPieces ? 'stretches' : 'changes') : '')
-  const except = what ? `, except ${what}` : ''
+  // A row seen once is not counted, but its chromosome is not read as carrying both copies either.
+  const once = l.once.filter((g) => !isSexRow(g)).length
+  const except = what || once ? `, except ${[what, once ? count(once, 'stretch seen once', 'stretches seen once') : ''].filter(Boolean).join(' and ')}` : ''
   // Where the list read the sex chromosomes, the figure says so and that it does not draw them.
   const sexRow = [...l.counted, ...l.once, ...l.seen].some(isSexRow)
   const none = (n ? '' : ` No gain or loss was found on ${LIST_SCOPE}${l.sexRead && !sexRow ? ' and the sex chromosomes; '
@@ -1069,11 +1092,10 @@ function drawnTitle(head: Headline, l: ChangeList, h: HeadInput): string {
 
 /* --- one sample, as every surface says it --------------------------------------------------- */
 
-/** The call rate on chromosomes 1 to 22 where a sample reported is under the part-gain line. */
+/** The call rate on chromosomes 1 to 22 where a sample, reportable or not, is under the part-gain line. */
 export const partGainsUnreadOf = (r: Pick<ParentageResult, 'integrity' | 'refusals'>): number | undefined => {
   const rate = r.integrity?.measures?.callRate
-  return rate !== undefined && Number.isFinite(rate) && rate < COMPLEX_CALL_RATE && reportOf(r) !== 'not reportable'
-    ? rate : undefined
+  return rate !== undefined && Number.isFinite(rate) && rate < COMPLEX_CALL_RATE ? rate : undefined
 }
 
 export interface CardSays { setup: Setup; list: ChangeList; head: Headline; defects: Defect[]; title: string }
@@ -1248,8 +1270,11 @@ export function defectsForResult(r: ParentageResult): Defect[] {
     // verdict on a chromosome the alleles declined, and until now the row simply carried no allele
     // sentence: a reader comparing the two channels could not tell a chromosome with nothing to
     // read from one the array failed on. The refusal states which.
-    const withheldWhy = !k && c.contributionWithheld
-      ? ` The alleles reached no verdict here: ${c.contributionWithheld}.`
+    // Named apart from the reading that named the parent, so the row never says the alleles both
+    // did and did not reach a verdict.
+    const withheldWhy = r.noParent ? ''
+      : !k && c.contributionWithheld
+      ? ` The opposite-homozygote count reached no verdict here: ${c.contributionWithheld}.`
       : ''
     const conflictWhy = conflict
       ? ` The allele count and the Mendelian channel name different parents, so no parent is named.`
@@ -1287,12 +1312,15 @@ export function defectsForResult(r: ParentageResult): Defect[] {
           + '+0.42 log2, measured over 1,012 chromosomes.'
         : `calls at ${c.callFraction.toFixed(2)}x the genome rate with intensity `
           + `${c.lrrShift > 0 ? '+' : ''}${c.lrrShift.toFixed(2)} log2 from the rest, neither of `
-          + 'which reached a whole-chromosome verdict; the alleles did.')
+          + 'which reached a whole-chromosome verdict; '
+          + (letters && !(r.twoParents && k) ? 'the copy-state reading of the alleles did.' : 'the alleles did.'))
         + `${lettersWhy}${withheldWhy}${conflictWhy}${mixedWhy}`
         + (c.aneuploidy === 'gain' && ag && alleleEvent(c) ? ` By the alleles: ${ag.why}.` : '')
         + (gainConflict ? ' The alleles and the dosage channel name different parents, so no parent is named.' : '')
         + `${named ? ` ${mendel?.why}` : ''}`
-        + (scored?.why && !named && !letters && !gainParent ? ` ${scored.why}` : ''),
+        // With no parent loaded the row says once, as a sentence, that no parent is read.
+        + (r.noParent ? ' No parental array was loaded, so no parent is named.'
+          : scored?.why && !named && !letters && !gainParent ? ` ${cap(scored.why)}` : ''),
     } as never
   })
 
@@ -1314,7 +1342,7 @@ export function defectsForResult(r: ParentageResult): Defect[] {
         r.stage, r.dosageCalls ?? []).map((d) => (quiet.has(d.chrom) && directionOf(d.kind) === 'loss' ? { ...d, noSignal: true } : d)),
       // One list, not two. A copy-neutral event and a deletion are different measurements
       // of the same kind of thing and a reader compares them against each other.
-      ...(r.findings ?? []).map((f) => findingToDefect(f, r.stage,
+      ...(r.findings ?? []).map((f) => ({ ...findingToDefect(f, r.stage,
         // The call scored over THIS finding's own interval, matched by the same label the
         // scorer wrote, so a finding shows the origin that was actually measured for it
         // rather than one borrowed from its chromosome.
@@ -1327,7 +1355,7 @@ export function defectsForResult(r: ParentageResult): Defect[] {
           ? genomeGrade(r)
           : (r.dosageCalls ?? []).find((d: { where: string }) => d.where
             === `chr${f.chrom} ${(f.startBp / 1e6).toFixed(1)}-${(f.endBp / 1e6).toFixed(1)}Mb`),
-        r.role)),
+        r.role), ...(r.noParent && NO_PARENT_KIND_WORD[f.cls] ? { kindWord: NO_PARENT_KIND_WORD[f.cls] } : {}) })),
     ], r.uniformity)
 }
 
@@ -1341,14 +1369,21 @@ export const assemblyText = (b: { build: string | null; illegal: Record<string, 
 
 /** A chromosome table's rows that read only "not measured" fold into one line that names them and
  *  says how many; the rows that say more stay. `line` is null where no row is bare. */
+/** A chromosome table's verdict where its reading, a parent's alleles absent, was not made. */
+export const ABSENCE_NOT_MEASURED = "parent's alleles not measured"
+
+/** What a chromosome table says in place of its rows where no parental array was loaded. */
+export const NO_PARENT_TABLE_SAYS = 'Whether a chromosome lacks a parent\'s alleles is not read: no parental array was '
+  + 'loaded, and that reading needs a parent\'s genotypes. Copy number is read on every chromosome, above.'
+
 export function foldUnmeasured<C extends ChromState>(
-  chroms: readonly C[], seen: boolean, rows: readonly { chrom: string; kind: string; startBp: number; endBp: number }[] = [],
+  chroms: readonly C[], seen: boolean, rows: readonly TablePiece[] = [],
 ): { shown: C[]; line: string | null } {
-  const isBare = (c: C) => { const x = chromCells(seen, c, rows); return x.verdict === 'not measured' && !x.note }
+  const isBare = (c: C) => { const x = chromCells(seen, c, rows); return x.verdict === ABSENCE_NOT_MEASURED && !x.note }
   const bare = chroms.filter(isBare).map((c) => `chr${c.chrom}`)
   return {
     shown: chroms.filter((c) => !isBare(c)),
-    line: !bare.length ? null : bare.length === 1 ? `Not measured on ${bare[0]}.`
-      : `Not measured on ${bare.length} chromosomes: ${bare.join(', ')}.`,
+    line: !bare.length ? null : bare.length === 1 ? `Whether a parent's alleles are absent is not measured on ${bare[0]}.`
+      : `Whether a parent's alleles are absent is not measured on ${bare.length} chromosomes: ${bare.join(', ')}.`,
   }
 }

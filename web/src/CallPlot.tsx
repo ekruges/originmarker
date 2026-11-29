@@ -200,7 +200,8 @@ function SaveFigure({ box, name, cols }: {
           c.removeAttribute('style')
           return c.outerHTML
         })
-        const label = 'Every chromosome of this cell, how many copies came from each parent,'
+        // True with or without a parent: the bars are split by parent only where both are loaded.
+        const label = 'Every chromosome of this cell, how many copies it carries,'
           + ' and every change along its own chromosome'
         saveText(fixVars(
           `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"`
@@ -447,7 +448,7 @@ export function WholeCell({ data, marks, name, numbers, focus, title, note, chip
     <div ref={ref} style={{ position: 'relative', margin: '8px 0 2px', maxWidth: '100%' }}>
       <svg ref={svg} xmlns="http://www.w3.org/2000/svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`}
         fontFamily="system-ui, -apple-system, sans-serif" fontSize={11} role="img"
-        aria-label="Every chromosome of this cell, how many copies came from each parent"
+        aria-label="Every chromosome of this cell, how many copies it carries"
         style={{ display: 'block', touchAction: 'pan-y' }}
         onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setTip(null)}
       >
@@ -808,12 +809,12 @@ const where = (chrom: string, s: number, e: number) =>
  * A class that is neither a plain loss nor a plain gain keeps its own words: a row the card calls
  * an imbalance must not read in the figure as a copy gone.
  */
-function wordOf(gain: boolean, parent: Role | null, both: boolean, withheld?: string, kind?: string): string {
+function wordOf(gain: boolean, parent: Role | null, both: boolean, withheld?: string, kind?: string, kindWord?: string): string {
   if (withheld) return gain ? 'extra copy, not reported' : 'copy gone, not reported'
   const plain = !kind || kind === 'copy-loss' || kind === 'copy-gain' || kind === 'parental-absence'
     || kind === 'monosomy' || kind === 'trisomy' || kind === 'segmental-deletion'
     || kind === 'segmental-duplication'
-  if (!plain) return KIND_WORD[kind] ?? (gain ? 'extra copy' : 'copy gone')
+  if (!plain) return kindWord ?? KIND_WORD[kind] ?? (gain ? 'extra copy' : 'copy gone')
   if (parent) return `${parent === 'paternal' ? "father's" : "mother's"} copy ${gain ? 'doubled' : 'gone'}`
   return both ? (gain ? 'both copies doubled' : 'both copies gone') : gain ? 'an extra copy' : 'a copy gone'
 }
@@ -894,7 +895,7 @@ export function defectMark(
     chrom: d.chrom, startBp: whole ? 0 : d.startBp, endBp: end, whole, gain, parent: named,
     dir: direction(gain, d.kind),
     // A chromosome with no DNA signal says so in the legend and the zoom, as the card does.
-    word: d.noSignal ? NO_SIGNAL_WORD : wordOf(gain, named, !!deeper, undefined, d.kind),
+    word: d.noSignal ? NO_SIGNAL_WORD : wordOf(gain, named, !!deeper, undefined, d.kind, d.kindWord),
     sentence: d.noSignal ? `Whole chromosome ${d.chrom} (${(end / 1e6).toFixed(0)} Mb): ${NO_SIGNAL_SAYS}.`
       : whole ? `Whole chromosome ${d.chrom} (${(end / 1e6).toFixed(0)} Mb): ${what}${named ? `, ${WHOSE[named]}` : ', parent not named'}.`
       : `${where(d.chrom, d.startBp, d.endBp)}: ${what}${named ? `, ${WHOSE[named]}` : ''}.`,

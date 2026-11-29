@@ -555,7 +555,9 @@ export function pairedWithinSample(samples: readonly PairedSample[]): PairedResu
  *  none to count. */
 export const exclusionText = (e: { maternal: number; paternal: number; balanced: boolean }): string =>
   (!e.maternal && !e.paternal ? ''
-    : `Samples left out as unclear: ${e.maternal} declared maternal and ${e.paternal} declared paternal, `
+    // A sample left out is counted by the parent it was read against: one read against the father
+    // would have joined the maternal group had it carried no paternal genome, and the reverse.
+    : `Samples left out as unclear: ${e.maternal} read against the father and ${e.paternal} read against the mother, `
       + (e.balanced ? 'within one of each other, so leaving them out does not unbalance the groups.'
         : 'more than one apart, so the groups may differ in quality and the comparison is not balanced.'))
 

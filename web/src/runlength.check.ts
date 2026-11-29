@@ -91,7 +91,7 @@ assert.equal(cases, 12)
   assert.equal(c3.longestRun, c5.longestRun)
   assert.equal(c3.runP, c5.runP)
   assert.equal(c3.verdict, c5.verdict)
-  assert.match(c3.note, /does NOT distinguish copy-loss from copy-neutral/)
+  assert.match(c3.note, /does NOT distinguish a copy lost from copy-neutral/)
 }
 
 // --- 2. numerical stability where the direct form fails --------------------------------

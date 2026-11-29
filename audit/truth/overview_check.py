@@ -85,6 +85,10 @@ def recount(records):
         for p in ("maternal", "paternal"):
             want[f"{d}, {p}"] = sum(g["origin"] == p for g in of)
         want[f"{d}, parent not named"] = sum(g["origin"] not in ("maternal", "paternal") for g in of)
+    # Losses on a chromosome the record marks as having no DNA signal.
+    quiet = {(id(r), c["chrom"]) for r in read for c in r.get("chroms", []) if c.get("noSignal")}
+    want["loss, no DNA signal"] = sum(1 for r in read for g in r["card"]["counted"]
+                                      if direction(g) == "loss" and (id(r), g["chrom"]) in quiet)
     want["findings (copy-neutral, uneven shares, complex genome)"] = (
         sum(1 for g in rows if not direction(g)) + sum(1 for r in read if r["card"]["disturbed"]))
     want["stretches seen once, not counted"] = sum(r["card"]["once"] for r in read)

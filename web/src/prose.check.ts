@@ -17,8 +17,8 @@ export const ALLOW = new Set(['chrX', 'chrY', 'chromInfo', 'cytoBand', 'refGene'
   'gnomAD', 'dbSNP', 'deCODE', 'cM', 'dNTP'])
 const CAMEL = /\b[a-z]+[A-Z][A-Za-z0-9]*\b/g
 /** A constant's name (COMPLEX_DEVIANT_FRACTION; a RefSeq id such as NM_000518 is not one), and a code value that reads as a word: the material
- *  class esc-single, and "chrgenome" (a chromosome label built from the genome-wide finding). */
-const CONSTANT = /\b[A-Z][A-Z0-9]*_[A-Z][A-Z0-9_]*\b|\besc-single\b|\bchrgenome\b/g
+ *  class esc-single and the class and basis codes (copy-gain, heterozygosity-shortfall), and "chrgenome" (a chromosome label built from the genome-wide finding). */
+const CONSTANT = /\b[A-Z][A-Z0-9]*_[A-Z][A-Z0-9_]*\b|\b(?:esc-single|copy-gain|copy-loss|parental-absence|segmental-upd|cnn-loh|heterozygosity-shortfall)\b|\bchrgenome\b/g
 const FILE = /\b[\w-]+\.tsx?\b/g
 /** A path into the repository, printed or held for printing: a top folder of the repo, a slash, and a
  *  file with an extension. Read in every literal, prose or not, since a path is one word. */

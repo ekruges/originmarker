@@ -724,9 +724,16 @@ export interface StageFacts {
  * 18 of 21 bulk DNA arrays call 94% or more of their markers with an allele-fraction spread of 0.115
  * or less, among them the three heterozygosity alone staged as cells. The stage is not changed here.
  */
-export function stageDoubt(call: StageCall, profile: { callRate?: number; hetBafSd?: number }): string | undefined {
+export function stageDoubt(call: StageCall, profile: { callRate?: number; hetBafSd?: number },
+  /** The sample's material reading (sexMaterial.ts): where two copies of the autosomes are not shown,
+   *  however the stage was read, the word is said not to count genomes. */
+  material?: { diploid: boolean; haploid: boolean; staged: boolean; why: string }): string | undefined {
   if (call.stage === 'failed' || call.stage === 'unknown' || call.stage === 'haploid') return undefined
   const word = call.stage.replace(/-/g, ' ')
+  if (call.dropInCorrected === undefined && material && material.staged && !material.diploid && !material.haploid) {
+    return `How many genomes this cell carries is not read: ${material.why.split('. ')[0]}. The word names the `
+      + 'material its heterozygosity matches, not a count of genomes.'
+  }
   if (call.dropInCorrected !== undefined) {
     return `How many genomes this cell carries is not read: with drop-in removed it is staged ${word} from its `
       + 'heterozygosity, and there one genome and two read alike on this chip (on clean arrays 18 of 18 '
@@ -746,6 +753,7 @@ export function stageFacts(
   call: StageCall,
   profile: { hetRate: number; hetBafSd?: number; callRate?: number },
   bulkMaxBafSd = BULK_MAX_BAF_SD,
+  material?: Parameters<typeof stageDoubt>[2],
 ): StageFacts {
   const sd = profile.hetBafSd
   const known = sd !== undefined && Number.isFinite(sd)
@@ -763,7 +771,7 @@ export function stageFacts(
     markerFloor: call.markerFloor,
     caveat: call.caveat,
     why: call.why,
-    doubt: stageDoubt(call, profile),
+    doubt: stageDoubt(call, profile, material),
   }
 }
 

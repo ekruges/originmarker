@@ -352,7 +352,7 @@ export function analyseRuns(
           : 'the sample\'s genome-wide absence indicator was not supplied, so nothing has '
             + 'demonstrated that runs of artefact are independent here.')
         + ' The contiguity above is an observation, not a significance claim, and it does NOT '
-        + 'distinguish copy-loss from copy-neutral LOH.'
+        + 'distinguish a copy lost from copy-neutral LOH.'
     } else if (threshold !== null && run >= threshold) {
       verdict = 'significant_run'
       note = `${run} consecutive L3-capable markers with the paternal allele undetected, against `
@@ -360,7 +360,7 @@ export function analyseRuns(
         + `This sample's artefact away from this chromosome runs `
         + `${clustering!.ratio.toFixed(1)}x independence over ${clustering!.n.toLocaleString()} `
         + 'markers, inside the bound, so the tail is usable here. Contiguity is what separates '
-        + 'this from independent artefact. It does NOT distinguish copy-loss from copy-neutral '
+        + 'this from independent artefact. It does NOT distinguish a copy lost from copy-neutral '
         + 'LOH: both remove paternal alleles contiguously, and only LRR separates them.'
     } else if (
       opts.eventSizeOfInterestBp !== undefined && floor !== null

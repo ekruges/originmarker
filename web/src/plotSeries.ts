@@ -251,7 +251,7 @@ export function plotData(src: PlotSource, x: {
     if (key === 'intensity') {
       return { key, parent: null, kind: 'level', label: 'Copies in all',
         tech: 'Each bar is how many copies are here in all, from the signal strength against this cell\'s '
-          + 'own level (median log R ratio). Two in all is a normal chromosome.' }
+          + 'own level (median log R ratio). The grey band is the level this cell holds on its chromosomes with no change.' }
     }
     return null
   }

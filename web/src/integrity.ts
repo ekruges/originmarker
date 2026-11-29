@@ -89,6 +89,8 @@ export interface IntegrityInput {
   /** The physical failure the stage refusal named, or `proxy` where its test names none. Read on a
    *  failed stage only. */
   stageCause?: PhysicalCause | 'proxy'
+  /** No parental array loaded: the limits speak of no parental call. */
+  noParent?: boolean
 }
 
 /**
@@ -159,7 +161,7 @@ export function assessIntegrity(input: IntegrityInput): IntegrityCall {
         + 'so there is no material whose dropout could parameterise a likelihood and no genome the '
         + 'statistics could describe. Anything listed as seen on this sample was read by a measurement '
         + 'that is not measuring a genome.',
-      limits: 'Nothing on this sample is reportable. Do not read its changes, its parental calls '
+      limits: `Nothing on this sample is reportable. Do not read its changes${input.noParent ? '' : ', its parental calls'} `
         + 'or its counts, and do not include it in any comparison across samples.',
       measures,
       cause,

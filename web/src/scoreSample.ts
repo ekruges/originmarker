@@ -40,7 +40,7 @@ import {
   DIPLOID_MIN,
 } from './obligateHet.ts'
 import { originBlockedByClass, namedAParent } from './defects.ts'
-import { changeLogLines, classWord, listChroms, partGainsUnreadOf, partGainsUnreadSays, tagOf } from './pageSays.ts'
+import { changeLogLines, classWord, listChroms, NOT_REPORTED_SAYS, notReportable, partGainsUnreadOf, partGainsUnreadSays, tagOf } from './pageSays.ts'
 import { callSiblingOrigin, hetRule, type AB as SibAB } from './siblingOrigin.ts'
 import { callOneParentOrigin, classesDisagree, readsOtherwise } from './oneParentOrigin.ts'
 import { callDosageOrigin, materialOf, originUnreachable } from './dosageOrigin.ts'
@@ -734,6 +734,8 @@ export async function scoreSample(input: {
     yBearing: sexCall(acc.sex).yBearing,
   })
   result.refusals = []
+  // The taxonomy's lines wait for the integrity call, so a sample not reportable logs what was seen.
+  const findingLines: { tag: LogTag; text: string; chrom: string }[] = []
   result.parentGenome = patGenome
   if (pat.absent) {
     result.noParent = true
@@ -2073,6 +2075,8 @@ export async function scoreSample(input: {
           backgroundHet: selfMarkers.length
             ? selfMarkers.filter((m) => m.het).length / selfMarkers.length : undefined,
           intensity: lrrAll.length > 0,
+          noParent: !!pat.absent,
+          copiesNotShown: !material.diploid,
         },
       ),
     ]
@@ -2149,11 +2153,11 @@ export async function scoreSample(input: {
     for (const g of byShape.values()) {
       const tag = g.blocked ? 'WARN' : 'DONE'
       // The class in its plain phrase, as every other surface prints it, never its code name.
-      const word = classWord(g.cls)
-      log(tag, `${word}, ${g.chrom === 'genome' ? 'whole genome' : `chr${g.chrom}`}: ${g.evidence}`)
+      const word = classWord(g.cls, !!pat.absent)
+      findingLines.push({ tag, chrom: g.chrom, text: `${word}, ${g.chrom === 'genome' ? 'whole genome' : `chr${g.chrom}`}: ${g.evidence}` })
       if (g.at.length > 1) {
-        log(tag, `and ${g.at.length - 1} more finding`
-          + `${g.at.length === 2 ? '' : 's'} (${word}) reading the same way, on ${listChroms(g.at)}`)
+        findingLines.push({ tag, chrom: g.chrom, text: `and ${g.at.length - 1} more finding`
+          + `${g.at.length === 2 ? '' : 's'} (${word}) reading the same way, on ${listChroms(g.at)}` })
       }
     }
   }
@@ -2502,7 +2506,8 @@ export async function scoreSample(input: {
     const scorable = (result.findings ?? [])
       .filter((f) => !originBlockedByClass(f.cls) && f.chrom !== 'genome')
     if (scorable.length) {
-      log('SCAN', `scoring parental origin on ${scorable.length} finding`
+      // With no parent loaded the dosage channel runs and names no parent, so the line says so.
+      log('SCAN', `${pat.absent ? 'reading allele dosage, which names no parent with none loaded, on' : 'scoring parental origin on'} ${scorable.length} finding`
         + `${scorable.length === 1 ? '' : 's'}`)
     }
     let scoredSoFar = 0
@@ -2535,7 +2540,8 @@ export async function scoreSample(input: {
     // already carries it.
     const segs = result.segments.filter((sg) => !whole.has(sg.chrom))
     if (segs.length) {
-      log('SCAN', `scoring parental origin on ${segs.length} segment`
+      // With no parent loaded the dosage channel runs and names no parent, so the line says so.
+      log('SCAN', `${pat.absent ? 'reading allele dosage, which names no parent with none loaded, on' : 'scoring parental origin on'} ${segs.length} segment`
         + `${segs.length === 1 ? '' : 's'}`)
     }
     for (const sg of segs) {
@@ -2776,6 +2782,7 @@ export async function scoreSample(input: {
       allelesStand: (uninterpretable && alleleClaims.size > 0) || intensityWithheld,
       normalFraction: normal,
       stageCause,
+      noParent: !!pat.absent,
     })
     // A LABEL IS A REFUSAL TOO. These levels remove nothing, but tell the reader what on the sample
     // is not reportable. Recorded as soft, under the cause the level rests on.
@@ -2792,6 +2799,10 @@ export async function scoreSample(input: {
       `${sampleName}: ${result.integrity.headline}${partGains !== undefined ? `. ${partGainsUnreadSays(partGains)}` : ''}`)
   }
   // After the integrity call, so a sample not reportable logs what was seen, not a change.
+  if (notReportable(result)) {
+    const at = (result.findings ?? []).map((f) => (f.chrom === 'genome' ? 'genome' : `chr${f.chrom}`))
+    if (at.length) log('WARN', `${at.length} finding${at.length === 1 ? '' : 's'} read unlike the rest of this array, on ${listChroms(at)}. ${NOT_REPORTED_SAYS}`)
+  } else for (const x of findingLines) log(x.tag, x.text)
   for (const [level, line] of changeLogLines(result, sampleName)) log(level, line)
 
   return result

@@ -1106,10 +1106,10 @@ console.log('scoreSample.check.ts: a refusal names the array when the array is w
   ]
   // A claim that a parent was loaded or read. The report's account of what a parent would add
   // ("Naming a PARENT ... needs both parents loaded") is a statement of a limit and is allowed.
-  const CLAIM = /loaded parent|the parents are|the parents offer|parents' genotypes|One parental array|Sperm donor|Oocyte donor|Donor heterozygosity|\bSperm\b|\bfather|\bmother|\bpaternal|\bmaternal|genotyped parent|carries one parent's genome/
+  const CLAIM = /Parent of origin here|scoring parental origin|segment from one parent only|same parental homologue|its parental calls|Not measured on|each parent|loaded parent|the parents are|the parents offer|parents' genotypes|One parental array|Sperm donor|Oocyte donor|Donor heterozygosity|\bSperm\b|\bfather|\bmother|\bpaternal|\bmaternal|genotyped parent|carries one parent's genome/
   const said = texts.flatMap(([w, t]) => (t.match(new RegExp(`.{0,60}(${CLAIM.source}).{0,40}`, 'g')) ?? []).map((m) => `${w}: ${m}`))
   assert.deepEqual(said, [], `with no parent loaded these speak of one:\n${said.join('\n')}`)
-  const CODE = /\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b|\besc-single\b|\bchrgenome\b/
+  const CODE = /\b[A-Z][A-Z0-9]*_[A-Z][A-Z0-9_]*\b|\b(?:esc-single|heterozygosity-shortfall|called copy-gain)\b|\bchrgenome\b/
   const code = texts.filter(([w]) => w === 'log' || w === 'report').flatMap(([w, t]) => (t.match(new RegExp(`.{0,40}(${CODE.source}).{0,20}`, 'g')) ?? []).map((m) => `${w}: ${m}`))
   assert.deepEqual(code, [], `code names in the report or the log:\n${code.join('\n')}`)
   console.log('  with no parent loaded nothing printed speaks of one, and no code name is printed')
