@@ -7,7 +7,7 @@ set -uo pipefail
 POOL=$(cd "$(dirname "$0")" && pwd)/pool.sh
 T=$(mktemp -d)
 trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$T"' EXIT
-export POOL_DISK_GB=0 POOL_DIR=$T/pool POOL_JOBS=3 POOL_GAP=0 POOL_TICK=1 POOL_FREE_KB=99999999 POOL_RESERVE_GB=1 POOL_JOB_GB=1
+export POOL_DISK_GB=0 POOL_LOAD=0 POOL_DIR=$T/pool POOL_JOBS=3 POOL_GAP=0 POOL_TICK=1 POOL_FREE_KB=99999999 POOL_RESERVE_GB=1 POOL_JOB_GB=1
 fail() { echo "FAIL: $*"; exit 1; }
 
 for lane in a b; do
