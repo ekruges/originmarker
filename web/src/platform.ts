@@ -399,10 +399,11 @@ const CYTOSNP12_MEASURED = {
   // the lowest call rate of the 8 parents
   VENDOR_CALL_RATE: 0.795,
 }
-/** V2: the lowest parent (bulk; trophectoderm set to it, unreachable), the median cell, the lowest
- *  cell (the diploid floor, the blastomere rung). */
-const STAGE_RUNGS = [0.303, 0.303, 0.086, 0.033]
-const DIPLOID_FLOOR = 0.033
+/** V2, on the stage module's own statistic (profile.hetRate, every placed row): the lowest parent
+ *  (bulk; trophectoderm set to it, unreachable), the median cell, the lowest cell (the diploid
+ *  floor, the blastomere rung). The floors are rounded down so the array setting each sits on it. */
+const STAGE_RUNGS = [0.2892, 0.2892, 0.0844, 0.0339]
+const DIPLOID_FLOOR = 0.0339
 const CYTOSNP12_FIELDS: ChipProfile = {
   ...AXIOM_FIELDS,
   ...CYTOSNP12_MEASURED,
