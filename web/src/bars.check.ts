@@ -56,6 +56,18 @@ const key = (c: { file: string; name: string }) => `${c.file}:${c.name}`
   console.log(`${found.length} named constants: ${BARS.length} bars, ${Object.keys(NOT_BARS).length} not bars`)
 }
 
+// ---------------------------------------------------------------- a constant the scoring never reads is not a bar
+{
+  for (const k of ['dosageOrigin.ts:MAX_HET_BAF_SD', 'refine.ts:REFINE_CALL_FLOOR']) {
+    assert.ok(k in NOT_BARS && !BARS.some((b) => key(b) === k), `${k} decides nothing in the scoring, so it is not a bar`)
+    const name = k.split(':')[1]
+    const own = new RegExp(`(?:let|const) ${name}\\b|^\\s*${name}(?: =|:) `)
+    const reads = [...closure].filter((f) => f !== 'bars.ts').flatMap((f) => readFileSync(dir + f, 'utf8').split('\n')
+      .filter((l) => l.includes(name) && !/^\s*(\/\/|\*)/.test(l) && !own.test(l)).map((l) => `${f}: ${l.trim()}`))
+    assert.deepEqual(reads, [], `${name} is read by the scoring: list it as a bar with what it decides`)
+  }
+}
+
 // ---------------------------------------------------------------- the bare bars once found, now named
 // A bare number in a condition cannot be told from arithmetic by its text, so this sees only the
 // kinds converted: in parentage.ts and ingest.ts, a comparison against a 200-marker count or the

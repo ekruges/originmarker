@@ -221,9 +221,9 @@ export let ORIGIN_WITHOUT_CLASS: Record<Material, number> = CHIP.ORIGIN_WITHOUT_
 export const Z_DETECT = 2.576
 
 /**
- * Array-level exclusion, adopted from MoChA rather than invented here: median SD of BAF at
- * heterozygous sites above this and the array is not analysed. It is the one directly reusable
- * gate in a literature that otherwise publishes no floor for this material.
+ * MoChA's array-level exclusion: median SD of BAF at heterozygous sites above this and MoChA does
+ * not analyse the array. The scoring does not read it: a noisy array is banded through the
+ * standard error rather than refused. Kept for `om constants` and the audit scripts that read it.
  */
 export let MAX_HET_BAF_SD = CHIP.HET_BAF_SD_MAX
 

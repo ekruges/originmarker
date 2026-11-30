@@ -1034,7 +1034,7 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
       ['posterior', 'BAND_ACCURACY.blastomere.A', post.BAND_ACCURACY.blastomere.A, 'why the old 0.30 fraction withhold was retired: 24.1% of blastomere events it refused sit in this band'],
       ['dosage', 'Z_DETECT', dosage.Z_DETECT, 'self-referenced |z| an imbalance must reach, two-sided at 1%'],
       ['stage', 'BULK_MAX_BAF_SD', stageMod.BULK_MAX_BAF_SD, 'BAF spread at het calls above which the BULK rung is refused: heterozygosity says how many heterozygotes survived, this says how far they scattered, and 176 of 877 arrays were called bulk on the first while scattering like amplified material'],
-      ['dosage', 'MAX_HET_BAF_SD', dosage.MAX_HET_BAF_SD, 'array-level gate adopted from MoChA: BAF spread at het sites above this and the array is not analysed'],
+      ['dosage', 'MAX_HET_BAF_SD', dosage.MAX_HET_BAF_SD, 'not read by the scoring: the BAF spread at het sites over which MoChA excludes an array; here a noisy array is banded, not refused'],
       ['dosage', 'WINDOW_LO', dosage.WINDOW_LO, 'central window, deliberately wider than the old middle band'],
       ['dosage', 'DRIFT_TAU.blastomere', dosage.DRIFT_TAU.blastomere, 'within-array drift, the FLOOR on the standard error; it does not average down with markers'],
       ['dosage', 'VIF_CHROMOSOME.blastomere', dosage.VIF_CHROMOSOME.blastomere, 'variance inflation from spatial correlation; bulk is 0.94, amplified material is not white'],

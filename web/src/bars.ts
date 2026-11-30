@@ -102,7 +102,6 @@ const SPECS: Spec[] = [
   ['comparison.ts', 'RELATED_MIN_FOLD', 'Least fold enrichment before an overlap says anything about one region.', CMP],
   // dosageOrigin.ts
   ['dosageOrigin.ts', 'Z_DETECT', 'Least |z| of an allele-dosage shift before an imbalance is reported.', P],
-  ['dosageOrigin.ts', 'MAX_HET_BAF_SD', 'Allele-fraction spread at heterozygous calls over which the dosage channel is not run.', P],
   // features.ts
   ['features.ts', 'MIN_PERMUTATIONS', 'Fewest permutations that can reach significance at all.', CMP],
   ['features.ts', 'MIN_REGIONS', 'Fewest regions before an enrichment is reported.', CMP],
@@ -227,7 +226,6 @@ const SPECS: Spec[] = [
   // platform.ts
   ['platform.ts', 'KNOWN_SHARE_MIN', 'Share of a file\'s autosomal markers the founder panel must hold for the file to be read as the proven chip.'],
   // refine.ts
-  ['refine.ts', 'REFINE_CALL_FLOOR', 'Call rate under which a window edge is not refined.'],
   ['refine.ts', 'LR_DROP', 'Drop in the likelihood ratio that bounds an edge interval.'],
   ['refine.ts', 'MIN_INTERVAL_MARKERS', 'Narrowest edge interval, in markers.', undefined, 'markers'],
   // relatedness.ts
@@ -298,6 +296,7 @@ export const NOT_BARS: Readonly<Record<string, string>> = {
   'abnormalities.ts:TRIPLOID_LOADED_ONE_THIRD': 'the same, under the other hypothesis',
   'answerKeys.ts:PANEL_DROPIN_SLOPE': 'a calibration slope',
   'answerKeys.ts:PANEL_DROPIN_INTERCEPT': 'a calibration intercept',
+  'dosageOrigin.ts:MAX_HET_BAF_SD': 'not read by the scoring: the allele-fraction spread over which MoChA excludes an array, listed by om constants and read by an audit script to mark such arrays',
   'dosageOrigin.ts:WINDOW_LO': 'the edge of the window of markers read, not a bar on a result',
   'dosageOrigin.ts:WINDOW_HI': 'the other edge of that window',
   'features.ts:DEFAULT_PERMUTATIONS': 'how many permutations are drawn',
@@ -323,6 +322,7 @@ export const NOT_BARS: Readonly<Record<string, string>> = {
   'parentage.ts:OFF_POLE_LO': 'the edge of the window an allele fraction is off the poles in',
   'parentage.ts:OFF_POLE_HI': 'the other edge of that window',
   'otherParentLoss.ts:EDGE_DROP': 'the edge bound of the window scan, applied on this scan\'s scale',
+  'refine.ts:REFINE_CALL_FLOOR': 'not read by the scoring: the call rate under which edge refinement was measured to miss the edge, read by the breakpoint audit to choose arrays',
   'refine.ts:SEARCH_RADIUS': 'how far a search looks',
   'segments.ts:GAIN_SHIFT_FRACTION': 'a factor; the bar it makes is the segment gain shift',
   'sisterGain.ts:WINDOW_BP': 'the size of an intensity window',
@@ -400,7 +400,7 @@ export const PHYSICS: readonly string[] = [
 
 /** The profile field a bar reads where its name is not the field's. */
 const FIELD_OF: Record<string, string> = {
-  MAX_HET_BAF_SD: 'HET_BAF_SD_MAX', BULK_MAX_BAF_SD: 'HET_BAF_SD_MAX', WRONG_HOMOZYGOTE_RATE: 'GENOTYPE_ERROR',
+  BULK_MAX_BAF_SD: 'HET_BAF_SD_MAX', WRONG_HOMOZYGOTE_RATE: 'GENOTYPE_ERROR',
 }
 const unmeasured = (name: string): boolean => {
   const field = FIELD_OF[name] ?? name
