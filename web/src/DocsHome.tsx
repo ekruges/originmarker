@@ -31,8 +31,8 @@ const MANUALS: Manual[] = [
   {
     name: 'Syngamy',
     prefix: 'syngamy-docs',
-    summary: 'Reads SNP arrays from an embryo and one or both parents. Reports whole-chromosome and '
-      + 'segmental changes, and which parent each came from.',
+    summary: 'Reads SNP arrays from an embryo, with one, both or no parents. Reports whole-chromosome '
+      + 'and segmental changes, and, with a parent loaded, which parent each came from.',
     sections: SYNGAMY,
   },
   {
@@ -93,10 +93,16 @@ export function DocsHome({ health }: { health: Health | null }) {
       <section style={{ marginBottom: 24 }}>
         <Title order={2} mb={6}>Other</Title>
         <Text size="sm" mb={2}>
+          <Anchor href={`${REPO_URL}/blob/main/docs/scorecard.md`} target="_blank" rel="noreferrer">
+            Scorecard
+          </Anchor>
+          : the numbers each release is checked against, and how to make them from public data.
+        </Text>
+        <Text size="sm" mb={2}>
           <Anchor href={`${REPO_URL}/blob/main/docs/validation.md`} target="_blank" rel="noreferrer">
             Validation record
           </Anchor>
-          : what the tool has been tested against, and the results.
+          : what version 5.37.1 was tested against, and its results.
         </Text>
         <Text size="sm" mb={2}>
           <Anchor href="#/terms">Terms</Anchor>: data handling and conditions of use.

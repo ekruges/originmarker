@@ -68,8 +68,7 @@ const GROUP_NOTE: Record<GroupKey, string> = {
     + 'marker where no primer reaches it fails and names the knob, because a pair handed back '
     + 'below the target you set anneals at a temperature you will not run. The pair is held '
     + 'together because both primers anneal in the same tube. The 69 C default is deliberately '
-    + 'stringent, higher than the ~58-62 C typical of routine Taq or Sanger genotyping; it '
-    + 'suits a touchdown or two-step protocol. Lower it toward 60 C if you are running a '
+    + 'stringent; it suits a touchdown or two-step protocol. Lower it if you are running a '
     + 'standard single-anneal assay and getting poor yield.',
   size: 'Length floats to reach the Tm target: within a given GC range a fixed short oligo '
     + `cannot reach a high Tm, so a target and a fixed length cannot both hold. Capped at `
@@ -271,7 +270,7 @@ export function DocsPage({ health }: { health: Health | null }) {
           <Title order={3} mt={14} mb={4}>3. Build the panel</Title>
           <Text mb={6}>
             Typically 20 to 60 seconds, because it pulls every common SNP in the window from
-            gnomAD, which for a 250 kb window is a few hundred thousand rows. Open{' '}
+            gnomAD, 20 kb at a time. Open{' '}
             <b>Build log</b> to watch it work. Each line carries a tag:
           </Text>
           <Wide>
@@ -431,9 +430,12 @@ export function DocsPage({ health }: { health: Health | null }) {
               interpolated from the bundled genetic map.
             </List.Item>
             <List.Item>
-              <b>Rank and select.</b> Ranked by expected heterozygosity, then by proximity. A balanced set
-              is chosen from distance bands on each side independently, so a dense cluster on one side
-              cannot crowd the other out, plus distant sentinels near the window edge.
+              <b>Keep the chip's markers, rank and select.</b> Only candidates at a probe of the lab's
+              chip are kept. They are ranked by expected heterozygosity, then by proximity. On each side
+              independently, up to two are taken from each of five distance bands (under 2 kb, 2 to 10
+              kb, 10 to 30 kb, 30 to 80 kb, and beyond 80 kb), so a dense cluster on one side cannot
+              crowd the other out, and a side left with fewer than the count its material asks for gets
+              more in rank order (<SecRef id="layerb" />).
             </List.Item>
             <List.Item>
               <b>Cross-check.</b> The nearest markers' positions are re-verified against Ensembl, an
@@ -609,13 +611,18 @@ export function DocsPage({ health }: { health: Health | null }) {
             the share of markers that should read as two alleles and did, measured on the lab's chip
             in its public trios for bulk DNA, a trophectoderm biopsy and a single cell, at sites where
             the two parents' arrays are opposite homozygotes. The panel asks for the fewest markers
-            that give at least three readable with a 95% chance, and the coverage card and every
-            export say how many and why. The share counts wrong calls in the parents' own arrays as
+            that give at least three readable with a 95% chance: 4 on each side for bulk DNA, 6 for
+            a trophectoderm biopsy and 12 for a single cell. A query that names no material is built
+            for a single cell, so it never asks for too few. The coverage card and every export say
+            how many and why. The share counts wrong calls in the parents' own arrays as
             failures too, because a panel's markers are picked from the parents' arrays in the same
             way, so such a marker fails in the lab as well. The rates rest on few families: the counted
             single cells come from one couple, the biopsies from two and the bulk DNA lines from one, so
             they are the rates of those couples' material on this chip. Only markers the lab's chip
-            carries are offered: a probe of that chip at the position.
+            carries are offered: a probe of that chip at the position. The chip's probe list ships
+            with the tool, each probe with its GRCh38 position beside its GRCh37 one, so no outside
+            service is asked which markers the chip carries; a probe with no single GRCh38 position
+            is never offered.
           </Text>
         </Section>
 
@@ -676,8 +683,8 @@ export function DocsPage({ health }: { health: Health | null }) {
             <Text size="xs">
               This is the most common misreading of what WGS buys. A short-read genome tells
               you the carrier is heterozygous at a marker and at the variant, but a read pair
-              spans hundreds of bases, and the markers here sit tens to hundreds of kilobases
-              away. Nothing in that data connects the two. Phase comes from an informative
+              spans hundreds of bases, and most markers here sit kilobases to hundreds of
+              kilobases away. Nothing in that data connects them to the variant. Phase comes from an informative
               relative (an affected or unaffected child, a proband, a grandparent), from
               reads long enough to span the distance, or from typing gametes or polar bodies.
             </Text>
@@ -1175,7 +1182,7 @@ export function DocsPage({ health }: { health: Health | null }) {
 
           <Title order={3} mt={12} mb={4}>You described it: a model is asked, and it answers from memory</Title>
           <Text mb={8}>
-            If no identifier is present, the text goes to a small model (Haiku, at temperature 0) with
+            If no identifier is present, the text goes to a small model (Haiku, its reply held to a fixed JSON shape) with
             one question: which variant did this person mean. The model is not extracting the answer
             from your text, because the answer is not in your text. It answers from its own training.
             That is a knowledge claim rather than a reading, and it is the only place in this app where
@@ -1414,17 +1421,17 @@ export function DocsPage({ health }: { health: Health | null }) {
             <Table.Tbody>
               <ExRow k="Query" v="NM_000352.6(ABCC8):c.3989-9G>A" mono />
               <ExRow k="Resolves to" v="rs151344623" mono />
-              <ExRow k="Gene" v="ABCC8, chr11, minus strand, 11p15.1" />
+              <ExRow k="Gene" v="ABCC8, chr11, minus strand" />
               <ExRow k="Coordinate" v="GRCh38 chr11:17,397,055" mono />
               <ExRow k="VCF" v="11-17397055-C-T" mono />
               <ExRow k="Transcript sense" v="G>A (genomic C>T; minus-strand gene)" mono />
               <ExRow k="ClinVar" v="VCV000009088. Pathogenic, multiple submitters, no conflicts" />
-              <ExRow k="gnomAD genome AF" v="≈1.8e-4" mono />
+              <ExRow k="gnomAD genome AF" v="under 1e-3" mono />
               <ExRow k="1000 Genomes AC" v="1 (LD with this allele is undefined)" mono />
-              <ExRow k="Candidate pool" v="~~1,200 SNPs with MAF ≥ 0.05 in ±250 kb" />
+              <ExRow k="Candidate pool" v="1,202 SNPs with MAF ≥ 0.05 in ±250 kb; the 95 the lab's chip carries are offered" />
               <ExRow k="Nearest strong candidate" v="rs757110 at chr11:17,396,930 (−125 bp)" mono />
-              <ExRow k="Distant sentinels" v="rs615358 (~−208 kb), rs1476699 (~+209 kb)" mono />
-              <ExRow k="Coverage" v="both sides covered; no flags" />
+
+              <ExRow k="Coverage" v="both sides covered with close markers; a hotspot flag, since some markers have a hotspot between them and the variant" />
             </Table.Tbody>
           </Table>
           </Wide>

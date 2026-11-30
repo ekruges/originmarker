@@ -4,6 +4,22 @@ import { CITATIONS, formatCitation } from './citations'
 import type { Health } from './api'
 import { EXAMPLE_CITATION, EXAMPLE_FILES, EXAMPLE_MARKERS, EXAMPLE_SETS, EXAMPLE_STRIDE } from './examples'
 import { DocsShell, docsHelpers, docsSectionFromHash, type DocSection } from './DocsShell'
+import { AXIOM, COLUMN_NAMES, CYTOSNP12_NAME, NOT_VALIDATED_TEXT, PROVEN_CHIP } from './platform'
+import { NOT_PLACED_TAG } from './timing'
+import { END_BP, FRAGILE_SITES } from './fragileSites'
+import { NO_PARENT_TABLE_SAYS } from './pageSays'
+import { ARM_MARGIN_BP } from './overview'
+import { REST_MIN_MARKERS } from './partLost'
+import { ABSENCE_ERROR_FLOOR, ABSENCE_MARGIN, BAF_EXTREME_FLOOR, CALL_RATE_FLOOR, CHROM_MIN_MARKERS, HET_BAND_EXCESS, HET_BAND_HI, HET_BAND_LO, pct } from './parentage'
+import { COMPLEX_CALL_RATE, CONSANGUINITY_CHROMOSOMES, UPD_NO_STRETCH_RATE } from './abnormalities'
+import { ALLELE_GAIN_MIN_INFORMATIVE, HETERO_ABSOLUTE_MIN, MIN_INFORMATIVE_DEFAULT, PAIR_DIRECTION_P } from './gainOrigin'
+import { WINDOW_SAYS, MIN_SEGMENT_MARKERS, NULL_FLOOR, SEGMENT_GAIN_SHIFT, SEGMENT_LRR_SHIFT, SEGMENT_LRT } from './segments'
+import { DIPLOID_MIN, HAPLOID_MAX, ONE_PARENT_DIPLOID_MIN, ONE_PARENT_HAPLOID_MAX } from './obligateHet'
+import { CALL_POSTERIOR } from './oneParentOrigin'
+import { VETO_MAX_F } from './originPosterior'
+import { ALPHA } from './comparison'
+import { MIN_REGIONS } from './features'
+import { BULK_MAX_BAF_SD } from './stage'
 
 /**
  * Syngamy's own documentation, on the same furniture as the panel docs and at its own route.
@@ -55,6 +71,7 @@ export const SECTIONS: DocSection[] = [
   { id: 'assembly', label: 'Assembly detection, and no liftOver', group: 'Quality checks' },
   { id: 'chrom', label: 'Per-chromosome and segmental results', group: 'Chromosomal changes' },
   { id: 'aneuploidy', label: 'Aneuploidy: whole chromosomes', group: 'Chromosomal changes' },
+  { id: 'changelist', label: 'The change list, and what each row says', group: 'Chromosomal changes' },
   { id: 'breakpoints', label: 'How precisely a breakpoint is placed', group: 'Chromosomal changes' },
   { id: 'gainorigin', label: 'Where an extra copy came from', group: 'Chromosomal changes' },
   { id: 'alleleGain', label: 'An extra whole chromosome, from the alleles', group: 'Chromosomal changes' },
@@ -112,7 +129,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           </Text>
           <Text mb={8}>
             You have a sample from an experiment that is already finished: an embryo, a
-            blastomere, a cell line. You also have an array from the sperm donor. The question
+            blastomere, a cell line. You may also have an array from the sperm donor, the oocyte donor or both. The question
             is which of the two parental genomes is present in that sample, and on which
             chromosomes. Syngamy answers it from the genotypes alone.
           </Text>
@@ -254,7 +271,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
               <Table.Tbody>
                 <ExRow
                   k="Genotype call"
-                  v="AA, AB, BB, or no-call. A no-call means the point fell outside every cluster, so the platform declined to call it. It is not evidence of anything; it is a measurement that failed."
+                  v="AA, AB, BB, or no-call. A no-call means the point fell outside every cluster, so the platform declined to call it. At one marker it is not evidence of anything; it is a measurement that failed. A chromosome whose calls collapse together is read as a copy change."
                 />
                 <ExRow
                   k="B-allele frequency (BAF)"
@@ -262,7 +279,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
                 />
                 <ExRow
                   k="Log R ratio"
-                  v="Total intensity against a reference, which reports copy number. Read for allele-coding checks and copy-neutral loss of heterozygosity, not used to call parentage."
+                  v="Total intensity against a reference, which reports copy number. Read for whole-chromosome and segment copy changes, the sex chromosomes and copy-neutral loss of heterozygosity; not used to call parentage. The allele-coding check reads BAF, not this."
                 />
               </Table.Tbody>
             </Table>
@@ -305,7 +322,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           <Text mb={8}>
             Drop array exports on the box, or use <b>Add files</b>. Each becomes a chip. Every
             file is read and profiled the moment it lands, before anything is compared, so the
-            chip shows a shape and a quality read immediately: marker count, call rate, sex call,
+            chip shows a shape and a quality read immediately: marker count, call rate, the sex call on a file labelled as a parent,
             and a small per-chromosome heterozygosity track. Nothing in that first pass needs a
             donor, which is why it can run on drop.
           </Text>
@@ -316,26 +333,31 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           <Title order={3} mt={14} mb={4}>2. Label them</Title>
           <Text mb={8}>
             Each chip carries a three-way control: <Code>sperm</Code>, <Code>oocyte</Code>,{' '}
-            <Code>sample</Code>. Exactly one file must be the sperm donor. One may be the oocyte
+            <Code>sample</Code>. Either parent alone is enough, and a run with neither reads what needs no
+            parent and names none. Several files may be labelled sperm: the run then names the one
+            whose genome is in the samples. One may be the oocyte
             donor, which is optional and strongly recommended. Everything else is a sample. The
             first file added is guessed to be the sperm donor and the rest samples; correct it on
             the chip.
           </Text>
           <Alert color="orange" p="xs" mb={10}>
             <Text size="xs">
-              Labelling is the one input the tool cannot check for you, and it is the one that
-              matters most. A sample labelled as the donor produces a confident, wrong, entirely
-              plausible answer. With both parents supplied the tool does check that they are two
-              different people (see <SecRef id="oocyte" />), but nothing can tell it that the file
-              you called the sperm donor is the right man.
+              Labelling is the input the tool can check least, and it is the one that matters
+              most. A sample labelled as the donor produces a confident, wrong, entirely
+              plausible answer. The tool checks that a file labelled sperm carries a Y and one
+              labelled oocyte does not, and names no parent when they disagree. It asks whether
+              the parental array is a parent of each sample, where the material can separate a
+              parent from a stranger. With both parents supplied it checks that they are two
+              different people (see <SecRef id="oocyte" />). Past that, nothing can tell it that
+              the file you called the sperm donor is the right man.
             </Text>
           </Alert>
 
           <Title order={3} mt={14} mb={4}>3. Run</Title>
           <Text mb={8}>
             The parent files are read once and held as one call per marker. Each sample is then
-            streamed against them and discarded, so memory stays flat regardless of how many
-            samples you queue. The run log records every stage, and downloads as a text file with
+            streamed against them, and its genotypes are kept for the run because cells of one
+            embryo are read against each other, so memory grows with the number of samples. The run log records every stage, and downloads as a text file with
             a build and debug footer.
           </Text>
 
@@ -343,7 +365,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           <Text mb={8}>
             Each sample gets a card: what was found in large type with the number of changes, one
             line under it, the changes with one word each (found two ways, consistent, one
-            reading), the figure of every chromosome, and a <b>How this was read</b> toggle opening
+            reading, also seen, or position only with no parent loaded), the figure of every chromosome, and a <b>How this was read</b> toggle opening
             how sure each word is, the evidence tables, the quality read and every gate. <b>Report (PDF)</b> then writes the whole thing out. See{' '}
             <SecRef id="report" />.
           </Text>
@@ -352,9 +374,18 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
         {/* --- 6 ------------------------------------------------------------------------- */}
         <Section id="formats" title="File formats it accepts">
           <Text mb={8}>
-            The browser reads delimited text and sniffs the delimiter rather than assuming it.
-            Tab and comma are both handled. Four columns are required; the rest are used when
-            present and their absence is reported rather than guessed around.
+            The browser reads four layouts, one sample per file: an Axiom export; an Illumina
+            Final Report (an optional <Code>[Header]</Code> block, then rows with{' '}
+            <Code>SNP Name</Code>, <Code>Allele1 - AB</Code>, <Code>Allele2 - AB</Code>,{' '}
+            <Code>Chr</Code> and <Code>Position</Code>); a genotype, B allele fraction and log R
+            ratio table (<Code>Name</Code>, <Code>Chr</Code>, <Code>Position</Code>, then{' '}
+            <Code>&lt;id&gt;.GType</Code>, <Code>&lt;id&gt;.B Allele Freq</Code>,{' '}
+            <Code>&lt;id&gt;.Log R Ratio</Code>); and a VCF whose FORMAT carries GT, BAF and LRR.
+            A file holding more than one sample is refused with the count. A file must also be
+            recognised from its markers as the {PROVEN_CHIP} chip, or it is refused with the
+            cause. The delimiter is sniffed rather than assumed: tab and comma are both handled.
+            For an Axiom export four columns are required; the rest are used when present and
+            their absence is reported rather than guessed around.
           </Text>
           <Wide>
             <Table striped withTableBorder>
@@ -369,7 +400,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
                 <Table.Tr>
                   <Table.Td className="om-mono">probeset_id</Table.Td>
                   <Table.Td>required</Table.Td>
-                  <Table.Td>the marker identifier files are joined on</Table.Td>
+                  <Table.Td>{COLUMN_NAMES.probeset_id.slice(1).join(', ')}: the marker identifier files are joined on</Table.Td>
                 </Table.Tr>
                 <Table.Tr>
                   <Table.Td className="om-mono">chr, position</Table.Td>
@@ -388,13 +419,13 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
                 <Table.Tr>
                   <Table.Td className="om-mono">baf</Table.Td>
                   <Table.Td>strongly wanted</Table.Td>
-                  <Table.Td className="om-mono">b_allele_freq, b allele freq, ballelefreq</Table.Td>
+                  <Table.Td className="om-mono">{COLUMN_NAMES.baf.slice(1).join(', ')}</Table.Td>
                 </Table.Tr>
                 <Table.Tr>
                   <Table.Td className="om-mono">log2r</Table.Td>
                   <Table.Td>optional</Table.Td>
                   <Table.Td className="om-mono">
-                    normalized_intensity, lrr, log_r_ratio, logrratio
+                    {COLUMN_NAMES.log2r.slice(1).join(', ')}
                   </Table.Td>
                 </Table.Tr>
                 <Table.Tr>
@@ -427,15 +458,43 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             assigned opposite conventions at the same marker and every comparison at it becomes
             garbage. This page reads one file at a time and cannot pool, so it refuses such a
             file and says so on the <b>genotype format</b> gate rather than assigning a
-            convention it cannot justify. The command line pools and reads them; see{' '}
+            convention it cannot justify. The Python package pools them across the samples of one PLINK <Code>.ped</Code> file; its
+            command line reads every other file alone and does not pool across files. See{' '}
             <SecRef id="backend" />.
           </Text>
           <Title order={3} mt={14} mb={4}>Beyond the browser</Title>
           <Text>
-            The command-line tool additionally reads VCF (GT, AD and DP fields), Illumina
-            FinalReport in both wide and long layouts including the bracketed header preamble,
-            HapMap raw exports, PLINK binary <Code>.bed/.bim/.fam</Code> and text{' '}
-            <Code>.ped/.map</Code>, and structural-variant VCFs. See <SecRef id="cli" />.
+            The <Code>om</Code> command line runs this page&apos;s reader, and given a second
+            chip&apos;s maps (<Code>--marker-map</Code>, <Code>--id-map</Code>) also reads that
+            chip. The Python package (<SecRef id="cli" />) additionally reads VCF with read depth
+            (GT, AD and DP fields), Illumina FinalReport in wide and long layouts including the
+            bracketed header preamble, HapMap raw exports, and PLINK binary{' '}
+            <Code>.bed/.bim/.fam</Code> and text <Code>.ped/.map</Code>. It also reads
+            structural-variant VCFs (see <SecRef id="backend" />).
+          </Text>
+          <Title order={3} mt={14} mb={4}>One chip, one profile</Title>
+          <Text mb={8}>
+            Every number of the scoring that is a fact about the chip (its heterozygosity, call rate,
+            drop-out, intensity and allele-fraction scales, its marker density and its stage rungs)
+            lives in one profile, and a run takes the profile of the chip its arrays are recognised
+            as. The page reads the {PROVEN_CHIP} chip, recognised from its markers. A file from
+            another chip is refused with each cause that can be named, and a run whose arrays are
+            not all one chip is refused, because parents and cells are matched marker by marker. A
+            file with no position on GRCh37 drops its rows under that named cause unless a marker
+            map is given.
+          </Text>
+          <Text mb={8}>
+            <b>A second chip, {CYTOSNP12_NAME}, on the command line.</b> Its profile is measured on
+            the 8 parents and 21 day-4 cells of the public series GSE60909. Its files are on NCBI36,
+            so the map that places its markers on GRCh37 and the map that joins them to the founder
+            panel are inputs, given as <Code>--marker-map</Code> and <Code>--id-map</Code>; neither
+            ships with the tool, and nothing from the chip maker&apos;s manifest does. A field the
+            series could not measure keeps the {PROVEN_CHIP} value and every surface that uses it
+            prints <i>{NOT_VALIDATED_TEXT}</i>. The haploid reading is one of them: the series holds
+            no haploid material. Drop-out is heavy on this material, so few changes are found:
+            scored once and blind on 68 further cells of the series with both parents, 16 of 39
+            stated changes were found, none of the wrong kind, and the parent was named right on 2
+            and wrong on none (CHANGELOG 6.31.0).
           </Text>
         </Section>
 
@@ -484,14 +543,20 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
 
           <Title order={3} mt={14} mb={4}>3. Heterozygous BAF band</Title>
           <Text mb={8}>
-            The fraction of autosomal markers whose BAF falls between 0.35 and 0.65. A genome with
-            two different parental copies is heterozygous at many positions and reads 15 to 16% in
-            that band. A uniparental homozygous genome reads 1.3 to 3.4%. The threshold is 8%,
-            placed between the two measured populations rather than at a round number.
+            The fraction of autosomal markers whose BAF falls between {HET_BAND_LO} and{' '}
+            {HET_BAND_HI}. On unamplified DNA a genome with two different parental copies reads 15
+            to 16% in that band and a uniparental homozygous genome 1.3 to 3.4%. Amplification puts
+            homozygous calls in the band too, so the band is read against the same array&apos;s
+            homozygous calls: two parental copies when it sits more than{' '}
+            {pct(AXIOM.HET_BAND_EXCESS, 0)} above the band at those calls. The flat{' '}
+            {pct(AXIOM.HET_BAND_DIPLOID, 0)} boundary measured on unamplified DNA is used only when
+            no homozygous call reads in the band.
           </Text>
           <Text>
-            Dropout does not empty this band, which is what makes it trustworthy on poor material:
-            a biparental embryo at 33% dropout still reads 22.2%.
+            Dropout does not empty this band: a biparental embryo at 33% dropout still reads 22.2%.
+            Drop-in does fill it, so zygosity is not read from the band where the array&apos;s
+            measured drop-in reaches {pct(AXIOM.HET_BAND_EXCESS, 0)}, or, where drop-in is not
+            measured, where the call rate is under {pct(AXIOM.CALL_RATE_FLOOR, 0)}.
           </Text>
         </Section>
 
@@ -499,7 +564,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
         <Section id="bound" title="The noise bound, derived per sample">
           <Text mb={8}>
             An absence rate means nothing on its own. Against what? Every sample has its own noise,
-            and a sample with 47% dropout will show far more spurious absence than one with 0.4%,
+            and a sample with 47% of its calls missing will show far more spurious absence than one with 0.4%,
             for reasons that have nothing to do with parentage.
           </Text>
           <Text mb={8}>
@@ -510,7 +575,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
               <Table.Tbody>
                 <Table.Tr>
                   <Table.Td className="om-mono" style={{ fontSize: 13 }}>
-                    explainable absence = no-call rate &times; heterozygous fraction + 0.005
+                    explainable absence = no-call rate &times; heterozygous fraction + {AXIOM.ABSENCE_ERROR_FLOOR}
                   </Table.Td>
                 </Table.Tr>
               </Table.Tbody>
@@ -525,7 +590,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             and a genome with no dropout has nothing to inflate.
           </Text>
           <Text mb={8}>
-            The trailing 0.005 is a residual floor for genotyping error on clean data, measured at
+            The trailing {AXIOM.ABSENCE_ERROR_FLOOR} is a residual floor for genotyping error on clean data, measured at
             0.03% and 0.05% on files with essentially no dropout. Without it a near-perfect array
             would have a reference of zero and any single error would exceed it.
           </Text>
@@ -541,7 +606,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
                   <Table.Th>Sample</Table.Th>
                   <Table.Th ta="right">No-call</Table.Th>
                   <Table.Th ta="right">Het</Table.Th>
-                  <Table.Th ta="right">Bound predicts</Table.Th>
+                  <Table.Th ta="right">No-call &times; het</Table.Th>
                   <Table.Th ta="right">Observed</Table.Th>
                 </Table.Tr>
               </Table.Thead>
@@ -554,13 +619,13 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             </Table>
           </Wide>
           <Text mb={8}>
-            Every one is covered, and none by more than a factor of about two and a half. The last
+            The product alone covers every one, before the floor is added, and none by more than a factor of about two and a half. The last
             row is the important one: a true father-offspring pair scoring 9.69% absence, which is
             higher than some genuinely unrelated pairs score. Only a per-sample bound puts that
             number in the right place.
           </Text>
           <Text>
-            A call of &quot;absent&quot; requires exceeding this bound <b>three-fold</b>. See{' '}
+            A call of &quot;absent&quot; requires an absence of at least <b>{ABSENCE_MARGIN} times</b> this bound. See{' '}
             <SecRef id="band" />.
           </Text>
         </Section>
@@ -594,12 +659,13 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             The per-sample bound resolves this because it asks a different question. Not &quot;is
             this rate high compared to other people&apos;s rates&quot; but &quot;is this rate
             higher than <i>this file&apos;s own quality</i> can account for&quot;. A8&apos;s 9.69%
-            is unremarkable for a sample with 47% dropout and 22% heterozygosity. The same 9.69%
-            from a clean array would be forty-fold over its bound and would be called absent.
+            is unremarkable for a sample with 47% of its calls missing and 22% in the heterozygous
+            band. The same 9.69% from a clean array, such as the PennCNV offspring above with a
+            bound of 0.63%, would be about fifteen-fold over it and would be called absent.
           </Text>
           <Text>
             With that change the tool called 9 of 9 known relationships correctly, with no
-            population constant anywhere in the code. See <SecRef id="validation" />.
+            population constant in the call. See <SecRef id="validation" />.
           </Text>
         </Section>
 
@@ -621,8 +687,9 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
                 <Table.Tr>
                   <Table.Td><b>androgenetic</b></Table.Td>
                   <Table.Td>
-                    The genome is homozygous (BAF band at or below 8%) and the paternal absence
-                    rate is at or below the bound. One allele per position, and those alleles are
+                    The genome is homozygous (its heterozygous B-allele band exceeds the band at
+                    its own homozygous calls by no more than {pct(HET_BAND_EXCESS, 0)}) and the
+                    paternal absence rate is at or below the bound. One allele per position, and those alleles are
                     his, so there is no room for a second complement. Zygosity settles this without
                     consulting the narrower axis. Also reached when the genome is diploid, paternal
                     alleles are present, and alleles he lacks fall below the second-parent
@@ -655,8 +722,9 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
                 <Table.Tr>
                   <Table.Td><b>unclear</b></Table.Td>
                   <Table.Td>
-                    The evidence does not separate the options. Always accompanied by a stated
-                    limit naming what would settle it. See <SecRef id="band" />.
+                    The evidence does not separate the options. The stated limits on the result
+                    say why, and in the uncalled band they name what would settle it. See{' '}
+                    <SecRef id="band" />.
                   </Table.Td>
                 </Table.Tr>
               </Table.Tbody>
@@ -726,7 +794,8 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             Syngamy reads chrX instead, using the same obligate-allele logic as everywhere else. If
             the sperm donor&apos;s alleles are present on chrX as well as the autosomes, the sperm
             was X-bearing. If they are present on the autosomes but absent on chrX <i>and</i> the
-            sample calls a chrY, it was Y-bearing and the sample simply has no paternal X, which
+            sample&apos;s chrY reads present on its own markers, it was Y-bearing and the sample
+            simply has no paternal X, which
             is ordinary sex determination rather than a loss. That case is labelled{' '}
             <Code>expected absent</Code> and excluded from the loss count.
           </Text>
@@ -735,8 +804,8 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             load-bearing. Reading &quot;he must have sent a Y&quot; from the missing X alone is
             circular, and on a sample carrying no chrY at all it would exempt a genuine paternal X
             deletion as ordinary sex determination while asserting a Y chromosome the file does
-            not show. Where the paternal X is absent and no chrY is called, the loss is reported
-            as a loss and no sperm type is claimed.
+            not show. Where the paternal X is absent and chrY does not read present, the loss is
+            reported as a loss and no sperm type is claimed.
           </Text>
           <Alert color="blue" p="xs" mb={10}>
             <Text size="xs">
@@ -789,9 +858,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
               <b>Separate gynogenetic from neither-parent.</b> With the father alone, a maternal
               origin is the shape left behind by his absence. It is an inference, and a sample
               belonging to some third person produces exactly the same shape. Measuring her
-              directly separates them. On the bundled examples an unrelated oocyte donor reads as
-              gynogenetic against the sperm donor alone and as <b>neither parent</b> once a second
-              parent is measured.
+              directly separates them.
             </List.Item>
             <List.Item>
               <b>Confirm an androgenote rather than infer it.</b> The maternal complement being
@@ -801,21 +868,20 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             <List.Item>
               <b>Catch a duplicate parent.</b> Two arrays of one person pass both tests and yield a
               confident biparental call. The tool compares the two declared parents against each
-              other and says so if they agree at over 99% of shared markers, which is a relabelled
-              file rather than a pedigree.
+              other and says so if they agree at over {pct(AXIOM.PARENT_AGREEMENT_MAX, 0)} of
+              shared markers, which is a duplicate or a relabelled file rather than two people.
             </List.Item>
             <List.Item>
-              <b>Enable the per-locus test in the backend.</b> Without her, paternal presence
-              cannot be established at any individual marker at all. See <SecRef id="backend" />.
+              <b>Enable the per-locus test.</b> Without her, paternal presence cannot be
+              established at any individual marker at all. See <SecRef id="locus" />.
             </List.Item>
           </List>
           <Alert color="orange" p="xs">
             <Text size="xs">
-              A caveat worth knowing. When one parent is confirmed present and the other is
-              unresolved, the pair is reported as <b>unclear</b>, which discards the confirmed
-              half: the tool knows a paternal genome is there and only the maternal question is
-              open. The per-parent rates are all shown, so nothing is hidden, but the class name
-              alone does not carry it.
+              When one parent is resolved and the other is not, the pair is reported as{' '}
+              <b>unclear</b>. The class name does not carry the resolved half, so the result
+              says it in words: which parent&apos;s contribution is confirmed present or absent,
+              and that only the other parent is open. The per-parent rates are all shown.
             </Text>
           </Alert>
         </Section>
@@ -856,10 +922,14 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             contamination and writes it into the file&rsquo;s own banner.
           </Text>
           <Text size="sm">
-            Everything else on this page behaves the same way: the same absence rate against the
-            same per-sample ceiling, the same three bands, the same refusals. Validation on an
-            experiment where the sperm donor&rsquo;s real array was held back and used only to
-            mark the result: 16 of 18 arrays callable and all 16 agreeing with it, no inversions.
+            Everything else on this page behaves the same way: the same absence rate, the same
+            three bands, the same refusals. The ceiling adds one term: the absence a true haploid
+            product reads through the reconstruction&rsquo;s own contamination, taken from the
+            file&rsquo;s banner, and the parent&rsquo;s heterozygosity is read from the banner
+            too. Validation in version 3.5.0, before that term was added, on an experiment where
+            the sperm donor&rsquo;s real array was held back and used only to mark the result: 16
+            of 18 arrays callable and all 16 agreeing with it, no inversions. Adding the term
+            moved one verdict over 44 pairings.
           </Text>
         </Section>
 
@@ -871,15 +941,16 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           </Text>
           <Text mb={8}>
             Type the variant&apos;s coordinate in the array&apos;s own assembly, as{' '}
-            <Code>chr7:117559590</Code>. Each sample is re-read, one chromosome of it, and scored
-            marker by marker: 1 where the sperm donor&apos;s allele is provably present, 0 where it
+            <Code>chr7:117559590</Code>. Each sample is re-read, and the chromosome holding the
+            position is scored marker by marker: 1 where the sperm donor&apos;s allele is provably present, 0 where it
             is provably absent, and nothing at all where the marker cannot say. The statistic is
             the length of the longest <b>run</b> of consecutive absences, against the longest run
             that independent genotyping error would produce at the same marker count.
           </Text>
           <Text mb={8}>
             Contiguity is the whole point. Scattered absences are error; a deletion removes a
-            stretch. Three windows are reported, 25 kb, 10 Mb and the whole chromosome, because an
+            stretch. Three windows are reported, within 25 kb and within 10 Mb of the position on
+            either side, and the whole chromosome, because an
             event smaller than the local marker spacing cannot produce a run at all.
           </Text>
           <Text mb={8}>
@@ -905,10 +976,10 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           </Alert>
           <Text mb={8}>
             Supplying an event size you care about turns an absent run into an explicit{' '}
-            <b>below resolution</b> rather than letting it read as no event. That matters: on a
-            typical panel the smallest resolvable event is r_min times the local marker spacing,
-            which is tens of kilobases, so a 20 kb deletion cannot produce a significant run no
-            matter how real it is.
+            <b>below resolution</b> rather than letting it read as no event. The smallest event a
+            window can resolve is r_min times its median spacing of usable markers, and the result
+            prints that size; an event shorter than it cannot produce a significant run however
+            real it is.
           </Text>
           <Alert color="blue" p="xs">
             <Text size="xs">
@@ -938,9 +1009,9 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           <Title order={3} mt={14} mb={4}>The honest number is empirical accuracy</Title>
           <Text mb={8}>
             What a reader actually wants is: when this tool makes a call, how often is it correct?
-            That is a property of the method against ground truth, not of one sample. On pairs of
-            known relationship it stands at <b>9 of 9 correct</b>. The 95% lower confidence bound
-            on 9 of 9 is roughly 72%.
+            That is a property of the method against ground truth, not of one sample. On the nine
+            pairs of known relationship of the first validation (version 2.0.0) it called{' '}
+            <b>9 of 9 correctly</b>. The 95% lower confidence bound on 9 of 9 is roughly 72%.
           </Text>
           <Text mb={8}>
             To claim 99% accuracy with the same confidence would take about 300 consecutive correct
@@ -955,8 +1026,9 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             comfortable. That is information a single percentage would destroy.
           </Text>
           <Text mt={8}>
-            Under the ratio sit the two figures the ceiling is the product of: this sample&apos;s
-            no-call rate and its heterozygous fraction. A ratio that fell between two runs can
+            Under the ratio sit the two figures the ceiling is built on: this sample&apos;s
+            no-call rate and its heterozygous fraction. The ceiling is their product plus a fixed
+            genotyping-error floor of {pct(ABSENCE_ERROR_FLOOR, 1)}. A ratio that fell between two runs can
             mean the signal shrank or the ceiling grew, and those have opposite implications for
             whether to repeat the array. The factors say which one moved.
           </Text>
@@ -965,9 +1037,9 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
         {/* --- 15 ------------------------------------------------------------------------ */}
         <Section id="gates" title="Quality gates">
           <Text mb={8}>
-            One gate runs per CHROMOSOME rather than per file, and it is the only one that can
-            withhold a chromosome whose file passed everything else. If fewer than 40% of a
-            chromosome&rsquo;s B-allele frequencies sit at an extreme, outside 0.15 to 0.85, its
+            One gate withholds a single CHROMOSOME rather than the file. If fewer than{' '}
+            {pct(BAF_EXTREME_FLOOR, 0)} of a chromosome&rsquo;s B-allele frequencies sit at an
+            extreme, outside 0.15 to 0.85, its
             probes clustered badly and its genotype calls are not measuring it. No verdict is
             reported for that chromosome and the reason is printed in its place.
           </Text>
@@ -987,10 +1059,13 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             this gate does not govern.
           </Text>
           <Text mb={8}>
-            Every file is also put through six gates on load. They report; they do not silently drop
+            Every file is also put through gates on load. They report; they do not silently drop
             anything. Each returns <Code>usable</Code>, <Code>marginal</Code>,{' '}
-            <Code>exclude</Code> or <Code>report only</Code>, and all six appear in the detail view
-            and the PDF.
+            <Code>exclude</Code> or <Code>report only</Code>, and all appear in the detail view
+            and the PDF. The six below run on every file, with a seventh, <Code>two-person
+            mixture</Code>, that always reads report only because nothing here is validated to
+            detect one. Two more appear only when they fire: heterozygosity per chromosome, and a
+            genotype format this page cannot read.
           </Text>
           <Wide>
             <Table striped withTableBorder>
@@ -1004,7 +1079,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
                 <Table.Tr>
                   <Table.Td><b>call rate</b></Table.Td>
                   <Table.Td>
-                    Below 60% is under the only published threshold measured on amplified material{' '}
+                    Below {pct(CALL_RATE_FLOOR, 0)} is under the only published threshold measured on amplified material{' '}
                     <Ref id="natesan_2014" />. A parent array there stops the run, since every channel
                     is measured against it. A sample is reported as marginal and still read: an
                     array with no DNA keeps calling at random and is refused for that by its
@@ -1028,9 +1103,12 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
                   <Table.Td><b>genome-wide LOH</b></Table.Td>
                   <Table.Td>
                     Heterozygosity near zero across every chromosome: a candidate abnormal
-                    fertilisation or failed genome unification. The published criterion is
-                    qualitative and clustered by embryo, which a single unlabelled file cannot
-                    reproduce, so this flags a candidate rather than reproducing that filter.
+                    fertilisation or failed genome unification. Under{' '}
+                    {pct(AXIOM.HET_RATE_MIN, 0)} heterozygous a measured array reads{' '}
+                    <Code>exclude</Code>; a reconstructed reference reads report only, since it is
+                    homozygous by construction. The published criterion is qualitative and
+                    clustered by embryo, which a single unlabelled file cannot reproduce, so the
+                    reason names a candidate rather than reproducing that filter.
                   </Table.Td>
                 </Table.Tr>
                 <Table.Tr>
@@ -1039,8 +1117,11 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
                     A diploid human genome cannot be 56% heterozygous. One real amplified
                     blastomere measured exactly that at 67% call rate, passed every other gate as
                     merely marginal, and produced a sex call contradicting the other blastomere of
-                    the same embryo. An upper bound catches it directly: above 50% excluded, above
-                    40% marginal.
+                    the same embryo. An upper bound catches it directly: above{' '}
+                    {pct(AXIOM.HET_RATE_MAX, 0)} excluded, above {pct(AXIOM.HET_RATE_MARGINAL, 0)}{' '}
+                    marginal. The same test runs on each autosome alone, and any one above{' '}
+                    {pct(AXIOM.CHROM_HET_RATE_MAX, 0)} excludes the file, because intact chromosomes
+                    can dilute a failed one under the genome-wide bounds.
                   </Table.Td>
                 </Table.Tr>
                 <Table.Tr>
@@ -1055,10 +1136,14 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
                 <Table.Tr>
                   <Table.Td><b>sex call</b></Table.Td>
                   <Table.Td>
-                    From the chrX to autosome heterozygosity ratio, near 0.02 for male
-                    (pseudoautosomal only) and 0.7 to 0.8 for female. Dropout cancels in a ratio,
-                    so it survives amplified material. A value between the bands is reported and
-                    not resolved: a chrX copy-number abnormality, a pooled file and contamination
+                    From the chrX to autosome heterozygosity ratio: under{' '}
+                    {AXIOM.SEX_RATIO_MALE_MAX} reads male (heterozygous only in the pseudoautosomal
+                    region) and over {AXIOM.SEX_RATIO_FEMALE_MIN} female. Known-sex bulk arrays of
+                    this chip measure about 0.11 for a man and about 1.1 for a woman. Dropout
+                    cancels in a ratio, so it survives amplified material. On a sample not shown to
+                    carry two genomes the gate reads report only. The sex the result states is
+                    read separately, from chrX copy number and chrY&apos;s own markers. A value
+                    between the bands is reported and not resolved: a chrX copy-number abnormality, a pooled file and contamination
                     all land there, and guessing is the one place this could invert a declared
                     role.
                   </Table.Td>
@@ -1067,21 +1152,23 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             </Table>
           </Wide>
           <Text>
-            A gate reading <Code>exclude</Code> does not stop the run. It appears on the sample,
+            On a sample, a gate reading <Code>exclude</Code> does not stop the run (on a parent
+            array it does, since every channel is measured against the parent). It appears on the sample,
             in the detail view and in the report, and it is your decision what to do about it. The
             tool refuses to make quality judgements silently.
           </Text>
           <Title order={3} mt={14} mb={4}>A low call rate, and the one line it draws</Title>
           <Text mb={8}>
             A sample is not refused for its call rate. Copy number is read from the intensity of
-            every marker, called or not, and on arrays calling under 70% the uncalled markers still
+            every marker, called or not, and on arrays calling under {pct(COMPLEX_CALL_RATE, 0)} the uncalled markers still
             carry signal. What a low call rate can break is read on each chromosome. A chromosome
             whose intensity reads lost and whose own calls are at noise (half or more of them
             heterozygous, where noise calls run about two thirds) is reported as{' '}
             <i>no DNA signal from this chromosome: consistent with the chromosome gone from the cell; a chromosome
-            that did not amplify cannot be told from it on one array</i>. Every such chromosome
-            with a sound published label is one the table calls nullisomy. It is counted as the loss
-            it was counted as before; only its words change.
+            that did not amplify cannot be told from it on one array</i>. On the known answers it
+            falls on 41 chromosomes the answer calls lost and on none it calls normal, with 23
+            doubtful labels set aside. It is counted as the loss it was counted as before; only its
+            words change.
           </Text>
           <Text mb={8}>
             One line remains, and it is the tool&apos;s, not a measured failure: on a sample calling
@@ -1112,16 +1199,16 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
               <b>No liftOver is performed, and no chain file is shipped.</b> UCSC chain files carry
               a non-commercial field-of-use restriction that an Apache 2.0 project cannot
               sublicense. So a build mismatch is <i>detected and reported</i>, never silently
-              corrected. Where the mismatch matters, the affected step refuses rather than
-              proceeding on coordinates it cannot trust.
+              corrected. Where the mismatch matters, the affected step does not read bundled positional data
+              at coordinates it cannot trust: the sibling scaffold leaves the genetic map unread and
+              says so, and the arm reading of a whole-chromosome call is made on GRCh37 only.
             </Text>
           </Alert>
           <Text>
-            This has fired on real data. Lab Axiom exports came back GRCh37 while the bundled
-            genetic maps are GRCh38. The scaffold refused to read the map at those coordinates, its
-            reported odds dropped from 10<sup>8</sup> to 10<sup>6</sup>, and the calls themselves
-            were unchanged. That drop is the honest number: the confidence had been resting on a
-            map read at the wrong positions.
+            Lab Axiom exports are GRCh37 and the bundled genetic maps are GRCh38. On such a run the
+            scaffold does not read the map at those coordinates: it computes distances at a uniform
+            1 cM per Mb, which ignores hotspots, and says its odds are indicative rather than
+            calibrated.
           </Text>
         </Section>
 
@@ -1135,7 +1222,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           </Text>
           <Text mb={8}>
             So every chromosome is reported separately: informative markers, missing count, rate,
-            the multiple of the ceiling, and a verdict. Chromosomes with fewer than 200 informative
+            the multiple of the ceiling, and a verdict. Chromosomes with fewer than {CHROM_MIN_MARKERS} informative
             markers are omitted, because the rate there is too noisy to place against the ceiling
             at all.
           </Text>
@@ -1151,7 +1238,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             determined: PAR2 is at a different address in GRCh37 and GRCh38, and guessing would
             put ordinary chrX markers into a control. Roughly 976 informative markers fall in the
             PAR on a full Axiom array, so on the one-in-eight example subsets the row falls under
-            the 200-marker floor and is omitted.
+            the {CHROM_MIN_MARKERS}-marker floor and is omitted.
           </Text>
           <Title order={3} mt={14} mb={4}>Spread between chromosomes</Title>
           <Text mb={8}>
@@ -1203,10 +1290,16 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
         <Section id="aneuploidy" title="Aneuploidy: whole chromosomes">
           <Text mb={8}>
             A chromosome that has been lost yields no DNA, so the array reads nothing at its probes
-            and cannot genotype it. That is the signal: the <b>call rate collapses</b> on that
-            chromosome while every allelic statistic there only looks noisy. It is a genotype-level
-            reading and needs no intensity, which matters because fine copy-number work on
-            amplified material is refused elsewhere in this tool for measured reasons.
+            and cannot genotype it. That is one signal: the <b>call rate collapses</b> on that
+            chromosome, under {pct(AXIOM.CALL_COLLAPSE, 0)} of the genome&rsquo;s median rate, while every
+            allelic statistic there only looks noisy. It is a genotype-level reading and needs no
+            intensity. It sees only a chromosome absent from the array: a chromosome at one copy, or
+            at three, still genotypes. So intensity is the second way in. A chromosome whose median
+            log2 ratio sits more than {AXIOM.Z_CHROMOSOME} of the array&rsquo;s own spreads between its
+            chromosomes from their centre, and at least {AXIOM.COPY_SHIFT_FLOOR.toFixed(2)} log2 from it
+            ({AXIOM.COPY_SHIFT_GAIN_FLOOR.toFixed(2)} upward, {AXIOM.COPY_SHIFT_FLOOR_BULK.toFixed(2)} on
+            unamplified DNA), is read as changed with no collapse. Either way, the whole call then
+            stands only where each arm carries it (below).
           </Text>
           <Text mb={8}>
             Measured over 1,012 chromosome observations from 46 arrays across three experiments,
@@ -1216,12 +1309,32 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             &minus;0.79 to +0.42, so two channels that fail in unrelated ways agree on every event.
           </Text>
           <Text mb={8}>
-            <b>Which way it went</b> comes from the sign of that intensity shift, and only once the
-            call rate has already established that something is wrong. Six of the eleven sat at
-            &minus;1.59 to &minus;2.04 and five at +1.60 to +1.95. A gain is reported more
-            cautiously than a loss and the report says so: what makes this different from the
-            copy-number work refused in <SecRef id="segments" /> is only that the effect here is an
-            order of magnitude larger than the noise those refusals concern.
+            <b>Which way it went</b> comes from the sign of the intensity shift, on either way in. A
+            collapsed chromosome whose intensity clears neither bar is read as a loss. Six of the
+            eleven collapsed chromosomes sat at &minus;1.59 to &minus;2.04 and five at +1.60 to
+            +1.95. A gain clears a lower floor than a loss because a third copy is log2(3/2) = 0.585
+            where a lost copy is 1.0. This reading names no parent for a gain: a third copy makes the
+            sample miss fewer of either parent&rsquo;s alleles, so absence cannot say whose it is. The
+            alleles can, in <SecRef id="alleleGain" />.
+          </Text>
+          <Title order={3} mt={14} mb={4}>A whole call stands only where each arm carries it</Title>
+          <Text mb={8}>
+            One median and one call fraction per chromosome let a change on one arm pass for the
+            whole chromosome. So each arm with at least {REST_MIN_MARKERS} markers carrying a log R is
+            read on its own, against the same centre and floor the whole call cleared, at half that
+            floor. An arm carries a loss where its shift is at or below minus half the floor, or where
+            its call fraction is under {pct(AXIOM.CALL_COLLAPSE, 0)} and its shift is not raised; it
+            carries a gain where its shift is at or above half the floor. The whole call stands where
+            both arms carry it. The p/q boundary is the UCSC hg19 band table&apos;s, one fixed position
+            for each of the 22 autosomes. A chromosome with one usable arm (13, 14, 15, 21 and 22 on
+            this chip) keeps the whole reading, as does a file not read as GRCh37.
+          </Text>
+          <Text mb={8}>
+            A withdrawn call goes to the piece scans like any chromosome not called whole. Where they
+            place nothing of its kind on the arm that carries it, that arm is printed as an arm-level
+            call, for example &quot;16p arm&quot;, its edge at the centromere and its extent inside the
+            arm stated as not placed. It passes the same gates as any piece. The rule only narrows or
+            removes a whole call; it never adds one.
           </Text>
           <Title order={3} mt={14} mb={4}>Whose copy went</Title>
           <Text mb={8}>
@@ -1229,7 +1342,9 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             declared parent&rsquo;s alleles are still present on what remains, the copy that went
             was the other parent&rsquo;s; if they are absent, it was theirs. Where nothing remains,
             or where the sample carries none of that parent&rsquo;s genome anywhere, no parent is
-            attached and the report says that rather than guessing.
+            attached and the report says that rather than guessing. A chromosome whose intensity
+            reads lost and whose own calls are noise prints that it has no DNA signal{' '}
+            (<SecRef id="gates" />); it is counted as a loss, and a loss piece on it names no parent.
           </Text>
           <Title order={3} mt={14} mb={4}>A correction this replaced</Title>
           <Text mb={8}>
@@ -1244,9 +1359,109 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           </Text>
         </Section>
 
+        <Section id="changelist" title="The change list, and what each row says">
+          <Text mb={8}>
+            Each sample&apos;s card holds one list of rows, and every surface reads that list: the
+            card, the figure, the run overview, the changes download and the report. So they cannot
+            disagree about what was found.
+          </Text>
+          <Title order={3} mt={14} mb={4}>A change is a gain or a loss</Title>
+          <Text mb={8}>
+            The card counts its gains and losses as changes. Every other row, such as a segment
+            from one parent only or uneven parental shares, is a finding, counted on its own, for
+            example &quot;HAPLOID · 7 changes · 1 finding&quot;. A genome too disturbed to read
+            against is one finding. A stretch seen once and not confirmed is listed apart and not
+            counted. The count line names what the list read: &quot;No gain or loss found on
+            chromosomes 1 to 22&quot;, or &quot;on chromosomes 1 to 22 and the sex chromosomes&quot;
+            where those were read.
+          </Text>
+          <Title order={3} mt={14} mb={4}>A sample that cannot be reported</Title>
+          <Text mb={8}>
+            Where a sample is not reportable, its card prints no count and the line &quot;Not
+            reportable, so no change is reported.&quot; What was read on it is kept, closed, under
+            &quot;Seen on this array, not reported&quot;. Each such row states only how the reading
+            sat against the rest of the array (higher, lower, or read unlike it) and is marked not
+            reported on the card, the figure, the download and the report. It carries no parent and
+            no origin word, and it is not counted when its sister cells are read.
+          </Text>
+          <Title order={3} mt={14} mb={4}>The sex chromosomes are rows too</Title>
+          <Text mb={8}>
+            chrY is read from its own markers, not from the chip&apos;s calls, because the chip
+            leaves chrY uncalled on a sample it reads as female. Where the array&apos;s own
+            homozygous autosomal calls read at least {pct(AXIOM.Y_BAF_READABLE, 0)} at one allele, a
+            Y is present where at least {pct(AXIOM.Y_BAF_PRESENT, 0)} of its markers read one allele
+            at male intensity, and absent where {pct(AXIOM.Y_BAF_ABSENT, 0)} or fewer do. Between those,
+            or where the allele fractions cannot be read, the Y is read from its calls and its
+            intensity only where the two agree; otherwise it is not read, and a Y not read blocks every
+            constitution of X alone. The sex word is &quot;male&quot; only with a Y present and the X
+            in the male band, &quot;female&quot; only with no Y and the X in the female band, and
+            otherwise &quot;not read&quot; with the reason. The sex line, the sex word, the badge and
+            the row come from this one reading.
+          </Text>
+          <Text mb={8}>
+            A constitution with a sex chromosome missing or extra (45,X, 47,XXX, 47,XXY) is a loss
+            or a gain and counts as a change. A Y beside two different X prints &quot;47,XXY or a mix
+            of cells&quot;, a finding, because one array does not separate the two. Where chrX calls
+            under {pct(AXIOM.CALL_COLLAPSE, 0)} of the genome&apos;s rate, no X is left, and the
+            stage decides the meaning: no X and no Y is a loss; no X is a loss in a cell shown to
+            hold two genomes and nothing in a haploid cell with a Y; where the file does not show
+            which, it is a finding. A normal complement, or no reading, gives no row. The figures
+            draw chromosomes 1 to 22 only and say the sex row is not drawn.
+          </Text>
+          <Title order={3} mt={14} mb={4}>An edge that was not placed</Title>
+          <Text mb={8}>
+            Some pieces are found by a scan window and never placed more finely. Their printed ends
+            are the window&apos;s, and a true edge may lie inside or outside it. Such a piece says{' '}
+            <i>{WINDOW_SAYS}</i>, its coordinates and length carry{' '}
+            <i>{NOT_PLACED_TAG}</i>, and the changes download says so in its{' '}
+            <Code>edges_placed</Code> column. An arm-level call (<SecRef id="aneuploidy" />) is
+            unplaced in the same way: its edge sits at the centromere and its extent inside the arm
+            is not measured. <SecRef id="breakpoints" /> describes the edges that are placed.
+          </Text>
+          <Title order={3} mt={14} mb={4}>A break in a fragile site</Title>
+          <Text mb={8}>
+            A placed edge of a counted gain or loss of part of a chromosome that falls in one of
+            the {FRAGILE_SITES.length} common fragile sites mapped to the base{' '}
+            <Ref id="georgakilas_2014" /> is marked: one line per break under the card&apos;s change
+            list and in the report, and the <Code>fragile_site</Code> column of the download. An
+            edge within {END_BP / 1e6} Mb of the chip&apos;s first or last marker on its chromosome
+            is the chromosome&apos;s end, not a break. Nothing is marked on an unplaced edge, a row
+            seen once, a finding, or a sample not reported. The mark is a position, not a cause: on
+            the breaks this tool prints, breaks fall in these sites no more often than chance
+            (<Code>audit/truth/fragile-sites-2026-11-25.txt</Code>).
+          </Text>
+          <Title order={3} mt={14} mb={4}>When a change arose, in the download</Title>
+          <Text mb={8}>
+            The origin word of <SecRef id="taxonomy" /> is read on stretches, so a call over
+            stretches that read differently gives each stretch its own line, in the opened row, the
+            report&apos;s timing table and the download&apos;s <Code>when_it_arose</Code> column.
+          </Text>
+          <Title order={3} mt={14} mb={4}>The run overview</Title>
+          <Text mb={8}>
+            Under the cards, one flat table counts the run, and it downloads with the <b>Overview (TSV)</b> button:
+            samples by stage and by whether they can be reported (reportable, limited, not
+            reportable); changes with a gain or a loss, by direction, by whole chromosome, arm or
+            piece, and by parent; losses that are chromosomes with no DNA signal; findings; stretches
+            seen once; and embryos with how many units each holds, with the origin word printed on
+            each change. It counts what the cards count, never raw rows, and a sample that cannot be
+            reported is counted and adds no change. An arm is a piece that runs from within{' '}
+            {ARM_MARGIN_BP / 1e6} Mb of the chromosome&apos;s end to within {ARM_MARGIN_BP / 1e6} Mb
+            of the centromere; every other piece is a piece. A check that shares no code with the
+            table recounts it.
+          </Text>
+          <Title order={3} mt={14} mb={4}>With no parent loaded</Title>
+          <Text>
+            Nothing names a parent. The figure titles, the report, the run log and the chromosome
+            tables say what was read. The table that needs a parent&apos;s genotypes is replaced by
+            one sentence: <i>{NO_PARENT_TABLE_SAYS}</i> A stretch with no heterozygous calls is named
+            as that: parents who share the stretch by descent give the same reading as both copies
+            from one parent, and only a parent&apos;s array tells the two apart.
+          </Text>
+        </Section>
+
         <Section id="breakpoints" title="How precisely a breakpoint is placed">
           <Text size="sm" mb={10}>
-            The scan finds a region by sliding windows of 2,400 markers and
+            The scan finds a region by sliding windows of {int(AXIOM.MIN_SEGMENT_MARKERS)} markers and
             up, stepping a quarter of a window at a time. Those window edges are an artefact of the
             scan rather than a measurement of the event: the step alone quantises them to a median
             1.96 Mb. Measured against 848 events spliced from real arrays at known marker
@@ -1263,8 +1478,8 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           </Text>
           <Text size="sm" mb={10}>
             <b>No breakpoint is reported as a single number.</b> A point estimate would claim about
-            151 times more precision than the calibration supports. Each edge carries an interval
-            from a profile likelihood-ratio drop, and the drop is 12 rather than the nominal
+            151 times more precision than the calibration supports. Each placed edge carries an interval
+            from a profile likelihood-ratio drop, and the drop is {AXIOM.LR_DROP} rather than the nominal
             chi-squared 1.92: the nominal value gives 75.5% coverage of a nominal 95%, and
             deflating by the measured variance-inflation factor still only reaches 92.0%. Twelve
             was calibrated empirically to 96.9% on 470 edges. Both bootstrap families fail
@@ -1275,17 +1490,23 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             Three limits travel with every interval. It is conditional on the event having been
             localised at all, and an event that does not localise says so rather than being given
             a wide interval, because unconditional coverage never exceeded 74.3% for any method
-            measured. It is not reported below a 0.70 call rate, where positional error rises from
-            6 to 9 markers up to 160 to 222 and coverage falls to 0.81. And the drop of 12 is a
+            measured. It was calibrated at a call rate of 0.70 and over. Below that, positional
+            error rises from 6 to 9 markers up to 160 to 222 and coverage falls to 0.81, and the
+            interval is not held back there: a loss piece is read at any call rate, and a gain piece
+            is not read under a {pct(AXIOM.COMPLEX_CALL_RATE, 0)} call rate on chromosomes 1 to 22. And the drop of {AXIOM.LR_DROP} is a
             property of this array, this call-rate range and this amplification artefact; it is
             not a chi-squared quantile and will not transfer to another platform without being
             recalibrated on known events in that material.
           </Text>
           <Text size="sm">
-            Intensity plays no part in placing a breakpoint. It localises 6% of these events
-            against 74% for the allele channel, because an origin switch is a haplotype
-            substitution with no dosage step to find at all, and combining the two is worse than
-            the allele channel alone. See <SecRef id="segments" />.
+            Intensity plays no part in placing the edge of a piece read from a parent&rsquo;s alleles.
+            It localises 6% of these events against 74% for the allele channel, because an origin
+            switch is a haplotype substitution with no dosage step to find at all, and combining the
+            two is worse than the allele channel alone. The copy scans place their edges by the same
+            refinement on their own marks: a change found on markers with no call is placed on
+            those, and a gain found on intensity on markers whose log R is in the top
+            {pct(1 - AXIOM.GAIN_NOMINATION_QUANTILE, 0)} of the sample&rsquo;s own. See{' '}
+            <SecRef id="segments" />.
           </Text>
         </Section>
 
@@ -1326,11 +1547,12 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             It is a window statistic and never a per-marker one. The per-marker spread is 0.0585 in
             bulk material, 0.1410 in a trophectoderm biopsy and 0.3079 in a single amplified cell,
             against a band separation of 0.167, so a per-marker call is worthless at every stage.
-            The default requires 400 informative markers, which is the measured requirement for
-            under 1% two-way error on the worst single-cell array. That costs a median 47.6 Mb, so
-            at the default a whole chromosome or a large arm can be annotated and a focal gain
-            cannot. On multi-cell material the requirement is 50 to 100 and a 5 Mb region clears
-            it.
+            It requires {MIN_INFORMATIVE_DEFAULT} informative markers, at every stage. On five real
+            single-cell arrays scored against a bulk-genotyped father, where every window is euploid,
+            the worst two-way error at that count is 0.30%, under a 1% bar; on a trio with a trisomy
+            built from the parents&rsquo; own alleles and half the alleles dropping, the direction is
+            recovered at 1.00. That costs a median 23.8 Mb, so a whole chromosome, an arm or a large
+            part of one can be annotated and a focal gain cannot.
           </Text>
           <Text size="sm" mb={10}>
             The background a region is judged against is the median of the sample&rsquo;s OTHER
@@ -1350,8 +1572,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
               <b>This channel has still never fired on a confirmed gain.</b> Its band positions and
               marker requirements are measured on constructed contrasts, and every dosage event in
               the material behind them is a loss. The only array in that validation set carrying
-              whole-chromosome gains is a 42% call-rate QC failure, and the tool refuses all five of
-              its gains, which is the right answer but not a positive control. What has since been
+              whole-chromosome gains is a 42% call-rate QC failure, which is not a positive control. What has since been
               shown on real gains was shown by the allele scan in <SecRef id="alleleGain" />, which
               is a different statistic on a different reference, and says nothing about this one.
             </Text>
@@ -1379,8 +1600,8 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             detector. A shift that clears the bar with the intensity at least two of that
             cell&rsquo;s OWN intensity spreads above its own level is reported as an <b>extra
             copy</b> and names the parent who supplied it. The bar is the cell&rsquo;s own spread
-            rather than a fixed log2 figure because per-chromosome intensity within one amplified
-            cell runs from 0.042 to 0.246, so any fixed figure is several spreads in a clean cell
+            rather than a fixed log2 figure because the spread of chromosome intensity within one
+            amplified cell runs from 0.042 to 0.246 across cells, so any fixed figure is several spreads in a clean cell
             and under one in a noisy one. The same shift with less intensity than that is reported
             as an <b>imbalance</b> and names nobody: below the cell&rsquo;s level a partial loss of
             the other parent fits, and in between neither an extra copy nor a loss is supported.
@@ -1410,16 +1631,18 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             alleles. Whether that came from an extra copy or a missing one rests on the intensity,
             which carries a per-chromosome baseline a single cell cannot measure. On cells the model
             was not tuned on the tilt was wrong on 4 of the 287 rows it named and the direction on 1
-            of 121, so the direction is read as a call above a posterior of 0.995 and the parent is
+            of 121, so the direction is read as a call above a posterior of {PAIR_DIRECTION_P} and the parent is
             never taken from the model. Where the thresholds above detect nothing, which is every
             gain carried by a third of the cells, the tilt still names the over-represented parent
             on about four rows in ten and is right on 96 percent of those.
           </Text>
           <Text size="sm" mb={10}>
             It needs two bulk parental arrays, a genome that reads both parents on at least six
-            other chromosomes, and 200 informative markers on the chromosome. It does not say
-            whether the extra copy is meiotic or mitotic, and it does not resolve arms: an
-            arm-sized duplication dilutes over its chromosome and often falls below the bar.
+            other chromosomes, and {ALLELE_GAIN_MIN_INFORMATIVE} informative markers on the chromosome. It does not say
+            whether the extra copy is meiotic or mitotic, and it does not find an arm on its own:
+            an arm-sized duplication dilutes over its chromosome and often falls below the bar. A
+            piece another scan has called is read with the same statistic over its own markers,
+            against the same chromosomes of the cell.
           </Text>
           <Alert color="orange" p="xs">
             <Text size="xs">
@@ -1431,17 +1654,19 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
               thinner: the hand karyotype
               of Zuccaro 2020 lists eight gains with a named parent on those cells, and the tool as
               shipped calls none of them, because two sit on a cell the stage inference refuses and
-              the rest are arm-sized or in cells too chaotic to scale. With the stage declared the
-              two on the refused cell are called with the right parent. The same cells carry
+              the rest are arm-sized or in cells too chaotic to scale. With the stage declared, the
+              6q duplication on the refused cell is called with the right parent and its trisomy 15
+              leaves as an imbalance, for the reason given below. The same cells carry
               chromosomes the scan calls that the hand karyotype lists as normal; the authors
-              tabulated losses, so those are not counted as errors, and two are settled by sibling
-              cells. On a second platform and a second laboratory, Illumina arrays of day-4
+              tabulated losses, so those are not counted as errors. On a second platform and a second laboratory, Illumina arrays of day-4
               blastomeres with both parents, the share names the right parent on all five of the
               published events that move at all, and in one cell separates an extra maternal
               chromosome 22 from an extra paternal chromosome 6 in opposite directions. That was
-              computed from the arrays directly: the tool itself reports nothing on those cells,
-              because their heterozygosity reads haploid to the stage inference and the scan is
-              gated off. It does not say whether an extra copy is meiotic or mitotic. And it reads
+              computed from the arrays directly. The tool reads that chip with a profile measured on
+              8 parents and 21 cells of the series, its allele-gain bars carried over from the Axiom
+              chip and printed as not validated there; on 68 further cells scored blind with both
+              parents it found 16 of 39 stated changes and named the parent right on 2 and wrong on
+              none. It does not say whether an extra copy is meiotic or mitotic. And it reads
               a full extra copy only: gains built into real cells at a cell fraction of 0.3 and 0.5
               were detected 0 times in 120, because dropout has already spread these markers toward
               0 and 1 and a half-strength shift does not move their median. Partial losses built the
@@ -1470,16 +1695,17 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           <Text mb={8}>
             <b>What is reported.</b> Each region carries its chromosome and coordinates, its
             physical span, the number of called informative markers inside it, the local absence
-            rate, the rate it was scored against, and its score. It is a <b>loss of the paternal
-            contribution</b> over that region. It is not a statement about physical copy number:
-            whether the chromosome is deleted or present in two copies from one parent needs
-            intensity, which this platform cannot support. And it is not a gain. Gains are not
-            called here at all, in either channel.
+            rate, the rate it was scored against, and its score. It is a <b>loss of one
+            parent&rsquo;s contribution</b> over that region: the loaded parent&rsquo;s, or with both
+            parents loaded, the parent named on it. It is not a statement about physical copy
+            number: whether the region is deleted or present in two copies from one parent needs
+            intensity, which the second scan below reads. And it is not a gain: this scan calls no
+            gain, and extra copies are read by the copy-number scan below.
           </Text>
           <Title order={3} mt={14} mb={4}>The null is external, and that is the whole design</Title>
           <Text mb={8}>
             Each window is scored against the median per-chromosome absence rate of that
-            sample&rsquo;s OTHER chromosomes, floored at 0.2%. Scoring against the sample&rsquo;s
+            sample&rsquo;s OTHER chromosomes, floored at {pct(NULL_FLOOR, 1)}. Scoring against the sample&rsquo;s
             own genome-wide rate fails exactly where it matters: a large event inflates the rate it
             is being tested against, so the biggest losses score lowest. Taking a median rather
             than a mean is what stops several events from doing it collectively, and excluding the
@@ -1504,7 +1730,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             sperm donor, each a meiotic product of his and so present on every autosome, with the
             truth coming from the aspiration rather than from any reading of the array.
             <b> False segments: 0 over 88 chromosome scans</b>, on the four arrays that are single
-            pronuclei. The calling threshold is 250.
+            pronuclei. The calling threshold is {SEGMENT_LRT}.
             <br /><br />
             <b>Corrected.</b> This said 0 over 110 scans at a maximum score of 139, over five
             arrays. The fifth, pMII-2, is not a single pronucleus: it stages as a blastomere at
@@ -1516,7 +1742,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             excludes the array rather than the event.
             <br /><br />
             Out of sample, on three poor products of the same donor at call rates of 0.54 to 0.59,
-            which the stage inference refuses and which a declared stage admits:{' '}
+            read with a declared stage:{' '}
             <b>2 false segments over 58 chromosome scans</b>, both on one of the three, scoring 356
             and 311 against that real chr1 event at 4,828. The threshold is still fitted on the
             clean null it is evaluated against, so it awaits an out-of-sample clean cohort, and the
@@ -1549,15 +1775,17 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             </Table>
           </Wide>
           <Text mb={8}>
-            The floor is 2,400 called informative markers, where separation becomes real rather
+            The floor is {MIN_SEGMENT_MARKERS.toLocaleString('en-US')} called informative markers, where separation becomes real rather
             than merely nonzero. The previous 200-marker floor was not a weak test, it was no test
             at all.
           </Text>
           <Text mb={8}>
             <b>The span is the resolution, not the event.</b> Marker spacing on this array runs
-            from about 1 bp to 21 kb, so a fixed window of 2,400 markers covers anywhere from a
-            few hundred kilobases to tens of megabases depending where it falls. A real event
-            smaller than the window that found it is reported at the size of that window. Both
+            from about 1 bp to 21 kb, so a fixed window of 2,400 markers covers anywhere from about
+            a tenth of a megabase to tens of megabases depending where it falls. Where the edge
+            search does not place an event&rsquo;s edges, the event is printed at the size of the
+            window that found it, and its coordinates and length are marked &ldquo;edges not
+            placed&rdquo;: each true edge may lie inside or outside that window. Both
             numbers travel with every segment for that reason, and only one of them is a
             resolution.
           </Text>
@@ -1577,8 +1805,8 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             matters.
           </Text>
           <Text mb={8}>
-            A copy-number region is called only where the no-call rate rises AND the intensity
-            agrees by at least 1.0 log2. That requirement is doing real work rather than being
+            A copy loss is called only where the no-call rate rises AND the intensity falls by at
+            least {SEGMENT_LRR_SHIFT.toFixed(1)} log2, over at least 1 Mb. That requirement is doing real work rather than being
             cautious: across 46 arrays the scan without it returns 31 regions, one of them a 44.9 Mb
             loss on the sperm donor&rsquo;s own bulk DNA, who is a diploid adult and cannot have
             one. With it, 17 survive and <b>none fall on any of the six bulk diploid arrays</b>,
@@ -1591,12 +1819,18 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             with its coordinates and length like every other.
           </Text>
           <Text mb={8}>
-            <b>Extra copies</b> are found by the same machinery with the shift reversed. No
+            <b>Extra copies</b> are proposed on intensity rather than on the no-call rate, which an
+            extra copy barely moves: a window is proposed where markers read high against the
+            sample&rsquo;s own intensity, and kept where its median rises by at least{' '}
+            {SEGMENT_GAIN_SHIFT.toFixed(2)} log2, the share of the loss bar a third copy carries,
+            over at least 3 Mb. A gain of part of a chromosome is not read where the call rate on
+            chromosomes 1 to 22 is under {pct(COMPLEX_CALL_RATE, 0)}, and the sample says so. No
             segmental gain occurs anywhere in those 46 arrays, so its positive class is
             <b> constructed</b>, by the method already used to set the marker floor: a block of one
             real array spliced into another of the same series, on the same platform from the same
-            lab, so it carries genuine trisomic intensity and genuine amplification artefact rather
-            than a simulated shift. The block comes from a chromosome this tool calls as a
+            lab, so it carries real amplification artefact rather than a simulated shift. The block
+            reads +1.60 to +1.95 log2, far above the +0.585 of a third copy, so it is an
+            exaggerated gain. The block comes from a chromosome this tool calls as a
             whole-chromosome gain, spliced into the same chromosome of an array carrying no event.
           </Text>
           <Text mb={8}>
@@ -1611,7 +1845,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           </Text>
           <Text mb={8}>
             What that does and does not establish: the direction, the threshold and the
-            localisation behave on a real gain. It does <b>not</b> establish a false-positive rate
+            localisation behave on a large real gain. It does <b>not</b> establish a false-positive rate
             for gains in the wild, because a spliced boundary is sharper than most biological ones.
             Whole-chromosome gains are validated on unconstructed data, in{' '}
             <SecRef id="aneuploidy" />, where the effect is an order of magnitude larger.
@@ -1630,11 +1864,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             true ratio of 1/(2&minus;<i>f</i>), which does not cross that boundary until{' '}
             <i>f</i> = 0.909. Below that the genotype does not change at all, so the marker carries
             no information about the mosaic whatever, and adding markers buys nothing: detection
-            power is 0.000 to 0.250 at every fraction from 0.02 to 0.80 and reaches 1.000 only at
-            0.90, identically for whole chromosomes and for segments. At <i>f</i> = 0.5 the
-            per-marker absence rate rises by 0.6 to 1.9 percentage points while the same
-            sample&rsquo;s own heterozygote-to-homozygote miscall rate runs 0.9 to 2.7, so the
-            artefact exceeds the signal.
+            power is 0.000 to 0.250 at every fraction from 0.02 to 0.80.
           </Text>
           <Text mb={8}>
             The dispersion measure of <SecRef id="classes" /> must not be pressed into this either.
@@ -1715,13 +1945,17 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           </Text>
 
           <Title order={3} mt={16} mb={4}>
-            Why there is no gain, and no parent attached to an extra chromosome
+            Which homologue an extra chromosome carries, in a one-parent cell
           </Title>
           <Text mb={8}>
-            The obvious next question is the opposite one: a sample has TWO copies of a chromosome
-            where it should have one, so which parent supplied the extra? That was built and
-            measured, and it is refused. The measurements are below because a refusal without one
-            is just a preference.
+            The opposite question: a sample has TWO copies of a chromosome where it should have
+            one, so where did the extra come from? With both parents loaded, in a cell carrying
+            both, the alleles name the parent who supplied it. In a cell carrying one
+            parent&rsquo;s genome the tool reports the extra copy as that parent&rsquo;s other
+            homologue where the region reads heterozygous at twice this array&rsquo;s background
+            and at least {pct(HETERO_ABSOLUTE_MIN, 0)}, and otherwise that a duplicate of one
+            homologue cannot be told from one copy. The measurements below are what heterozygosity
+            can and cannot separate in such a cell.
           </Text>
           <Text mb={8}>
             Three mechanisms produce two copies in a nominally haploid sample: his one copy
@@ -1761,8 +1995,8 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             The classes overlap the noise. A chromosome carrying no extra material at all reaches
             2.03 on the statistic, while the weakest real second-genome construction reaches 1.46,
             so the null runs straight through the signal. And the two mechanisms that ARE both real
-            events separate by 2.17 against 2.18, a margin of half a percent. Neither call is
-            available.
+            events separate by 2.17 against 2.18, a margin of half a percent. So these ratios do
+            not tell his other homologue from a chromosome of someone else.
           </Text>
           <Text mb={8}>
             One further limit sits behind all of that, and it would apply even with clean
@@ -1791,13 +2025,16 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             is amplification error; a cell carrying a second parent&rsquo;s genome reads
             heterozygous wherever the two parents differ. With both parents loaded the informative
             markers are those where they are homozygous for opposite alleles, and the measured
-            boundaries are 20% and 45%. With one parent the signal is diluted to wherever the
-            unseen parent differs, so the boundaries widen to 12% and 30%, every call is marked
+            boundaries are {pct(HAPLOID_MAX, 0)} and {pct(DIPLOID_MIN, 0)}. With one parent the signal is diluted to wherever the
+            unseen parent differs, so the boundaries move to {pct(ONE_PARENT_HAPLOID_MAX, 1)} and {pct(ONE_PARENT_DIPLOID_MIN, 1)}, every call is marked
             provisional, and the tool refuses more often.
           </Text>
           <Text size="sm" mb={10}>
-            <b>It is reported, never used as a gate.</b> Nothing is admitted or refused on the
-            strength of it. Two reasons, both measured rather than assumed. The boundaries hold for
+            <b>With one parent, or a parent that is itself amplified, it is reported and never used
+            as a gate.</b> Nothing is admitted or refused on the strength of it. With two bulk
+            parents it also names the parent whose copy a chromosome lost, where other chromosomes
+            of the same genome carry both parents. Two reasons for the limit, both measured rather
+            than assumed. The boundaries hold for
             a reference parent that is bulk DNA; scored against a reference that is itself an
             amplified single cell they do not separate at all, because dropout turns that
             reference&rsquo;s heterozygous markers into apparent homozygotes until conditioning on
@@ -1814,7 +2051,8 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             across a region. It rests on a Mendelian fact rather than a threshold: a parent who is
             homozygous <b>AA</b> has no B to give, so a sample reading <b>BB</b> at that marker
             cannot be carrying that parent&rsquo;s copy. Dropout cannot manufacture the observation,
-            because dropout removes an allele and never invents one.
+            because dropout removes an allele and never invents one. Where this reading and the
+            chromosome&rsquo;s copy-state reading name different copies, the line names no parent.
           </Text>
           <Text size="sm" mb={10}>
             Three hypotheses are weighed at every informative marker, being those where the loaded
@@ -1822,7 +2060,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             other parent&rsquo;s copy lost. A heterozygous sample argues both are present; a sample
             carrying the allele the parent lacks argues that parent&rsquo;s copy is gone. The
             region&rsquo;s evidence is the product of the per-marker likelihoods, and a call is made
-            only above a 0.95 posterior.
+            only above a {CALL_POSTERIOR} posterior.
           </Text>
           <Text size="sm" mb={10}>
             <b>There is no allele share and no centre here, deliberately.</b> Two earlier attempts
@@ -1843,10 +2081,10 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
 
         <Section id="dosage" title="Whole chromosomes, from allele dosage">
           <Text size="sm" mb={10}>
-            The section above answers from genotypes, and there is one class of event it
-            structurally cannot reach. <b>A whole chromosome is detected by the collapse of its
-            genotype call rate</b>, and the parent is named from genotypes, so on exactly those
-            events the evidence has already gone by the time the event is noticed. Measured on a
+            The section above answers from genotypes, and there is one class of event where they
+            carry the least. <b>A whole chromosome is detected by the collapse of its genotype call
+            rate</b>, and the parent is named from genotypes, so on exactly those events most
+            markers carry no genotype, though their B-allele frequency is still read. Measured on a
             public series: all four segmental losses were scored from genotypes and all three
             whole-chromosome losses were refused.
           </Text>
@@ -1872,9 +2110,9 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           <Text size="sm" mb={10}>
             <b>The uncertainty is set by how much the array wanders, not by how many markers it
             carries.</b> Systematic drift within an array does not average down: against a sampling
-            term of 0.002 to 0.010 it runs about twice as large on amplified material, and readings
-            are spatially correlated over one to two megabases, so a twelve-megabase interval holds
-            five to twelve independent blocks whatever its marker density. Effective independent
+            term of 0.002 to 0.010 it runs 1.4 to 1.9 times as large on amplified material, and
+            readings are spatially correlated over 1.0 to 2.2 Mb, so a twelve-megabase interval
+            holds 5.5 to 12 independent blocks whatever its marker density. Effective independent
             markers saturate near 250 per chromosome out of nine hundred or more. Adding markers
             past that point buys nothing, and treating them as independent is how a decisive-looking
             score arrives on a chromosome that is verified normal.
@@ -1891,9 +2129,10 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           <Text size="sm" mb={10}>
             <b>Not evaluable is a different answer from refused</b>, and the tool distinguishes them.
             Refused says this array was too poor. Not evaluable says no array of this kind at this
-            width could have answered, whatever its quality. A twelve-megabase interval is out of
-            reach on every amplified material, and a single blastomere against one parent has no
-            detection floor at any mosaic fraction up to 0.70. Genotyping the second parent is worth
+            width could have answered, whatever its quality. For a loss read against one parent, a
+            twelve-megabase interval is out of reach on every amplified material, and a single
+            blastomere has no detection floor at any mosaic fraction up to 0.70. A copy-neutral
+            event, or a second genotyped parent, lowers these floors. Genotyping the second parent is worth
             about threefold in the smallest detectable fraction and is the largest single
             improvement available.
           </Text>
@@ -1904,14 +2143,14 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             reads +0.0263 under a loss and -0.0238 under a gain. On amplified material the class is
             usually not resolved, so the class is not assumed. It is marginalised into the answer
             along with the fraction, and what comes back is a calibrated probability. Four bands: very
-            confident, confident, weak and direction only, and weak and not for reporting. Every band
-            shows its number, including the weakest, whose measured accuracy is 0.60 to 0.64 and
-            whose intervals all exclude a coin flip. What changes between bands is the words beside
-            the number.
+            confident, confident, weak and direction only, and weak and not for reporting, and below
+            them a grade for no usable evidence. Only the top two bands print their number; the
+            weak bands print their words, and the weakest graded band measures 0.58 to 0.68 on
+            amplified material.
           </Text>
           <Text size="sm" mb={10}>
             <b>One situation still withholds the parent.</b> On amplified material, where the implied
-            gain fraction is under 0.15 and total signal strength cannot resolve the direction, a
+            gain fraction is under {VETO_MAX_F} and total signal strength cannot resolve the direction, a
             small loss and a small gain both fit and they name opposite parents. Measured accuracy of
             a stated parent there is zero out of 34 on trophectoderm and zero out of 18 on
             blastomere: not weakly wrong, reliably inverted. No threshold on the observations
@@ -1969,18 +2208,19 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             p when the null is tight, and a reader shown only the p would call that a finding.
           </Text>
           <Text size="sm" mb={10}>
-            <b>Three charts, because there are three plain questions.</b> The observation against
-            its own null, on one shared axis so features can be compared. The same thing as a fold
+            <b>Four charts in the report, because there are four plain questions.</b> The
+            observation against its own null, on one shared axis so features can be compared. The
+            null itself, with the observation marked in it. The same thing as a fold
             so they can be ranked. And a grid of which region touched which feature, which is where
             an enrichment resting on two regions out of twenty becomes visible instead of hiding
-            inside a p value. Significance is called at 0.05 divided by the number of feature sets
+            inside a p value. Significance is called at {ALPHA} divided by the number of feature sets
             tested, since testing many features against one set of regions is otherwise a way of
             finding whichever one fits.
           </Text>
           <Text size="sm" mb={10}>
-            <b>Too few regions is not a negative result.</b> Under five regions the null has no
-            shape and the answer is that there is no answer, stated in those words rather than as
-            an absence of coincidence.
+            <b>Too few regions is not a negative result.</b> Under {MIN_REGIONS} regions the null
+            has no shape, and the result says no conclusion either way rather than an absence of
+            coincidence.
           </Text>
         </Section>
 
@@ -2005,12 +2245,10 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           </Text>
           <Text size="sm" mb={10}>
             <b>Bulk now requires both.</b> Enough heterozygosity AND unamplified scatter, with the
-            line at 0.11, which is the same figure already used to exclude an array from the dosage
-            channel outright. An array failing it is not rejected, it is moved down to the amplified
+            line at {BULK_MAX_BAF_SD}, the figure MoChA uses to exclude an array outright. An array failing it is not rejected, it is moved down to the amplified
             rungs and its heterozygosity decides which one, since that is the right axis for how
             many cells contributed. On the same 877 arrays this leaves 18 on the bulk rung with a
-            median spread of 0.0772. Among the worked examples shipped with this tool, the four that
-            keep the bulk rung read 0.0755 to 0.0885.
+            median spread of 0.0772.
           </Text>
           <Text size="sm" mb={10}>
             The developmental stage of a sample is inferred from the array rather than declared, and
@@ -2050,10 +2288,10 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             anchor all depress heterozygosity and are absorbed into the number: first-cousin parents
             shift it by +0.050, twenty percent of the genome in LOH by +0.160, and an East Asian
             sample against this European-derived anchor by +0.155, which is enough to read bulk DNA
-            as a single cell. Every stage call carries that caveat in its own output rather than
-            leaving it to be discovered. Where two amplifications of one genome exist, the
-            discordance between them recovers dropout with no population anchor at all, and is
-            preferred.
+            as a single cell. A stage read from heterozygosity alone carries that caveat in its own
+            output rather than leaving it to be discovered. Where two amplifications of one genome
+            exist, the discordance between them recovers dropout with no population anchor at all,
+            and the caveat names it as the better figure. The tool does not compute it from a run.
           </Text>
           <Text size="sm" mb={10}>
             <b>A failed reaction is refused for what it is, not for its call rate.</b> An array
@@ -2086,6 +2324,14 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             amplification widens the heterozygote band and fills the homozygote band until the two
             are one distribution. So a low band is treated as no evidence at all.
           </Text>
+          <Text size="sm" mb={10}>
+            <b>A stage word that does not count genomes says so, and says how many cells share the
+            doubt.</b> Where the stage word may not name how many genomes a cell carries, and the
+            run holds three or more cells of the same embryo (grouped as in{' '}
+            <SecRef id="taxonomy" />), the note adds how many of them carry the same doubt, for
+            example &quot;Of this embryo&apos;s 4 cells in this run, 3 carry this doubt.&quot; It is a
+            count, with no cut in it.
+          </Text>
         </Section>
 
         <Section id="report" title="The report, and how to cite it">
@@ -2105,20 +2351,30 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
               A summary table, one row per sample, with each margin against its own ceiling.
             </List.Item>
             <List.Item>
-              Per sample: the class in a filled bar, every measured rate, an evidence table per
-              parent giving observed value, reference and what the reference is, a full
-              per-chromosome table per parent, the complete quality read, all six gates, and any
-              findings and limits.
+              Per sample: the class in a filled bar, every measured rate, the material and how it
+              was staged, the complete quality read, every quality gate, and any findings and
+              limits. With a parent loaded it adds an evidence table per parent giving observed
+              value, reference and what the reference is, and a full per-chromosome table per
+              parent; with none, one sentence says that reading was not made.
             </List.Item>
             <List.Item>
-              Methods, written from the run rather than boilerplate, naming which mode it ran in
-              and which limits actually fired.
+              Under each sample, &quot;Withheld, and why: N&quot;: every refusal with its cause, the
+              gate that fired and the numbers it fired on, and every row not reported. The page
+              lists the same, closed by default.
+            </List.Item>
+            <List.Item>
+              Methods, first a paragraph written in the past tense from the run itself: the chip,
+              the genome build, which parent was loaded, the version, how each reading was made and
+              the bars applied, with a sentence only for a step the run took. The page offers the
+              same paragraph with a copy button.
             </List.Item>
             <List.Item>
               Interpretation, including the confidence reasoning in <SecRef id="confidence" />.
             </List.Item>
             <List.Item>
-              Every constant with its provenance, so no number in the document is unattributed.
+              Every bar the scoring compared a measurement against in this run, with its value and
+              a line on what it decides, read from the code itself. Bars of a step the run did not
+              take are not listed.
             </List.Item>
             <List.Item>
               Each input file with its size, marker count and full SHA-256, so a reviewer can
@@ -2129,8 +2385,12 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           <Text mb={8}>
             Every page carries the research-use disclaimer and a footer identifying the tool,
             version, report id, generation time and page number. The report id is derived from the
-            file hashes and the run start, so two runs cannot collide, and the filename carries the
+            file hashes and the run start, so two runs are very unlikely to share one, and the filename carries the
             same id as the document header.
+          </Text>
+          <Text mb={8}>
+            Every figure saves as a vector PDF beside its SVG: lines and fills as paths, text as
+            selectable text, no image, titled as the page titles it, with the version in a footer.
           </Text>
           <Title order={3} mt={14} mb={4}>The run log</Title>
           <Text>
@@ -2156,7 +2416,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             check to read her genome there, and that card falls to unclear.
           </Text>
           <Text mb={8}>
-            The cells were picked by measurement, not by hand: every open cell of the study&apos;s
+            The cells of GSE148488 were picked by measurement, not by hand: every open cell of the study&apos;s
             karyotype table was scored on this code in all three setups, and the cells kept are the
             ones whose card states what the table states with nothing else added. The second file
             labelled sperm is an unrelated man, so the run has to find the father.
@@ -2233,8 +2493,9 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
 
           <Title order={3} mt={14} mb={4}>Format normalisation</Title>
           <Text>
-            The readers listed in <SecRef id="formats" /> live here, along with cross-file
-            harmonisation. Nucleotide-to-AB assignment pools across every sample in the run rather
+            The page reads an Axiom export, an Illumina Final Report, a table of genotype, B allele
+            fraction and log R ratio, and a VCF carrying the three. The other readers listed in{' '}
+            <SecRef id="formats" /> live here, along with cross-file harmonisation. Nucleotide-to-AB assignment pools across every sample in the run rather
             than being decided per file, because a per-file decision can assign two files opposite
             conventions at the same marker.
           </Text>
@@ -2243,8 +2504,11 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
         {/* --- 21 ------------------------------------------------------------------------ */}
         <Section id="cli" title="Command line">
           <Text mb={8}>
-            The analysis runs standalone with no server and no browser. The parentage scan needs
-            only a paternal file and one or more samples.
+            The Python analysis runs standalone with no server and no browser, as{' '}
+            <Code>python -m originmarker.origin --father sperm.txt --samples embryo1.txt embryo2.txt</Code>.
+            The parentage scan needs only a paternal file and one or more samples. A second
+            command line, <Code>om</Code> (<Code>cli/om.ts</Code>), runs the modules the page runs
+            and exposes each constant as a flag; its commands are listed in the README.
           </Text>
           <Wide>
             <Table striped withTableBorder>
@@ -2252,7 +2516,7 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
                 <ExRow k="--father" v="paternal array export. Required." mono />
                 <ExRow k="--samples" v="one or more sample exports, scanned for parent of origin" mono />
                 <ExRow k="--mother" v="maternal array export. Omit to run the degraded mode, which refuses the per-locus test." mono />
-                <ExRow k="--embryo" v="a single embryo or biopsy export, for the per-locus path" mono />
+                <ExRow k="--embryo" v="a single embryo or biopsy export, in place of --samples: scanned for parent of origin, or with --chrom and --pos for the per-locus path" mono />
                 <ExRow k="--chrom, --pos" v="variant chromosome and position, in the array's build. Omit to scan parent of origin only." mono />
                 <ExRow k="--product" v="array product name, which sets the chrX probe offset. Leave unspecified rather than guessing: a wrong product applies the wrong offset." mono />
                 <ExRow k="--mutant-allele, --phase-route" v="which allele is the mutant one, and how that was established. The route is recorded verbatim rather than inferred." mono />
@@ -2274,8 +2538,10 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
         {/* --- 22 ------------------------------------------------------------------------ */}
         <Section id="validation" title="Validation record">
           <Text mb={8}>
-            What follows is what the method has actually been run against. It is deliberately
-            small and specific, because a validation section that is vague is worse than none.
+            What follows is the record of the first controls the method was run against, each of
+            which changed the code. The current measure of the tool is its scorecard, which{' '}
+            <Code>scripts/scorecard.sh</Code> rebuilds from public data (<Code>docs/scorecard.md</Code>);
+            the scorecard of each release is committed under <Code>audit/validate/scorecards/</Code>.
           </Text>
           <Title order={3} mt={14} mb={4}>Positive control</Title>
           <Text mb={8}>
@@ -2337,17 +2603,19 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
               biparental, because spurious heterozygous calls on a poor array pushed the BAF band
               over the diploid threshold. The tool had already excluded all three on its
               call-rate gate and already printed that heterozygous calls were untrustworthy
-              there, and the classifier used them anyway. Zygosity is now withheld below that
-              floor, in both implementations, and the class falls to unclear with the reason
-              stated. The full record, and a report for every case, is in the repository under{' '}
+              there, and the classifier used them anyway. Zygosity was then withheld below that
+              floor in both implementations. The command line still withholds it there. The page
+              now reads it from the alleles against a loaded parent where they decide, withholds it
+              from the heterozygous band where measured drop-in alone fills the band, and falls
+              back to the call-rate floor only where no founder panel is loaded. The full record, and a report for every case, is in the repository under{' '}
               <Code>audit/</Code>.
             </Text>
           </Alert>
           <Title order={3} mt={14} mb={4}>Earlier known-relationship pairs</Title>
           <Text mb={8}>
-            <b>9 of 9 correct</b> across pairs spanning true parent-offspring pairs, unrelated
-            pairs, and replicate arrays of one individual, with no population constant anywhere in
-            the code. See <SecRef id="confidence" /> for what that does and does not license.
+            <b>9 of 9 correct</b> across three androgenotes, one gynogenote, three unrelated pairs
+            and two bulk trios, judged against a bound drawn from each sample&apos;s own noise
+            rather than from a population constant. See <SecRef id="confidence" /> for what that does and does not license.
           </Text>
           <Title order={3} mt={14} mb={4}>A correction worth recording</Title>
           <Text mb={8}>
@@ -2419,9 +2687,10 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           <Text size="sm" mb={10}>
             <b>No run found is not no disomy.</b> A run of homozygosity finds ISOdisomy, where the
             two copies are the same homologue. Heterodisomy leaves copy number at two and
-            heterozygosity normal, so nothing in an embryo alone can see it, and 32% of confirmed
-            uniparental disomy carries no significant run at all. Both facts travel with every
-            negative result rather than sitting in a footnote. Runs on four or more chromosomes at
+            heterozygosity normal, so nothing in an embryo alone can see it, and{' '}
+            {pct(UPD_NO_STRETCH_RATE, 0)} of confirmed uniparental disomy carries no significant
+            run at all. Both facts travel with every negative result rather than sitting in a
+            footnote. Runs on {CONSANGUINITY_CHROMOSOMES} or more chromosomes at
             once are the pattern of shared parental ancestry rather than disomy, and the calls are
             flagged rather than withdrawn: the runs are real, what they imply is what changes.
           </Text>
@@ -2471,21 +2740,25 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
               <b>It detects a mosaic only above about a third of cells, and does not date an
               aneuploidy to a meiotic division.</b>{' '}
               Detection reads the continuous allelic ratio, since the genotype has a structural
-              floor at 90% that adding markers does not move; no fraction is reported, and the region around the centromere carries too few informative markers to
+              floor at 90% that adding markers does not move; that reading reports no fraction, and the region around the centromere carries too few informative markers to
               separate the two divisions, and on chromosome 9 it carries none at all. Both are in{' '}
               <SecRef id="segments" /> with their measurements.
             </List.Item>
             <List.Item>
-              <b>It does not call gains, and does not attach a parent to an extra chromosome.</b>{' '}
-              Copy number needs intensity, which whole-genome-amplified material cannot support
-              here, and the allelic route was measured and refused: the noise runs through the
-              signal, and the two mechanisms that are both real events separate by half a percent.
-              See <SecRef id="segments" /> for the measurements. Loss is reported; gain is not.
+              <b>Gains are read with less reach than losses.</b>{' '}
+              Extra copies are called, and the parent of an extra whole chromosome is named from
+              the alleles: see <SecRef id="gainorigin" /> and <SecRef id="alleleGain" />. A gain of
+              part of a chromosome is not read where the call rate on chromosomes 1 to 22 is under{' '}
+              {pct(COMPLEX_CALL_RATE, 0)}, the line at or over which it has been checked against
+              known answers.
             </List.Item>
             <List.Item>
-              <b>It does not phase.</b> It reports which parent contributed, not which of that
+              <b>The page does not phase.</b> It reports which parent contributed, not which of that
               parent&apos;s two chromosomes. Phase requires an informative relative, reads long
-              enough to span the markers, or typed gametes.
+              enough to span the markers, or typed gametes. The command line&apos;s sibling
+              scaffold of <SecRef id="backend" /> assigns which paternal homologue each embryo
+              received where several embryos of one father are loaded, and names the groups from
+              one embryo typed outside the array.
             </List.Item>
             <List.Item>
               <b>It cannot detect what the array cannot see.</b> Balanced rearrangements, low-level
@@ -2493,9 +2766,11 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
               does not cover are invisible to it.
             </List.Item>
             <List.Item>
-              <b>It assumes your labels.</b> Which file is the sperm donor is your assertion. With
-              both parents it checks they are two different people; it can never check they are the
-              right two.
+              <b>It checks your labels only so far.</b> It checks that each parental array is the
+              sex its slot needs, that two parents are two different people, and whether each
+              parent&apos;s genome is in each cell. With more than one candidate father loaded it
+              names the one whose genome the cells carry, and names none where two carry. It cannot
+              tell a parent from that parent&apos;s close relative.
             </List.Item>
             <List.Item>
               <b>Consanguinity degrades the second-parent axis.</b> Related parents share alleles,
@@ -2504,9 +2779,9 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             </List.Item>
             <List.Item>
               <b>A single sample cannot reproduce embryo-clustered criteria.</b> Some published
-              quality filters operate across all biopsies of one embryo. An unlabelled drop box
-              cannot reconstruct that grouping, so those gates flag candidates rather than
-              reproducing the published filter.
+              quality filters operate across all biopsies of one embryo. The quality gates read one
+              sample at a time, so they flag candidates rather than reproducing the published
+              filter.
             </List.Item>
             <List.Item>
               <b>Contamination is not modelled.</b> A mixed sample can present as biparental. The
@@ -2519,8 +2794,8 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
           </List>
           <Text>
             Confirm any result that matters by an independent method. The tool is built to make
-            that confirmation easy to specify: every number it reports carries the reference it was
-            measured against, so what would falsify a call is always stated.
+            that confirmation easy to specify: the report lists every bar the run compared a
+            measurement against, and each withheld call with the gate and the numbers it fired on.
           </Text>
         </Section>
 
@@ -2552,8 +2827,11 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             </List.Item>
           </List>
           <Text>
-            You can verify all of this: open the network panel and run an analysis. The only
-            requests are for the page itself and, if you use them, the bundled example files.
+            You can verify all of this: open the network panel and run an analysis. The requests
+            are for the page and its own files (the founder panel every array is read against, the
+            genome map that places chromosome arms, the logo the report carries), a status check
+            of the server, and, if you use them, the bundled example files. None carries a
+            genotype.
           </Text>
         </Section>
 

@@ -5,7 +5,10 @@ import { DocsShell, docsHelpers, type DocSection } from './DocsShell'
 import { LIMITS } from './InferredLimits'
 import {
   MIN_ASCERTAINMENT, MIN_PRODUCTS, MIN_SEED, SAME_PARENT_MAX, DIFFERENT_PARENT_MIN, pAgree,
+  UNIFORM_RELATIVE_MAX, UNIFORM_WINDOW_BP,
 } from './inferredReference'
+import { OTHER_LOST_MAX, PARENT_LOST_LOW, PARENT_LOST_MIN } from './oneParentState'
+import { Y_BAF_ABSENT, Y_BAF_PRESENT, Y_BAF_READABLE } from './sexing'
 import { HET_RATE_DIPLOID } from './ProductPanel'
 import { ABSENCE_MARGIN, CALL_RATE_FLOOR, HET_BAND_DIPLOID, pct } from './parentage'
 import {
@@ -166,9 +169,11 @@ export function GermlineDocsPage({ health }: { health: Health | null }) {
           </Text>
           <Text size="sm" mt={8} style={{ lineHeight: 1.7 }}>
             Which group derived from the father was established from chromosome Y, on the basis
-            that a maternal cell cannot carry one. A product was called Y-bearing only where its
-            Y call rate and its median Y intensity, each relative to its own autosomes, both
-            indicated a whole chromosome; either signal alone is insufficient. Where no group
+            that a maternal cell cannot carry one. A product was called Y-bearing where its
+            chromosome Y markers read one allele each at male intensity, judged against its own
+            homozygous autosomal calls, or, where allele fractions could not decide, where its Y call
+            rate and its median Y intensity, each relative to its own autosomes, both indicated a
+            whole chromosome; call rate or intensity alone was insufficient. Where no group
             carried a Y, or more than one did, the assignment of groups to parents was withheld
             and the two sides are reported without parental labels.
           </Text>
@@ -417,7 +422,7 @@ export function GermlineDocsPage({ health }: { health: Health | null }) {
           product of this parent goes in. Drop-in on an amplified haploid product raises its
           heterozygous calls without adding the other parent&rsquo;s alleles, so this gate sets such
           a product aside and the allele test brings it back: the paternal pronuclei of GSE148488
-          set aside for reading 25% to 44% heterozygous are, on their alleles, every one admitted.
+          set aside for reading 25% to 43% heterozygous are, on their alleles, every one admitted.
         </Text>
       </Section>
 
@@ -500,6 +505,12 @@ export function GermlineDocsPage({ health }: { health: Health | null }) {
           Requiring both separates cleanly across 46 arrays. Y-bearing arrays call 93.7% to 97.3%
           of their Y probes at +0.16 to +0.43 log2 against their own autosomes. Every other array
           either calls 0.0% or sits at &minus;0.81 to &minus;1.25. The cuts sit inside both gaps.
+          The Y&rsquo;s own markers are read first. Where the array&rsquo;s homozygous autosomal
+          calls read at least {pct(Y_BAF_READABLE, 0)} at one allele, a Y is present where at
+          least {pct(Y_BAF_PRESENT, 0)} of its markers read one allele at male intensity, and absent
+          where {pct(Y_BAF_ABSENT, 0)} or fewer do, unless calls and intensity both say present.
+          Calls and intensity decide only where the allele fractions do not, and only where the two
+          agree, because the chip leaves chrY uncalled on a sample it reads as female from its X.
         </Text>
         <Text size="sm" mb={10}>
           Naming is withheld rather than guessed in two cases. If no product carries a Y, the
@@ -520,7 +531,7 @@ export function GermlineDocsPage({ health }: { health: Health | null }) {
           array carrying that parent&rsquo;s genome came from that parent; one decisively lacking
           it came from the other. The measurement is the same one <SecRef id="verify" /> describes
           and is read the same way: at or below the array&rsquo;s own noise ceiling reads present,
-          at or above three times it reads absent, and in between is left uncalled.
+          at or above {ABSENCE_MARGIN} times it reads absent, and in between is left uncalled.
         </Text>
         <Text size="sm" mb={10}>
           Which parent gets reconstructed is not chosen. The largest group that clears the
@@ -597,9 +608,9 @@ export function GermlineDocsPage({ health }: { health: Health | null }) {
           <sup>n</sup> of any region where the parent is heterozygous is expected to be carried
           identically by all of them, 6.25% at five. There the products agree, the reference calls
           the parent homozygous, and every true offspring reads the parent&rsquo;s allele absent.
-          These stretches are found with no parent: per 5 Mb window, how often the products
-          disagree, over how heterozygous unrelated founders are there, against the genome&rsquo;s
-          median of that ratio. A window under 0.6 of the median is masked and the reference makes
+          These stretches are found with no parent: per {UNIFORM_WINDOW_BP / 1_000_000} Mb window, how
+          often the products disagree, over how heterozygous unrelated founders are there, against the
+          genome&rsquo;s median of that ratio. A window under {UNIFORM_RELATIVE_MAX} of the median is masked and the reference makes
           no claim in it. The test runs on two grids, the second shifted half a window, and from
           each masked run the mask walks outward to where the products start disagreeing, since a
           stretch has no reason to begin on a window boundary. On the GSE148488 father the one-parent
@@ -660,15 +671,14 @@ export function GermlineDocsPage({ health }: { health: Health | null }) {
           test reads how often the array carries the allele this parent lacks, once where no
           unrelated founder carries it and once where it is common (GSE186441, 182 adults), and
           scales the difference. A product of this parent reads near 0, a diploid offspring near
-          0.5, a product of the other parent near 1. Under 0.20 is admitted; over 0.75 is the other
+          0.5, a product of the other parent near 1. Under {OTHER_LOST_MAX.toFixed(2)} is admitted; over {PARENT_LOST_MIN.toFixed(2)} is the other
           parent; between, or an array whose calls show no allele contrast at all, is refused.
           Drop-in raises both readings together and cancels. The figure is also read chromosome by
           chromosome, because over the genome it is an average: a chaotic diploid offspring of
-          GSE148488 averaged under 0.20. A product carries only this parent&rsquo;s chromosomes, so
+          GSE148488 averaged under {OTHER_LOST_MAX.toFixed(2)}. A product carries only this parent&rsquo;s chromosomes, so
           none of them may read in the range where a chromosome missing this parent&rsquo;s copy
-          reads, from 0.675. On the eight paternal pronuclei of
-          GSE148488 it reads &minus;0.107 to 0.012, admitting all eight, and the reference built from
-          them is 1.07% contaminated, against 2.29% from five of them.
+          reads, from {PARENT_LOST_LOW}. On the eight paternal pronuclei of
+          GSE148488 it reads &minus;0.107 to 0.012, admitting all eight.
         </Text>
         <Text size="sm" mb={10}>
           Every product in the chosen group is scored against a reference built <i>without</i> it.
@@ -838,7 +848,7 @@ export function GermlineDocsPage({ health }: { health: Health | null }) {
         </Wide>
         <Text size="sm" mb={10}>
           They are subsets at every {GERMLINE_STRIDE}th marker, {GERMLINE_MARKERS.toLocaleString()}{' '}
-          markers each, so the download stays under a megabyte. Every quantity the tool reports is
+          markers each, so each file stays under a megabyte. Every quantity the tool reports is
           a rate, so the subset gives the same answer as the full file: reconstructing from these
           gives 15.72% ascertainment and 2.33% contamination against 15.47% and 2.29% on the full
           825,657-marker arrays.
@@ -881,9 +891,10 @@ export function GermlineDocsPage({ health }: { health: Health | null }) {
             from 0.48% to 2.24% over that drop, which is where the refusal comes from.
           </List.Item>
           <List.Item>
-            <b>An independent witness.</b> Y-bearing is read from chromosome Y call rate and
-            intensity and shares nothing with the autosomal genotype agreement that produces the
-            call. Across the twelve Y-bearing arrays in three experiments the two never disagree:
+            <b>An independent witness.</b> Y-bearing is read from chromosome Y alone and shares
+            nothing with the autosomal genotype agreement that produces the call. Measured when the
+            Y was read from its call rate and intensity alone, before 6.20.0 read its allele
+            fractions first: across the twelve Y-bearing arrays in three experiments the two never disagree:
             seven agree on paternal and five are refused by the autosomal side, all of them
             low-quality arrays.
           </List.Item>
@@ -924,11 +935,10 @@ export function GermlineDocsPage({ health }: { health: Health | null }) {
           </List.Item>
         </List>
         <Text size="sm">
-          Each fix on this page has a check behind it that fails if the defect returns, including
-          the ones where the check itself was wrong first: three assertions in the self-check were
-          corrected before the code was, because contamination is a posterior, unreachable depths
-          give an undefined ascertainment rather than a passing one, and a set that never disagrees
-          reports no contamination by construction.
+          Each fix on this page has a check behind it that fails if the defect returns. The
+          self-check pins three properties of the estimator: contamination is a posterior,
+          unreachable depths give an undefined ascertainment rather than a passing one, and a set
+          that never disagrees reports no contamination by construction.
         </Text>
       </Section>
 
@@ -989,9 +999,9 @@ export function GermlineDocsPage({ health }: { health: Health | null }) {
         <Text size="sm">
           The exports are written locally by the same page. Files are identified in them by the
           name you gave them, so a filename carrying a patient or laboratory identifier will carry
-          it into the export and the report. Rename before submitting if that matters. See also
-          the refusal to export the reconstructed genotype in <SecRef id="exports" />, which exists
-          for the same reason.
+          it into the export and the report. Rename before submitting if that matters. The
+          reconstructed genotype is exported as an array file that opens with a banner and carries a
+          mark saying it is not a measured array (<SecRef id="exports" />).
         </Text>
       </Section>
 
