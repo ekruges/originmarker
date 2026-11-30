@@ -26,6 +26,7 @@ import { segmentCoords, type Segment } from './segments.ts'
 import { directionOf, NOT_PLACED_TAG, placedTag, split, stretchWhere, stretchWord } from './timing.ts'
 import { sexRow, type SexChromosomeCall } from './sexChromosome.ts'
 import { sexLineOf, type SexMaterial } from './sexMaterial.ts'
+import { stageDoubt, type StageCall } from './stage.ts'
 
 export type Parent = 'paternal' | 'maternal'
 
@@ -1386,4 +1387,27 @@ export function foldUnmeasured<C extends ChromState>(
     line: !bare.length ? null : bare.length === 1 ? `Whether a parent's alleles are absent is not measured on ${bare[0]}.`
       : `Whether a parent's alleles are absent is not measured on ${bare.length} chromosomes: ${bare.join(', ')}.`,
   }
+}
+
+/* --- the stage doubt across cells of one embryo --------------------------------------------- */
+
+type EmbryoCell = { embryo?: number; stage?: StageCall; sexMaterial?: Parameters<typeof stageDoubt>[2] }
+
+/** Whether the stage word of this cell says it does not count genomes (stage.stageDoubt). Those
+ *  sentences do not read the profile, so none is passed. */
+const countDoubt = (c: EmbryoCell): boolean =>
+  !!c.stage && !!stageDoubt(c.stage, {}, c.sexMaterial)?.startsWith('How many genomes')
+
+/**
+ * The stage doubt as the card and the report print it. Where the doubt is that the genome count is
+ * not read and the run holds three or more scored cells of this sample's embryo (`embryo`, the
+ * page's grouping by genotype concordance), it adds how many of them carry the same doubt.
+ */
+export function stageDoubtText(doubt: string | undefined, r: EmbryoCell,
+  run: readonly (EmbryoCell | undefined)[]): string | undefined {
+  if (!doubt || r.embryo === undefined || !countDoubt(r)) return doubt
+  const cells = run.filter((c): c is EmbryoCell => c?.embryo === r.embryo)
+  if (cells.length < 3) return doubt
+  const n = cells.filter(countDoubt).length
+  return `${doubt} Of this embryo's ${cells.length} cells in this run, ${n} ${n === 1 ? 'carries' : 'carry'} this doubt.`
 }

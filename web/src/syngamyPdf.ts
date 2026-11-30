@@ -22,7 +22,7 @@ import {
   aneuploidyCells, cardSays, chromCells, countText, disturbedText, gainCells, kindSeen, notReportable, NOT_REPORTED_SAYS,
   readAgainst, seenHeading, seenLocus, PART_GAINS_UNREAD_SHORT, segmentKindText, noSignalChroms, segmentSpanText, stateWord, summaryParts, verdictText, kindBesideWord, MEASURED, MEASURED_WHERE, pdfCells,
   PARENT_SENTENCE, sexLine, tagOf, WORD, assemblyText, finalWhereOf, foldUnmeasured, NO_PARENT_TABLE_SAYS, listPieces, type TablePiece,
-  type CardSays, type ChangeRow,
+  type CardSays, type ChangeRow, stageDoubtText,
 } from './pageSays.ts'
 import { locus, stageDoubt } from './stage.ts'
 import { sexGates, shownSex } from './sexMaterial.ts'
@@ -998,7 +998,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
         const d = Number.isFinite(r.stage.dropout) ? r.stage.dropout.toFixed(3) : 'not assigned'
         const sd = Number.isFinite(f.profile.hetBafSd)
           ? f.profile.hetBafSd.toFixed(4) : 'not measured'
-        const doubt = stageDoubt(r.stage, f.profile, r.sexMaterial)
+        const doubt = stageDoubtText(stageDoubt(r.stage, f.profile, r.sexMaterial), r, input.files.map((x) => x.result))
         // Where the genome count is not read, neither is the template count it implies.
         const counted = !doubt || !doubt.startsWith('How many genomes')
         text(`Inferred stage: ${r.stage.stage}. ${r.stage.why}. ${counted ? `Template copies per locus `

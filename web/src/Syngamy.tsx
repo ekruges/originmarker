@@ -60,7 +60,7 @@ import { CallFigure, CellFigure, defectMark, rowMark, segmentMark, withheldMark,
 import { runAlerts, type Defect } from './defects'
 import {
   callTitle, cardSays, chromCells, countText, noSignalChroms, segmentSpanText, defectsForResult, gainCells, notReportable, seenHeading, segmentKindText, drawnOf, figureNote, kindBesideWord, MEASURED_WHERE, measuredSentence,
-  PARENT_SENTENCE, readAgainst, seenMarkText, sexLine, tagOf, WORD, assemblyText, finalWhereOf, foldUnmeasured, NO_PARENT_TABLE_SAYS, listPieces, type TablePiece, type ChangeList,
+  PARENT_SENTENCE, readAgainst, seenMarkText, sexLine, tagOf, WORD, assemblyText, finalWhereOf, foldUnmeasured, NO_PARENT_TABLE_SAYS, listPieces, type TablePiece, type ChangeList, stageDoubtText,
 } from './pageSays'
 import { groupUnits } from './abnormalities'
 import { ORIGIN_WORD, readingOf, split, stretchText, timeGroup } from './timing'
@@ -982,6 +982,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
           oocyteName={entries.find((x) => x.role === 'oocyte')?.file.name ?? ''}
           rebuilt={!!fatherEntry?.inferred}
           expect={exampleFor(examples, e.file.name)?.expect}
+          run={entries.map((x) => x.result)}
         />
       ))}
 
@@ -1159,8 +1160,17 @@ function Axis({ label, r }: { label: string; r: ParentageResult }) {
  * The word and its line come from pageSays.headlineOf, the changes from pageSays.changeList; the
  * PDF and the summary table read the same two, so the three cannot disagree.
  */
-function ResultCard({ entry, donorName, oocyteName, rebuilt, expect }: {
+/** The stage panel's facts, its doubt as the report prints it (pageSays.stageDoubtText). */
+function stageCard(r: ParentageResult, profile: Entry['profile'], run: readonly (ParentageResult | undefined)[]) {
+  if (!r.stage || !profile) return null
+  const f = stageFacts(r.stage, profile, undefined, r.sexMaterial)
+  return { ...f, doubt: stageDoubtText(f.doubt, r, run) }
+}
+
+function ResultCard({ entry, donorName, oocyteName, rebuilt, expect, run }: {
   entry: Entry; donorName: string; oocyteName: string; rebuilt: boolean
+  /** Every sample's result in the run, for what the stage doubt says across one embryo. */
+  run: readonly (ParentageResult | undefined)[]
   /** The bundled example's own line: what this card should say. */
   expect?: string
 }) {
@@ -1289,7 +1299,7 @@ function ResultCard({ entry, donorName, oocyteName, rebuilt, expect }: {
               {!r.noParent && <Axis label={m ? 'paternal' : ''} r={r} />}
               {m && <Axis label="maternal" r={m} />}
             </div>
-            <StageCallout facts={r.stage && entry.profile ? stageFacts(r.stage, entry.profile, undefined, r.sexMaterial) : null} />
+            <StageCallout facts={stageCard(r, entry.profile, run)} />
             {r.gains.length > 0 && (
               <div style={{ marginTop: 10 }}>
                 <Text size="xs" fw={700} mb={4}>{seenHeading(notReportable(r), 'Extra copies, and where they came from')}</Text>

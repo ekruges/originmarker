@@ -6,7 +6,7 @@ import { withheldCount, withheldRows } from './withheld.ts'
 import { callDosageOrigin } from './dosageOrigin.ts'
 import { exclusionText, powerText } from './parentalBalance.ts'
 import { shownSex } from './sexMaterial.ts'
-import { assemblyText, foldUnmeasured } from './pageSays.ts'
+import { assemblyText, foldUnmeasured, stageDoubtText } from './pageSays.ts'
 import { stageDoubt } from './stage.ts'
 
 const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' })
@@ -71,6 +71,24 @@ assert.equal(assemblyText({ build: 'GRCh37', illegal: { GRCh37: 0, GRCh38: 1234 
   assert.equal(stageDoubt(call({}), { callRate: 0.80, hetBafSd: 0.25 }), undefined)
   assert.equal(stageDoubt(call({ stage: 'bulk' }), { callRate: 0.99, hetBafSd: 0.08 }), undefined)
   assert.equal(stageDoubt(call({ stage: 'haploid', dropInCorrected: 0.3 }), {}), undefined)
+}
+// A RUN OF THREE OR MORE CELLS OF ONE EMBRYO: a stage note that does not count genomes says how many
+// of them carry the same doubt. Fewer cells, no doubt, or no grouping: nothing is added.
+{
+  const call = (o: object) => ({ stage: 'blastomere', ploidy: 'diploid', dropout: 0.4, basis: 'stage-default', templates: '', markerFloor: 200, caveat: '', why: '', ...o }) as never
+  const doubted = { embryo: 0, stage: call({ dropInCorrected: 0.3 }) }
+  const clean = { embryo: 0, stage: call({}) }
+  const said = (r: typeof doubted, run: readonly object[]) => stageDoubtText(stageDoubt(r.stage, {}), r, run as never)
+  const three = [doubted, clean, { ...doubted }, { embryo: 1, stage: call({ dropInCorrected: 0.3 }) }, undefined]
+  assert.ok(said(doubted, three)!.endsWith(' Of this embryo\'s 3 cells in this run, 2 carry this doubt.'), said(doubted, three))
+  assert.equal(said(clean, three), undefined)
+  const one = [doubted, clean, { ...clean }]
+  assert.ok(said(doubted, one)!.endsWith(' Of this embryo\'s 3 cells in this run, 1 carries this doubt.'), said(doubted, one))
+  assert.equal(said(doubted, [doubted, clean]), stageDoubt(doubted.stage, {}))
+  assert.equal(said({ ...doubted, embryo: undefined } as never, three), stageDoubt(doubted.stage, {}))
+  // A doubt of another kind (bulk-like) gets no count.
+  const bulky = stageDoubt(call({}), { callRate: 0.96, hetBafSd: 0.10 })
+  assert.equal(stageDoubtText(bulky, clean as never, three as never), bulky)
 }
 // ROUND 3: what the page check of 7de9ddd found, each held here.
 {

@@ -61,6 +61,7 @@ const table = await import(`${W}syngamyTable.ts`)
 const reportPdf = await import(`${W}syngamyPdf.ts`)
 const defectsMod = await import(`${W}defects.ts`)
 const S = await import(`${W}sisterGain.ts`)
+const abn = await import(`${W}abnormalities.ts`)
 const fragileMod = await import(`${W}fragileSites.ts`)
 const barsMod = await import(`${W}bars.ts`)
 const withheldMod = await import(`${W}withheld.ts`)
@@ -136,7 +137,9 @@ async function scoreArray(id: string, path: string, parentPath: string, otherPat
 const unitOf = new Map<string, any>()
 const unitKey = (path: string, parentPath: string, otherPath: string | undefined, role: string | undefined,
   sibPaths: string[]) => [path, parentPath, otherPath ?? '', role ?? '', [...sibPaths].sort().join(';')].join('|')
-const sisterUnit = (res: any, acc: any, path: string) => S.sisterUnitOf(res, S.lrrWindows(acc.cnByChrom), calls(path), chromOf)
+// The stage and material ride along for the stage doubt across one embryo (pageSays.stageDoubtText).
+const sisterUnit = (res: any, acc: any, path: string) => ({ ...S.sisterUnitOf(res, S.lrrWindows(acc.cnByChrom), calls(path), chromOf),
+  stage: res.stage, sexMaterial: res.sexMaterial })
 const kept = new Map<string, { rec: any; unit: any }>()
 async function otherUnit(path: string, parentPath: string, otherPath: string | undefined, role: string | undefined,
   sibPaths: string[]) {
@@ -395,6 +398,13 @@ for (const [id, path, parentPath, tag, otherPath, role, others] of list) {
         end: g.whole ? null : g.endBp, whole: g.whole, shift: +g.shift.toFixed(4), z: +g.z.toFixed(3),
         windows: g.windows, from: from[g.from - 1] }))
       if (unread.length) rec.sisterUnread = unread
+      // The page's grouping of the run into embryos (abnormalities.groupUnits on parentage.agreement),
+      // over the scored arrays, and the stage doubt the card and the PDF then print.
+      const mine = abn.groupUnits(units, (a: any, b: any) => parentage.agreement(a.gt, b.gt)).find((g: any[]) => g.includes(unit))
+      if (mine.length > 1 && rec.surfaces.stageDoubt) {
+        rec.surfaces.stageDoubt = pageSays.stageDoubtText(rec.surfaces.stageDoubt, { ...unit, embryo: 0 },
+          mine.map((u: any) => ({ ...u, embryo: 0 }))) ?? null
+      }
     }
     appendFileSync(out, JSON.stringify(rec) + '\n')
   } catch (e) {
