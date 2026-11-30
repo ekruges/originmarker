@@ -9,6 +9,94 @@ whether to trust a panel from an older build deserves to know exactly what it go
 
 ---
 
+## 6.30.0 "Allelic Dropout"
+
+**A sample under the 70% call rate is read.** No sample is refused whole for its call rate.
+Whole chromosomes and loss pieces are read at any call rate. A gain of part of a chromosome is
+not read where the call rate on chromosomes 1 to 22 is under 70%, and the sample says so,
+reportable or not: those gains are checked against known answers only at 70% and over, and on the
+one answered array under it (S2 row 110) the tool would print two gains the answer does not have.
+A line on call rate moves with the gain itself (a gain built into an array at 70.3% takes it to
+69.9%), and a line on alleles fails on 18 of 19 true part gains of the papers, so neither is
+used. Today this withholds 15 segments on 7 records of 5 open arrays. On 1,428 known answers
+built under 70%: 0 false calls on 147 control chromosomes, and false gains rise on no set. On the
+real rows 82 changes are newly printed, on 22 records, all under 70%. One built event moves: a
+whole chr7 gain on an array that calls 69.9% with it in, which 6.29.0 read as not reportable; it
+is now reported, and its two gain pieces withheld with the reason.
+
+**A chromosome with no DNA signal says so.** Where its intensity reads lost and its own calls are
+noise (a heterozygous share of 0.5 or more), every surface prints "no DNA signal from this
+chromosome: consistent with the chromosome gone from the cell; a chromosome that did not amplify
+cannot be told from it on one array". It is still counted as a loss, and the counts say how many
+of a run's losses are such chromosomes. It falls on 41 chromosomes the answer calls lost and none
+it calls normal (23 doubtful labels set aside). At 70% and over only the words move, on 106
+chromosome entries of 50 records. A loss piece on it names no parent.
+
+**An edge the tool did not place says so.** Such a piece printed its scan window as its edges,
+and the window does not hold the true edge: on built events the edge lies inside it on 1 of 28
+loss pieces and 66 of 97 gain pieces. It now prints "not placed: the scan window that found the
+change; each true edge may lie inside or outside it", its coordinates and length carry "edges
+not placed", and the download has an `edges_placed` column. On the 853 rows: 48 no-parent, 33
+with-parent and 73 lab copy pieces. A fifth rule to place them was run once and dropped: it put
+the six guide pieces within 0.4 Mb (13 to 14 Mb off today), but placed 105 of 170 built gain
+edges within 1 Mb (0.618) against its bar of 0.628, and on 36 edges it cut a piece short of
+signal still at its level, 25 by more than 5 Mb.
+
+**An unplaced edge is not a break, and the fragile-site test of 6.29.0 is corrected.** Run again
+with the same seed and rules: as shipped, 260 breaks, 6 in a site against 13.26 expected
+(one-sided share 0.997), 7.52 by length, HumCFS 88 against 83.28. With unplaced edges left out,
+178 breaks: 5 against 10.24 (0.984), 5.70 by length, HumCFS 52 against 57.12 (0.84). So 82 of
+the 260 were edges the tool had not placed. No more than chance either way. Five fragile-site
+lines leave the cards, all on window edges. `audit/truth/fragile-sites-2026-11-25.txt` holds
+both runs.
+
+**The sister-gain reading reads a sister's lost piece.** It took a piece's ends from fields the
+live result does not carry, so only a whole lost chromosome was mirrored. A new check fails on
+6.29.0 and passes now. No record moves: 7 open lab embryos hold a same-genome pair where one
+cell prints a lost piece, and in none does the sister read raised over it.
+
+**Two rules measured and dropped.** The father's-copy scan reading heterozygous calls as the
+mother's does: with a measured father, found at 3 Mb 39 to 46 of 69 against a bar of 47; with a
+rebuilt father no size moved. Its built test was repaired first (one loss donor read with 27%
+drop-in; a donor must now read as two genomes with no drop-in). The step across a break, where
+the scan proposes a piece and rejects it: 2 of the lab's 12 stated gain pieces found, but gains
+on 8 of 72 quiet arrays (seven on chr19, one in the HLA region). A gain on a segment with one
+parent was measured and nothing built: on 14 published cells a 5 to 40 Mb piece is found 8 of
+168 times with one parent and with two; a whole or arm gain 10 of 84 with one against 13 with two.
+
+**The scorecard is made by one command from public data.** `scripts/scorecard.sh` fetches the 136
+files of GSE148488 (2.6 GB, each by checksum), rebuilds the father from his 8 pronuclei, runs the
+30 suite jobs and writes the 87 lines as JSON and a table. Two runs from fresh checkouts are byte
+for byte equal. About 1 h 40 min and 8 GB at two jobs at once (`docs/scorecard.md`).
+
+**With no parent loaded nothing names a parent.** The whole-cell figure's title, the report's
+footer, the run log and the chromosome tables say what was read, and the table that needs a
+parent's genotypes is replaced by one sentence saying that reading was not made. A stretch with
+no heterozygous calls is named as that: parents who share the stretch by descent give the same
+reading as both copies coming from one parent, and only a parent's array tells the two apart. A
+one-array origin line that disagrees with the copy-state reading names no parent; the two
+disagree on 36 chromosome rows of 8 with-parent records, and which is right is not scored.
+
+**Wording and the download.** A stage word that may not name the sample says so, however the
+sample was staged. A sentence about copies holds for a cell of one genome or two. A table prints
+a change at its final coordinates, and a row with one copy lost is not called absent DNA. A
+detail line says which reading named the parent and which reached no verdict. In the download a
+whole chromosome carries its length, a row its own marker count, a maternal origin read from the
+father's absence says so, and a failed sample has a row that says it failed. The integrity
+headline says it counts readings, and the overview's "limited" counts only samples whose copy
+number is not read. No code word is printed in a sentence.
+
+**What was run.** The 853 real arrays: against 6.29.0, at 70% and over no call or number moves;
+under 70% the 82 changes above are new. The 4,332 built events: 4,331 identical and the one
+above. The scorecard differs from 6.29.0's on 0 of 87 lines. Over the wording changes no call,
+count, segment, origin or number moved on any row, and the built events and the 30 suite files
+are identical. In the browser, 18 cases with real arrays on the final build, read by a checker
+that did not write the changes; each fault it listed was then searched for on a rerun.
+
+`audit/gate/pool.check.sh` pins the load the pool reads, so the check runs on a busy host.
+
+---
+
 ## 6.29.0 "Fragile Site"
 
 **A cell reads the same whatever order its run was loaded in.** The page scored each cell against

@@ -397,10 +397,15 @@ RELEASES: tuple[Release, ...] = (
             "tested against two lists of such sites: they fall there no more often than chance. A "
             "sample's note names what its array measured, and a cell reads the same whatever "
             "order its run was loaded in."),
+    Release("Allelic Dropout",
+            "One allele of a cell's DNA can fail to copy, so the array misses a call where the DNA "
+            "is there. A sample calling under 70% is now read, a chromosome with no DNA signal "
+            "says so, and a gain of part of a chromosome is not read there. An edge the tool did "
+            "not place says so and is no longer counted as a break."),
 )
 
-VERSION = "6.29.0"
-CODENAME = "Fragile Site"
+VERSION = "6.30.0"
+CODENAME = "Allelic Dropout"
 
 BUILD = f'Build {VERSION} "{CODENAME}"'
 
