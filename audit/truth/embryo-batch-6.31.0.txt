@@ -1,0 +1,80 @@
+# audit/embryo/summary.ts on OriginMarker 6.31.0 (commit 70b61cc), public series only: GSE148488,
+# GSE186407 and GSE290961, with each series' GEO sample sheet (audit/embryo/geo_sheet.py) and the
+# GSE148488 trio manifest. Arrays are not named. Summarised in docs/embryo-batch.md.
+arrays to score: 445 of 459 samples in the sheet
+  GSE148488: 121 arrays, 106 with a parent arrayed
+  GSE186407: 166 arrays, 0 with a parent arrayed
+  GSE290961: 158 arrays, 0 with a parent arrayed
+
+=== SAMPLES BY STAGE. The stage is the submitters', not this tool's.
+  stage                  arrays  scored  usable
+  cell fragment               7       7       2
+  cleavage blastomere       320     320     265
+  polar body                 14      14      14
+  pronucleus                 15      15      13
+  stem cell line             25      25      25
+  trophectoderm              52      52      25
+  whole embryo                6       6       6
+  whole zygote                6       6       5
+  TOTAL                     445     445     355
+
+=== ABNORMALITIES BY STAGE. Arrays that resolved to a stage are the denominator.
+  stage                  arrays affected   rate  events  whole segment
+  cell fragment               2        1   0.50       1      1       0
+  cleavage blastomere       265      173   0.65     817    479     338
+  polar body                 14        8   0.57      11      5       6
+  pronucleus                 13        9   0.69      30      7      23
+  stem cell line             25       11   0.44      15      4      11
+  trophectoderm              25       19   0.76      44     24      20
+  whole embryo                6        2   0.33       3      1       2
+  whole zygote                5        3   0.60       3      2       1
+
+=== PARENT OF ORIGIN. Needs both parents genotyped, so only where they were.
+  arrays with both parents on the array: 69 of 355
+  whole chromosomes:
+  events with an origin question: 179
+    paternal:      80
+    maternal:      55
+    not called:    44
+  segments:
+  events with an origin question: 168
+    paternal:      18
+    maternal:      8
+    not called:    142
+  GSE186407: NOT ASSESSED. This series did not genotype the parents, so which parent a change came from cannot be said and is left blank.
+  GSE290961: NOT ASSESSED. This series did not genotype the parents, so which parent a change came from cannot be said and is left blank.
+
+=== MECHANISM. Reads two or more units of one embryo; see web/src/timing.ts.
+  embryos represented: 97, of which 77 by two or more arrays
+
+  WHOLE CHROMOSOMES
+  stage                    gamete  gamete-2  reciprocal     not-all    none
+  cell fragment                 0         0           1           0       0
+  cleavage blastomere           8         4          66         154     247
+  polar body                    0         0           5           0       0
+  pronucleus                    0         0           0           1       6
+  stem cell line                0         0           0           0       4
+  trophectoderm                 0         0           6           0      18
+  whole embryo                  0         0           0           0       1
+  whole zygote                  0         0           0           0       2
+  TOTAL                         8         4          78         155     278
+
+  SEGMENTS
+  stage                    gamete  gamete-2  reciprocal     not-all    none
+  cleavage blastomere           6         2          48          56     226
+  polar body                    0         0           3           2       1
+  pronucleus                    0         0           0           7      16
+  stem cell line                0         0           0          11       0
+  trophectoderm                 4         3           1           0      12
+  whole embryo                  0         0           0           1       1
+  whole zygote                  0         0           0           0       1
+  TOTAL                        10         5          52          77     257
+
+=== CHROMOSOME 21
+  arrays with a chr21 gain: 1 of 355
+  arrays with a chr21 loss: 15 of 355
+    one array  cleavage blastomere  embryo Z10  whole chromosome  mitotic-not-all
+
+=== WHICH PARENT. The source states the genome each unit was taken from.
+  NOT ASSESSED. 15 units carry a stated parent and none of them was scored against a parental array, so there is nothing to agree or disagree with.
+

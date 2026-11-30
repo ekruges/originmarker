@@ -142,5 +142,40 @@ console.log(`SyngamyDocs.check OK (${nav.length} sections, ${cited.length} citat
   const lines = leaves(JSON.parse(read(`../../audit/validate/scorecards/${version}.json`)))
   assert.ok(card.includes(`6.29.0 to ${version} (${lines} lines)`),
     `docs/scorecard.md must list the scorecards up to ${version} with its ${lines} lines`)
+  // docs/embryo-batch.md, against the run it summarises (audit/truth/embryo-batch-<version>.txt).
+  {
+    const md = read('../../docs/embryo-batch.md')
+    const v = /OriginMarker (\d+\.\d+\.\d+) reports/.exec(md)?.[1]
+    assert.ok(v, 'docs/embryo-batch.md must name the version that produced it')
+    const res = read(`../../audit/truth/embryo-batch-${v}.txt`)
+    const block = (h: string) => res.split('=== ').find((b) => b.startsWith(h)) ?? ''
+    const row = (text: string, label: string) => (new RegExp(`^ +${label} +([\\d. ]+)$`, 'm').exec(text)?.[1] ?? '')
+      .trim().split(/ +/)
+    const mdRow = (label: string, from: number) => (md.split('\n').filter((l) => l.startsWith(`| ${label} |`))[from] ?? '')
+      .split('|').slice(2, -1).map((x) => x.trim())
+    for (const st of ['cell fragment', 'cleavage blastomere', 'polar body', 'pronucleus', 'stem cell line',
+      'trophectoderm', 'whole embryo', 'whole zygote']) {
+      const [arrays, , usable] = row(block('SAMPLES BY STAGE'), st)
+      const [, affected, rate, events, whole, segment] = row(block('ABNORMALITIES BY STAGE'), st)
+      assert.deepEqual(mdRow(st, 0), [arrays, usable, affected, rate, events, whole, segment],
+        `docs/embryo-batch.md's ${st} row differs from the ${v} run`)
+    }
+    const mech = block('MECHANISM')
+    const [w, sg] = mech.split('SEGMENTS')
+    const tot = (t: string) => row(t, 'TOTAL')
+    const labels = ['from the gamete', 'consistent with the gamete (two cells read)', 'after fertilisation, reciprocal',
+      'after fertilisation, not in all units', 'no origin word']
+    labels.forEach((l, i) => {
+      const esc = l.replace(/[()]/g, '\\$&')
+      const cells = (new RegExp(`^\\| ${esc} \\|(.*)\\|$`, 'm').exec(md)?.[1] ?? '').split('|').map((x) => x.trim())
+      assert.deepEqual(cells, [tot(w)[i], tot(sg)[i]], `docs/embryo-batch.md's "${l}" row differs from the ${v} run`)
+    })
+    const flatMd = flat(md)
+    const emb = /embryos represented: (\d+), of which (\d+)/.exec(res)!
+    assert.ok(flatMd.includes(`${emb[1]} embryos are represented, ${emb[2]} of them`), 'embryo counts differ from the run')
+    const both = /both parents on the array: (\d+) of (\d+)/.exec(res)!
+    assert.ok(flatMd.includes(`${both[1]} of the ${both[2]} usable arrays are assessed`), 'parent-assessed count differs from the run')
+    console.log(`SyngamyDocs.check: docs/embryo-batch.md matches the ${v} run`)
+  }
   console.log('SyngamyDocs.check: rendered constants, quoted words, changelog figures and scorecard.md match their sources')
 }
