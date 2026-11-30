@@ -408,10 +408,15 @@ RELEASES: tuple[Release, ...] = (
             "chip, Illumina's HumanCytoSNP-12, is read through it and was scored once on cells set "
             "aside beforehand. Where a run holds three or more cells of one embryo, a stage note "
             "that does not count genomes says how many of them share the doubt."),
+    Release("Annotation",
+            "The notes that say what each stretch of a genome is. The documentation now says what "
+            "each part of the tool does, traced claim by claim to the code, and a check fails when "
+            "a documented number drifts from it. A handover page says how to run, check and "
+            "release it."),
 )
 
-VERSION = "6.31.0"
-CODENAME = "Hybridization"
+VERSION = "6.32.0"
+CODENAME = "Annotation"
 
 BUILD = f'Build {VERSION} "{CODENAME}"'
 

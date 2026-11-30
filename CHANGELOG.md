@@ -9,6 +9,58 @@ whether to trust a panel from an older build deserves to know exactly what it go
 
 ---
 
+## 6.32.0 "Annotation"
+
+**The documentation says what the tool does, claim by claim.** Every testable sentence of the
+embryo documentation page, the README, the scorecard guide, the batch guide and the documentation
+home was traced to the code, a check or a committed results file. 908 match. 215 were wrong, stale
+or could not be traced, and were corrected or removed. In the panel and germline pages every
+number was traced, and every sentence about something changed since 6.19; their other sentences
+were not gone through one by one. The two validation write-ups are records of versions 5.37.1 and
+2.0.0: each now says so at its head and names the scorecard as the measure of the current version.
+
+**What the documentation gained.** A section on the change list and what each row says: a change
+against a finding, a sample not reported, the sex chromosome rows and how chrY is read, an edge
+that was not placed and the `edges_placed` column, fragile sites and the `fragile_site` column,
+`when_it_arose`, the overview table, and the wording with no parent loaded. The rule that a whole
+chromosome call stands only where each arm carries it. One profile per chip, and the second chip.
+The stage note's count of cells sharing its doubt. The report's withheld list, methods paragraph
+and vector figures. The panel's 4, 6 and 12 markers on each side for bulk DNA, a biopsy and a
+single cell. The batch guide was made again from a 6.31.0 run over the three public series and
+states the origin rule the tool applies now.
+
+**A documented number that drifts fails a check.** The documentation pages render the code's
+constants instead of repeating them. The checks fail where a page types a number of its own, where
+a quoted string or a download column is no longer in the code, where a figure quoted from this
+changelog differs on either side, where the scorecard guide differs from its data files or the
+current scorecard, where a table of the batch guide differs from the committed run, and where a
+validation record loses its version line.
+
+**A handover page.** `docs/handover.md`: what each part of the repository is, how to run the site,
+the command line and the checks, how a release is made, how the scorecard is reproduced, what a
+scoring gate is, the answer keys and the sealed arrays, how a chip profile is added, and the open
+points this changelog states.
+
+**Four printed faults found while tracing.** The sentence on the chrX heterozygosity ratio named
+bands the call does not use (near 0.02 and 0.7 to 0.8); it now prints the two values the call
+compares with, read from the chip profile. The report cited "9 of 9 correct" from an old version
+as its accuracy; it now points to the scorecard published with the version. Two constants the
+scoring does not read, `MAX_HET_BAF_SD` and `REFINE_CALL_FLOOR`, are no longer listed among the
+bars a report applies. `om constants` and its help say what the command lists: the named constants
+with their values, and the seven a flag can set.
+
+**Stated as it is, not changed.** With one parent the tool prints "this parent, other homologue
+(meiotic)" from heterozygosity alone. The Python command line withholds zygosity under a 60% call
+rate, where the page reads it from the alleles. The documentation says both.
+
+**What was run.** The 853 real arrays, the 4,332 built events and the 30 suite files: no call,
+count, segment, origin or number moves against 6.31.0. Three printed fields move on every record:
+the version in the methods text, and the two lists of bars a report applies. In the browser, the
+four documentation pages and two samples with real arrays; the chrX sentence is held by its check,
+since neither sample prints it.
+
+---
+
 ## 6.31.0 "Hybridization"
 
 **Every number that belongs to a chip lives in one profile.** The scoring modules held the Axiom
