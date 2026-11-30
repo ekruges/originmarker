@@ -9,6 +9,61 @@ whether to trust a panel from an older build deserves to know exactly what it go
 
 ---
 
+## 6.31.0 "Hybridization"
+
+**Every number that belongs to a chip lives in one profile.** The scoring modules held the Axiom
+chip's numbers as their own constants. Each is now a reference into one profile, and a run takes
+the profile of the chip its arrays are recognised as. One reader takes an Axiom export, an
+Illumina Final Report, a table of genotype, B allele fraction and log R ratio, and a VCF that
+carries the three. A file with more than one sample is refused with the count, a file with no
+position on GRCh37 drops its rows under that named cause unless a marker map is given, and a run
+that mixes two chips is refused with the cause. The five lengths written as a count of markers
+stay profile fields: measured as a length times a file's own marker density they do not give the
+shipped count on every array, and no rounding was added to make them. On the 853 real arrays, the
+4,332 built events and the 30 suite files nothing moves.
+
+**A second chip: Illumina HumanCytoSNP-12 v2.1, measured on public cells.** Its profile is
+measured on 8 parents and 21 day-4 cells of GSE60909, each number with its source arrays. The
+marker map places 298,458 of 298,563 markers on GRCh37 by lifting the files' own NCBI36 positions
+through the UCSC chain; 105 do not lift. Bulk heterozygosity 0.310. The stage rungs are measured
+on the statistic the stage reads: bulk 0.2892, single cell 0.0844, the lowest diploid cell 0.0339.
+All 8 parents stage bulk and all 21 cells stage as diploid single cells in each of four setups.
+Drop-out is heavy on this material: at markers where a cell must be heterozygous, 67% are not
+called and 71% of those called read homozygous. A haploid reading has no material on this chip, so
+it is marked not validated, as is every field that was not measured there, and each surface that
+would use one prints "not validated on this chip". Nothing from the chip maker's manifest ships,
+and the marker map and the map to the panel's ids are inputs, not bundled.
+
+**Scored once, blind.** 68 further cells of the same series were set aside before the profile was
+measured and read once, in four setups. The answer key was built from the paper's supplement
+(Zamani Esteki et al. 2015, Tables S7 to S10 and Figure S14) by a scorer who had not seen the code,
+and frozen before the output was opened. With both parents: 48 cells reported, 16 of 39 stated
+changes found, none of the wrong kind, the parent named right on 2 and wrong on none, and no
+change printed on the 4 chromosomes the paper states normal. With the father alone the same. With
+the mother alone 16 of 39, the parent right on 1 and wrong on 1. With no parent 19 of 44. The two
+bars written beforehand are met (parent 2 of 3 against 5 in 8; invented 0 of 4 against 0.0943),
+on 3 events and 4 chromosomes, which is little to rest on. Most of the key is read from a figure
+with no coordinates, and the paper states almost nothing normal. Nothing was changed after the
+score.
+
+**Markers of one population do not drive a call there.** On the open cells, with the panel markers
+whose frequency differs most between the founders' groups left out, none of the calls the panel
+enters changes. The panel enters 30 readings on this chip, so the test is narrow.
+
+**A stage note says how many cells of the embryo share its doubt.** Where a stage word may not
+name how many genomes a cell carries, and the run holds three or more cells of the same embryo,
+the note adds how many of them carry the same doubt. It is a count, with no cut in it. A rule to
+stage one genome from one array was tried first on arrays with a stated count: 17 of 23 stated one
+genome and 47 of 57 stated two read right, against a bar of 90% each, so no stage word was built
+on it.
+
+**What was run.** The 853 real arrays, the 4,332 built events and the 30 suite files: identical to
+6.30.0 but for the version named in the methods text. The count line is in no record of those
+lists, which hold no run of three cells of one embryo with a doubted cell; it was read on the page
+with real arrays, three cells in both loading orders and two cells.
+
+---
+
 ## 6.30.0 "Allelic Dropout"
 
 **A sample under the 70% call rate is read.** No sample is refused whole for its call rate.

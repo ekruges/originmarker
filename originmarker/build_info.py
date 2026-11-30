@@ -402,10 +402,16 @@ RELEASES: tuple[Release, ...] = (
             "is there. A sample calling under 70% is now read, a chromosome with no DNA signal "
             "says so, and a gain of part of a chromosome is not read there. An edge the tool did "
             "not place says so and is no longer counted as a break."),
+    Release("Hybridization",
+            "DNA pairing with a probe on a chip is how an array reads a marker, and each kind of "
+            "chip has its own probes. Each chip's numbers now sit in one profile, and a second "
+            "chip, Illumina's HumanCytoSNP-12, is read through it and was scored once on cells set "
+            "aside beforehand. Where a run holds three or more cells of one embryo, a stage note "
+            "that does not count genomes says how many of them share the doubt."),
 )
 
-VERSION = "6.30.0"
-CODENAME = "Allelic Dropout"
+VERSION = "6.31.0"
+CODENAME = "Hybridization"
 
 BUILD = f'Build {VERSION} "{CODENAME}"'
 
