@@ -166,3 +166,20 @@ const pairs = (n: number, f: (i: number) => [AB, AB]): [AB, AB][] =>
 
 console.log('om.check.ts: all assertions passed, including no-options equalling the shipped '
   + 'configuration on every branch, and every dial actually moving the answer')
+
+// --- om constants says which constants a flag sets, and only those -----------------------------
+{
+  const { execFileSync } = await import('node:child_process')
+  const om = new URL('./om.ts', import.meta.url).pathname
+  const cli = (...a: string[]) => execFileSync(process.execPath, ['--experimental-strip-types', '--no-warnings', om, ...a], { encoding: 'utf8' })
+  const listed = JSON.parse(cli('constants', '--json')) as Record<string, { flag?: string }>
+  const src = readFileSync(om, 'utf8')
+  const flagged = Object.fromEntries([...src.matchAll(/num\('([a-z-]+)', \w+\.([A-Z_]+)\)/g)]
+    .filter((m) => m[2] in listed).map((m) => [m[2], `--${m[1]}`]))
+  const said = Object.fromEntries(Object.entries(listed).filter(([, x]) => x.flag).map(([n, x]) => [n, x.flag]))
+  assert.deepEqual(said, flagged, 'om constants marks exactly the constants a flag sets')
+  assert.ok(Object.keys(said).length < Object.keys(listed).length, 'most constants are not flags')
+  const help = cli('help') + cli('constants')
+  assert.ok(!/[Ee]very (constant|one) .*is a flag|every tunable/.test(help), 'no text says every constant is a flag')
+  assert.ok(help.includes('which a flag sets') && help.includes('can be set by a flag'), 'the help says what om constants lists')
+}

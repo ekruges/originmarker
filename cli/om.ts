@@ -1050,14 +1050,20 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
       ['enrich', 'DEFAULT_PERMUTATIONS', features.DEFAULT_PERMUTATIONS, 'null intervals drawn per feature, matched on informative markers'],
       ['enrich', 'MIN_REGIONS', features.MIN_REGIONS, 'below this an enrichment is not computed'],
     ] as [string, string, number, string][]
-    out(Object.fromEntries(rows.map(([g, n, v, w]) => [n, { group: g, value: v, why: w }])), () => {
+    /** The constants above that a flag sets, each read through num() by the command that uses it. */
+    const FLAG: Record<string, string> = {
+      MAX_DIPLOID_HET: 'max-diploid-het', HAPLOID_MAX_HET: 'haploid-max-het',
+      BULK_HETEROZYGOSITY: 'bulk-heterozygosity', BAND_DIPLOID_CERTAIN: 'band-diploid-certain',
+      BULK_MAX_BAF_SD: 'bulk-max-baf-sd', MIN_PRODUCTS: 'min-products', DEFAULT_PERMUTATIONS: 'permutations',
+    }
+    out(Object.fromEntries(rows.map(([g, n, v, w]) => [n, { group: g, value: v, why: w, ...(FLAG[n] ? { flag: `--${FLAG[n]}` } : {}) }])), () => {
       let last = ''
       for (const [g, n, v, w] of rows) {
         if (g !== last) { process.stdout.write(`\n${g}\n`); last = g }
-        process.stdout.write(`  ${n.padEnd(24)} ${String(v).padEnd(8)} ${w}\n`)
+        process.stdout.write(`  ${n.padEnd(24)} ${String(v).padEnd(8)} ${FLAG[n] ? `[--${FLAG[n]}] ` : ''}${w}\n`)
       }
-      process.stdout.write('\nEvery one is a flag on the command that uses it, lower-cased with '
-        + 'dashes: --max-region-het, --min-products, --drop-in. Moving one is recorded in the '
+      process.stdout.write(`\nThese are the tool's named constants with their values. ${Object.keys(FLAG).length} of the `
+        + `${rows.length} can be set by a flag, shown in brackets; the rest are fixed. Moving one is recorded in the `
         + 'output, because a number produced under a changed constant is not comparable with the '
         + 'validation figures.\n')
     })
@@ -1077,7 +1083,7 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
   om reconstruct <product>...             a parent's genotypes from that parent's haploid cells
   om enrich      <regions.tsv> --track T --markers A
   om taxonomy                             every abnormality class, what it rests on and its limits
-  om constants                            every tunable, its value and its provenance
+  om constants                            the named constants, their values, and which a flag sets
 
 Common flags
   --json                machine-readable output
@@ -1089,8 +1095,8 @@ Common flags
   --marker-map F --id-map F    read a second chip: its marker map on GRCh37 and its id map
                         to the founder panel (Illumina HumanCytoSNP-12 v2.1)
 
-Every constant in \`om constants\` is a flag on the command that uses it. The browser tool at
-originmarker.app infers all of them and offers no knobs, on purpose. This does the opposite.
+\`om constants\` lists the tool's named constants with their values and marks the few a flag can
+set. The browser tool at originmarker.app offers no knobs, on purpose. Those flags are the knobs.
 `)
   },
 }

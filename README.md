@@ -122,7 +122,7 @@ node --experimental-strip-types cli/om.ts constants
 | `om reconstruct <product>...` | a parent's genotypes from that parent's haploid cells |
 | `om enrich <regions.tsv>` | positional enrichment against a marker-matched null |
 | `om taxonomy` | every abnormality class, what it rests on and its limits |
-| `om constants` | every tunable, its value, and why it is that value |
+| `om constants` | the named constants, their values and why, and which of them a flag can set |
 
 Omitting every flag is exactly the configuration the web tool runs and the audits measured. Moving
 one is printed in the output, since a number produced under a changed constant is not comparable
