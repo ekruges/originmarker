@@ -2664,9 +2664,11 @@ export async function scoreSample(input: {
         // whether one contribution is present or two, from markers where the loaded parent is
         // heterozygous, and whether the copy that remains is the loaded parent's, from the
         // opposite-homozygote rate at markers where that parent is homozygous. See nameAbsentParent.
+        // Only markers the loaded parent called homozygous count toward the opposite-homozygote
+        // rate: a parental no-call against a called sample is not an allele the parent lacks.
         let het = 0; let markers = 0; let opp = 0; let oppMarkers = 0
         for (const [pg, gt] of pairs) {
-          if (pg === 'AB') { markers += 1; if (gt === 'AB') het += 1 } else if (gt !== 'AB') {
+          if (pg === 'AB') { markers += 1; if (gt === 'AB') het += 1 } else if ((pg === 'AA' || pg === 'BB') && gt !== 'AB') {
             oppMarkers += 1; if (gt !== pg) opp += 1
           }
         }

@@ -596,6 +596,26 @@ async function run(declaredStage?: 'failed', withMother = false) {
   assert.ok(!patGone!.why.includes('\u2014'), 'em dash')
 }
 
+// A PARENTAL NO-CALL IS NOT AN ALLELE THE PARENT LACKS. Real parent arrays leave a few percent of
+// markers uncalled. With only the father loaded and the mother's copy gone (chr13), his copy is the
+// one left, so the opposite-homozygote rate at his called homozygous markers stays near zero. A
+// marker he did not call says nothing about it; counted as a homozygote, one no-call in twenty
+// alone clears ABSENT_PARENT_OPP_MIN and names his copy absent.
+{
+  const TAB = String.fromCharCode(9)
+  const gappy = rowsOf(parent.split('\n').map((l, i) => {
+    const f = l.split(TAB)
+    if (i === 0 || f[1] === 'Y' || i % 20 !== 0) return l
+    f[6] = '-1'
+    return f.join(TAB)
+  }).join('\n'))
+  const solo = await runWith(gappy, null, 'paternal')
+  const row = (solo.oneParent ?? []).find((o) => o.where === `chr${MAT_LOST}`)
+  assert.equal(row?.parent, 'maternal',
+    `chr${MAT_LOST} lost the MOTHER's copy and the father's array has one no-call in twenty. Got `
+    + `${row?.parent}: a parental no-call was read as an opposite homozygote. ${row?.why}`)
+}
+
 
 // ------------------------------------------------------- THE WRONG ARRAY IN THE PARENTAL SLOT
 //
