@@ -32,7 +32,7 @@ docker compose up -d --build
 ```
 
 Then <http://localhost:8091>. No API keys are required; optional ones are listed in
-`deploy/README-deploy.md` and the app degrades gracefully without them.
+`docker-compose.yml` and the app degrades gracefully without them.
 
 Without Docker:
 
@@ -56,8 +56,9 @@ python -m originmarker.origin --father sperm.txt --samples embryo1.txt embryo2.t
 | `scripts/release-check.sh` | the version the build reports, the newest changelog entry and the citation table must agree. Add `--tag` to require the tag too |
 | `scripts/deploy.sh` | copy, rebuild and verify, with the health check as a gate rather than a printout |
 | `cli/examples.check.ts` | the bundled examples still produce the rates their own text claims |
+| `scripts/scorecard.sh` | the validation scorecard, made from public data and compared with the one committed for this version. See [docs/scorecard.md](docs/scorecard.md) |
 
-CI runs the first, second and fourth on every push and pull request, which is what makes
+CI runs the first, second and fourth on every push to main and every pull request, which is what makes
 Dependabot's grouped minor and patch updates mergeable on a green check.
 
 ## Tests
@@ -75,15 +76,15 @@ build`, and the `-b` is the typecheck: bare `tsc` has no inputs here and exits 0
 
 | | |
 |---|---|
-| `originmarker/` | the library: panel building, array reading, the HMM, the report writer. Every module carries a self-check, run as `python -m originmarker.<module>` |
+| `originmarker/` | the library: panel building, array reading, the HMM, the report writer. Most modules carry a self-check, run as `python -m originmarker.<module>`; `buildref`, `emissions`, `hmm` and `normalize` are tested in `tests/` instead |
 | `app/` | FastAPI over that library. `app/main.py` is the only entry point |
 | `web/` | the SPA. Syngamy and Germline run entirely in the browser; nothing is uploaded |
-| `data/` | 23MB of bundled deCODE recombination maps, read from disk and never re-downloaded |
+| `data/` | the bundled deCODE recombination maps (23MB, `data/maps/`), read from disk and never re-downloaded, and the Axiom probe list (`data/chip/`) |
 | `tests/` | offline, against recorded API responses in `tests/fixtures/` |
 | `tools/` | one-off analysis scripts, kept because their numbers are cited in the docs |
 | `audit/` | the accuracy audit and its record |
-| `docs/` | validation write-ups per major version |
-| `deploy/` | the deployment runbook |
+| `docs/` | how to make the scorecard (`scorecard.md`), the validation records of 2.0.0 and 5.37.1, and other write-ups |
+| `deploy/` | the citation verifier and the note on enabling free-text search |
 
 ## Documentation
 
@@ -93,12 +94,18 @@ Method, scope, data sources and limitations: [Documentation](https://originmarke
 
 Version history and the bugs each release fixed: [CHANGELOG.md](CHANGELOG.md).
 
-Accuracy audit, 27 public arrays with bench-established answers: [audit/](audit/).
+Accuracy audits and their records: [audit/](audit/).
+
+The scorecard each release is checked against, and how to make it from public data with one
+command: [docs/scorecard.md](docs/scorecard.md).
+
+Handover: [docs/handover.md](docs/handover.md).
 
 ## Command line
 
-`om` exposes the same modules the browser runs, with every constant as a flag. The web tool infers
-them all and offers no knobs on purpose; this does the opposite.
+`om` exposes the same modules the browser runs, with the stage thresholds, the linkage limit and the
+reconstruction and enrichment settings as flags. The web tool infers them all and offers no knobs
+on purpose; this does the opposite.
 
 ```bash
 node --experimental-strip-types cli/om.ts constants
@@ -107,12 +114,14 @@ node --experimental-strip-types cli/om.ts constants
 | | |
 |---|---|
 | `om stage <array>` | material, dropout, marker floor |
-| `om link <parent> <sample>...` | child, duplicate, haploid product, or unrelated |
+| `om link <parent> <sample>...` | parent and child, sibling, first-degree, this parent only (a duplicate or a haploid product), unrelated, or no verdict |
+| `om father <sample>... --candidates <a,b,...>` | which candidate is the father of these samples |
 | `om origin <parent> <sample>` | which parent's copy is missing, per region |
 | `om cohort <dir> --ref <array>` | the same for every confirmed child under a directory |
 | `om census <dir>` | haploid products per donor group |
 | `om reconstruct <product>...` | a parent's genotypes from that parent's haploid cells |
 | `om enrich <regions.tsv>` | positional enrichment against a marker-matched null |
+| `om taxonomy` | every abnormality class, what it rests on and its limits |
 | `om constants` | every tunable, its value, and why it is that value |
 
 Omitting every flag is exactly the configuration the web tool runs and the audits measured. Moving

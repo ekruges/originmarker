@@ -1,11 +1,15 @@
 # 2.0 validation against public data
 
+> This page describes OriginMarker 2.0.0. Its numbers are that version's results, and what it
+> says the tool does is true of 2.0.0, not necessarily of later versions. The current measure of
+> the tool is the scorecard: [scorecard.md](scorecard.md).
+
 The 2.0 inference path decides whether an embryo carries the paternal allele, and if not,
 whether the absence is copy-reducing. This file records what that path has been tested
 against, using published data with an answer established independently of this tool.
 
-Everything here is reproducible from public files. No patient data is involved and none is
-required to repeat it.
+The PennCNV, HapMap, GIAB and GSE148488 results are reproducible from public files. The S23 rows
+come from a laboratory's own arrays, which are not published.
 
 > **Research use only.** Not a clinical diagnostic.
 
@@ -92,7 +96,7 @@ Five, all fixed in this pass. Listed because the point of a control is what it c
    run of 21 instead of 4,324.
 
 2. **Markers that cannot say were counted as presence.** `None` was folded into the flag list
-   as `False`, which both broke runs and inflated `n`. Excluded now.
+   as `False`, which both broke runs and inflated `n`. Excluded from 2.0.0.
 
 3. **The reported segment was the longest anywhere in the window,** not the one at the
    variant. On a chromosome with more than one event that quotes a real sigma for an
@@ -107,7 +111,7 @@ Five, all fixed in this pass. Listed because the point of a control is what it c
 
 5. **The chrX probe offset was applied when deriving c but not when interpreting chrX.** It
    is most of the chrX-to-autosome shift, so without it a male's single X reads as two
-   copies, and it did: `PAT0_MAT2`. Copy-number states on chrX are now refused unless the
+   copies, and it did: `PAT0_MAT2`. In 2.0.0 copy-number states on chrX are refused unless the
    array's offset has been measured. Genotype statistics are untouched by this, which is why
    the X result above still stands.
 
@@ -145,7 +149,7 @@ inside every run and none has zero, so the test is fully powered exactly where t
 are. On the clean trio's small events the median is 1 to 2, so "34 of 35 clean" is consistent
 with real deletions rather than proof of them, and a small event can leave the test with
 nothing to say. It should therefore report insufficient evidence rather than a pass when too
-few maternal-informative markers fall inside a span, and it is unavailable in the no-mother
+few maternal-informative markers fall inside a span, and in 2.0.0 it is unavailable in the no-mother
 degraded mode.
 
 ## A separate defect: runs ignore physical distance
@@ -156,7 +160,7 @@ counted as a run of 3 exactly like three violations inside 1 kb. A 5.6 Mb hemizy
 a healthy adult would be a major clinical finding, not a quiet data point.
 
 Against the genome-wide informative density of one marker per 18.6 kb, 3 of the 35 clean-trio
-runs span 30 to 150 times what their length implies. Runs are now split where consecutive
+runs span 30 to 150 times what their length implies. In 2.0.0 runs are split where consecutive
 absent markers lie more than ten times the local informative spacing apart, on the grounds that
 the intervening sequence was never interrogated.
 
@@ -178,11 +182,11 @@ chromosome absent.
 
 That last one needed a fix. The compactness rule splits at centromeres and heterochromatin, so
 a male's X fragments into pieces even though it is genuinely absent end to end, and the longest
-run fell from 4,324 to 116. The whole-chromosome test was keyed to the longest run; it is now
+run fell from 4,324 to 116. The whole-chromosome test was keyed to the longest run; in 2.0.0 it is
 keyed to whether every informative marker on the chromosome shows absence. Fragmentation
 describes where the array put its markers, not what is missing from the sample.
 
-Only a positive refutation blocks a result: "insufficient" leaves the run standing with the
+In 2.0.0 only a positive refutation blocks a result: "insufficient" leaves the run standing with the
 caveat attached, because on clean DNA the test is powerless by construction and withholding
 every clean-DNA result would discard the cases that work best.
 
@@ -215,7 +219,7 @@ On a five-sample Egli-protocol case (one sperm, four samples):
 | 05 | 0.17% | 4.07% | 1.57% | androgenetic, X-bearing | absent |
 
 Three of the four have no chrY, so a chrY test sees 03, 04 and 05 as one indistinguishable
-group. The SNP rates separate them by thirty to forty fold. Sperm type is inferred from the chrX
+group. The SNP rates separate them by thirty to forty fold. In 2.0.0 sperm type is inferred from the chrX
 SNP rate, so chrY is a cross-check and never the method, and where the two disagree the sperm
 type is reported as unsettled rather than guessed.
 
@@ -237,7 +241,7 @@ TIMES dropout, and neither alone. A homozygous genome is immune however much dro
 why androgenotes hold at 0.16% despite a 13.6% no-call rate while a diploid embryo at 46.9%
 reaches 9.69%.
 
-So the boundary is now the sample's own noise, `no-call rate x heterozygous fraction`, which
+So in 2.0.0 the boundary is the sample's own noise, `no-call rate x heterozygous fraction`, which
 needs no population reference and no ancestry assumption. It bounds every related pair measured,
 and tightly:
 
@@ -253,7 +257,7 @@ Against nine pairs of known relationship, including the adversarial A8 case, the
 trios all resolve correctly, and a rate landing between the bound and three times it is left
 uncalled rather than guessed.
 
-The 5.5% figure is retained for reporting context only and is explicitly not a boundary.
+In 2.0.0 the 5.5% figure is kept for reporting context only and is explicitly not a boundary.
 
 ## The second axis is derived too, and its margin is narrow
 
@@ -261,7 +265,7 @@ A second parent makes the sample carry an allele the father lacks only where he 
 at the sum over markers of `p^2 q + q^2 p = pq`. His own heterozygosity is the sum of `2pq` over
 those same markers. So the expected second-parent contribution is exactly **half the father's
 heterozygosity**, measurable from his own array with no reference panel and no ancestry
-assumption. The hardcoded 7% is gone.
+assumption. 2.0.0 has no hardcoded 7%.
 
 | pair | composition | half the father's het | observed |
 |---|---|---|---|
@@ -275,7 +279,7 @@ almost exactly ON the prediction, because the prediction is its expectation. So 
 separates by roughly 1.6x where paternal absence separates by 30x, and noise pushes a
 paternal-only genome upward toward the boundary.
 
-The classifier is therefore restructured so this axis carries the decision only where it must.
+In 2.0.0 the classifier therefore lets this axis carry the decision only where it must.
 A homozygous genome has one allele per locus, and if those alleles are the father's there is no
 room for a maternal complement, so zygosity settles it and the axis-2 residual is error by
 construction. The axis is consulted only for a DIPLOID sample carrying the father's genome,
@@ -283,11 +287,11 @@ which is the genuinely ambiguous case: biparental, or paternal-only from two spe
 number, its derived boundary and the margin are all printed, and a call within 40% of the
 boundary is declared non-decisive.
 
-Where a file carries no B-allele frequencies at all, zygosity falls back to genotype
+In 2.0.0, where a file carries no B-allele frequencies at all, zygosity falls back to genotype
 heterozygosity against the same derived reference, flagged as the weaker measure.
 
 Against nine pairs of known composition, three paternal-only, three biparental and three
-unrelated, the classifier now makes **zero wrong calls with no hardcoded population constant
+unrelated, the 2.0.0 classifier makes **zero wrong calls with no hardcoded population constant
 anywhere in it**.
 
 ## Segmental parent of origin
@@ -304,7 +308,7 @@ are not quantised to a window grid.
 10th and 90th percentiles of the observed window rates. That finds two populations even in a
 uniform genome, because those are just the tails of one noise distribution: a sample whose
 paternal genome is present everywhere at 0.16% came back as 28 "absent" segments running at 0.3
-to 1.5%, and a uniformly gynogenetic sample was carved into 720. The rates are now anchored to
+to 1.5%, and a uniformly gynogenetic sample was carved into 720. In 2.0.0 the rates are anchored to
 the calibrated noise bound, and segmentation is skipped entirely when no window exceeds it or
 when nearly all do.
 
@@ -321,13 +325,13 @@ sample after independent sample is a property of the probes there rather than of
 this plate every marginal call recurred across all three paternal samples while chrX appeared in
 exactly the one carrying the Y.
 
-Known limitation: small subtelomeric and pericentromeric spans remain the false-positive mode.
+Known limitation in 2.0.0: small subtelomeric and pericentromeric spans remain the false-positive mode.
 They are reported with their margin and recurrence rather than suppressed by a region blacklist,
 which would need validating in its own right.
 
 ## Input normalisation
 
-One reader, validated against real public files rather than against a specification.
+In 2.0.0, one reader, validated against real public files rather than against a specification.
 
 | format | source | samples/file | coding | BAF | LRR | build |
 |---|---|---|---|---|---|---|
@@ -376,7 +380,7 @@ as a call would invent a genotype for every sample that failed, so it is tested 
 
 `.bim` names A1 and A2 for every marker, so the AB mapping is exact here rather than pooled
 across samples. `.ped` has no such column and goes through the same harmonisation as any other
-nucleotide input. Individual-major files and bad magic bytes are refused rather than misread.
+nucleotide input. In 2.0.0, individual-major files and bad magic bytes are refused rather than misread.
 
 Caveat worth stating: the encoding was implemented from the specification and round-tripped, not
 checked against a file written by PLINK itself, because no public `.bed` was reachable during
@@ -401,7 +405,7 @@ substituting an unrelated individual as the father correctly yields gynogenetic.
 returns **unclear**, which is right: at a 46.9% no-call rate its maternal side lands inside the
 ambiguous band, and the tool declines rather than guessing.
 
-Two guards. A maternal X reported absent is a real loss rather than sex determination, since a
+Two guards in 2.0.0. A maternal X reported absent is a real loss rather than sex determination, since a
 mother transmits an X to a child of either sex, so the paternal-side exemption is not applied.
 And two declared parents whose genotypes agree at over 99% are flagged as a duplicate or
 relabelled file, because both tests then pass against the same person and produce a confident
@@ -422,7 +426,7 @@ that caller with no BAM on hand to check the result against.
 Validated on the GIAB HG002 Tier 1 benchmark: 3,192 calls parsed, 567 passing and carried, 218
 deletions with a median span of 167 bp and a largest of 32,197 bp.
 
-Supplying it moves `H3b` and `H3f` off "not tested" in the mechanism ledger. Three guards: a call
+In 2.0.0, supplying it moves `H3b` and `H3f` off "not tested" in the mechanism ledger. Three guards: a call
 present in the file but genotyped `0/0` is not carried by the sample; a call that failed the
 caller's filters does not count; and **absence of a call is never reported as absence of an
 event**, because a caller run with a size threshold above the event, or without the type enabled,
@@ -451,23 +455,23 @@ undetermined rather than forced to whichever is closer, because the closer one w
 error.
 
 **This mattered.** The lab's own Axiom exports are GRCh37 while the maps are GRCh38, so the
-scaffold had been reading the map at wrong coordinates for exactly the data it was built for. On
-a build mismatch the map is now not consulted at all: distances fall back to a uniform 1 cM/Mb,
+scaffold had been reading the map at wrong coordinates for exactly the data it was built for. In 2.0.0, on
+a build mismatch the map is not consulted at all: distances fall back to a uniform 1 cM/Mb,
 which ignores hotspots, and the refusal says so. The homologue calls did not change; the stated
 confidence did, from 10^8 to 10^6, which is the honest direction when you know less than you
 thought.
 
-There is no liftOver here by design. UCSC gap and chromosome-length tables are free for any use;
+2.0.0 has no liftOver, by design. UCSC gap and chromosome-length tables are free for any use;
 UCSC CHAIN files are free for non-commercial use only, and a field-of-use restriction cannot be
-sublicensed under Apache 2.0 however little the file costs. So the tool can tell you the build
+sublicensed under Apache 2.0 however little the file costs. So 2.0.0 can tell you the build
 and cannot convert between them.
 
-The Python and TypeScript tables are transcoded from one generated source, and a test asserts
+In 2.0.0 the Python and TypeScript tables are transcoded from one generated source, and a test asserts
 they are identical so a regeneration of one cannot silently diverge from the other.
 
 ## Sequencing input
 
-A VCF is read directly, and where the file carries `AD` and `DP` it supplies two things an array
+In 2.0.0 a VCF is read directly, and where the file carries `AD` and `DP` it supplies two things an array
 cannot.
 
 `AD` gives the reads behind each allele, so the alternate fraction is a measurement rather than a
@@ -486,8 +490,8 @@ the 0.30 to 0.43 the array gives on bulk DNA.
 **One trap, found in that same file.** It contains **zero** homozygous-reference records out of
 89,974, because a single-sample variant-only VCF lists only sites where the sample differs from
 the reference. Those are exactly the markers a paternal-absence test needs. The analysis would
-still run, silently, on a marker set conditioned on which sample happened to vary. Any VCF whose
-homozygous-reference fraction is under 1% is now flagged, with the fix stated: a joint call across
+still run, silently, on a marker set conditioned on which sample happened to vary. In 2.0.0 any VCF whose
+homozygous-reference fraction is under 1% is flagged, with the fix stated: a joint call across
 the family, or a gVCF.
 
 ## The per-locus deletion test is the one thing that needs the mother
@@ -509,7 +513,7 @@ one locus is an attribution, and attribution needs someone who could not have su
 allele.
 
 For the per-locus question, testing the degraded mode found it structurally broken rather than
-merely weaker, and it is now refused rather than answered.
+merely weaker, and in 2.0.0 it is refused rather than answered.
 
 Three failures compound. Paternal PRESENCE cannot be established without someone who could not
 have supplied the allele, so with no mother the informative set contains **absences only**:
@@ -534,7 +538,7 @@ normal chromosome 20 the same mode produced a run of 3 spanning 35 Mb at p = 2.5
 A mother-free dropout proxy was tried and does not work: comparing embryo to father
 heterozygosity gives -0.917 on A8 where the truth is 0.331.
 
-So no significance is claimed without maternal genotypes. Violation counts are still reported,
+So 2.0.0 claims no significance without maternal genotypes. Violation counts are still reported,
 because a cluster of them is worth a human look, but father plus embryo can raise a suspicion
 and cannot settle one. On single-cell input a deletion and amplification dropout are the same
 picture.
@@ -574,7 +578,7 @@ report one fact, not many, so within 1 cM there are one or two independent obser
 than 559, and no amount of density reduces the real error source, which is whether a crossover
 fell between the markers and the variant.
 
-It is now a two-state chain along the chromosome, with transitions from the deCODE map and
+In 2.0.0 it is a two-state chain along the chromosome, with transitions from the deCODE map and
 forward-backward giving the posterior at the variant, which is inserted as an unobserved node.
 Confidence saturates instead of accumulating: at a 0.01 error rate a 0.1 cM window and a 1 cM
 window both report 10^11.3 despite ten times the markers.
@@ -603,6 +607,8 @@ outside the array. Without the anchor the partition is still produced and still 
 groups stay unnamed and H1 versus H2 remains unseparated.
 
 ## Reproducing
+
+With the `v2.0.0` tag checked out:
 
 ```bash
 python -m originmarker.origin --father father.txt --mother mother.txt --embryo offspring.txt --chrom X --pos 75000000 --compression 0.594

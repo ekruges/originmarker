@@ -27,14 +27,12 @@ things:
 Set `OM_JOBS` to choose how many jobs run at once (default 2). The outputs are the same whatever
 `OM_JOBS` is.
 
-**Time and memory, measured** on a 6-core desktop processor (Intel i7-8700T) shared with other work:
+**Time and memory:**
 
-- The rebuild of the father runs alone: about 2 minutes 15 seconds, at most 3.5 GB.
-- The 30 jobs take about 3.1 hours of processor time together. The longest single job takes about
-  10 to 20 minutes. Each job holds at most 3.0 GB.
-- So with the default of 2 at once, plan on about 1 hour 40 minutes and 8 GB of memory. With
-  `OM_JOBS=1`, about 3 hours 15 minutes and 4 GB. Each extra job at once needs 3 GB more.
-- Disk: the data takes 2.6 GB; the out folder takes about 15 MB.
+- The rebuild of the father runs alone and holds up to 3.5 GB.
+- Each job holds up to about 3 GB, so allow 3 GB for each job at once.
+- With the default of 2 at once, plan on about 1 hour 40 minutes and 8 GB of memory.
+- Disk: the data takes 2.6 GB.
 
 The steps can also be run one at a time: `scripts/scorecard.sh prepare|jobs|run|score <data
 folder> <out folder>`. `jobs` writes the 30 jobs to `<out folder>/jobs.txt`, one shell command a
@@ -49,8 +47,8 @@ donors are the parents of each embryo. 136 files, 2,636,587,491 bytes (2.6 GB).
 `audit/validate/public-arrays.tsv` lists every file with its address on GEO, its size and its
 sha256 checksum. The fetch (`audit/validate/fetch_public.py`) takes one file at a time, resumes a
 partial download, and stops if a checksum does not match. If GEO refuses a request, the fetch
-prints the address: download that file in a browser into the data folder and run the command
-again.
+prints the address and the name to save it as: download that file in a browser, save it in the
+data folder under that name, and run the command again.
 
 The repository already holds the other two inputs: Table S3 of the same paper, which gives each
 cell's karyotype chromosome by chromosome (`audit/zuccaro-table-s3.tsv`), and the founder panel
@@ -92,8 +90,8 @@ scorecard you make here is the whole scorecard.
 
 ## Earlier scorecards
 
-`audit/validate/scorecards/` holds the scorecards of 5.54.0 to 6.4.0 (65 to 67 lines) and 6.29.0
-(87 lines). The data is the same. The extra lines are the gains also scored with the measured
+`audit/validate/scorecards/` holds the scorecards of 5.54.0 to 6.4.0 (65 to 67 lines) and 6.29.0 to
+6.31.0 (87 lines). The data is the same. The extra lines are the gains also scored with the measured
 father alone (16 lines) and a count of built gains where a lost parent was named too (4 lines). A
 count of claims withheld by one gate has a line only when that gate withheld something, so the
 count of lines can move by one or two between versions. No scorecard was saved between 6.4.0 and

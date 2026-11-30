@@ -1,5 +1,9 @@
 # Validation record
 
+> This page describes OriginMarker 5.37.1. Its numbers are that version's results, and what it
+> says the tool does is true of 5.37.1, not necessarily of later versions. The current measure of
+> the tool is the scorecard: [scorecard.md](scorecard.md).
+
 What this tool has been measured against, what each measurement establishes, and where each one
 stops. Every answer below was established independently of this tool: by a karyotype, by an
 experimental design, by a dissection performed at a bench, or by a submitting laboratory's own
@@ -63,10 +67,10 @@ on genomes whose answer biology fixes:
 
 Every finding on a one-complement genome is false. Through 5.29.0 the run detector measured a run
 against the run-finder's fixed 5% tolerance rather than against the array, so an array near that
-heterozygosity read as runs end to end. It now carries the three bounds the copy-neutral detector
+heterozygosity read as runs end to end. From 5.30.0 it carries the three bounds the copy-neutral detector
 already had. The isodisomy array that drops expects 380 heterozygotes on the stated chromosome at
-its own background, under the measured bound of 400, and the stage inference refuses it at a 38.1%
-call rate before anything is reported.
+its own background, under the measured bound of 400, and in 5.30.0 the stage inference refused it at a
+38.1% call rate before anything was reported.
 
 ### Detection finds events where an experiment put them
 
@@ -132,7 +136,7 @@ The shipped pipeline, both parents loaded, scored by `audit/zuccaro-table-s3.ts`
 |---|---|
 | monosomy with a parent named, on the 27 arrays the tool scores (85) | same parent **78**, other parent **1**, declined 4, read as both copies present 2 |
 | intact chromosome on those arrays (477) | a parent named on 2, both on one blastomere whose file copy number reads 0.8 to 0.9 there |
-| monosomy on the 4 arrays the stage inference refuses outright (23) | not reported: a refused array reports nothing, by design |
+| monosomy on the 4 arrays the stage inference refuses outright (23) | not reported in 5.37.1: a refused array reported nothing, by design |
 | the Mendelian channel on the 78 | agrees on 78, declines on 0 |
 | a different egg donor as mother | a parent named on 9 chromosomes of 682, 0 of them wrong |
 
@@ -141,15 +145,15 @@ parents at these markers, which is what keeps a genome carrying one parent throu
 parent's own array in the sample slot, from being read chromosome by chromosome. The four refused
 arrays carry 23 of the 29 misses, and on every one of them the alleles read the loss as plainly as
 on the scored arrays (heterozygous share 7 to 18 percent, survivor 79 to 91 percent). Whether a cell with eight to twelve monosomies should be refused as "no genome reads this
-way" or reported chromosome by chromosome is a decision three gates currently make, not one, and
-it is left as it stands here. The stage inference refuses the array. With the stage declared, so
+way" or reported chromosome by chromosome was, in 5.37.1, a decision three gates made, not one, and
+it was left as it stood. The stage inference refused the array. With the stage declared, so
 that it does not, the genome-level zygosity of the two most affected cells still reads unknown and
-the allele count is gated on a diploid call, so 0 of the 23 losses are named. And the sample-level
-damaged verdict says no parent is named on such a cell. The statistic is not what blocks them. The one wrong parent and the two hand calls the
+the allele count is gated on a diploid call, so 0 of the 23 losses are named. And in 5.37.1 the sample-level
+damaged verdict said no parent is named on such a cell. The statistic is not what blocks them. The one wrong parent and the two hand calls the
 alleles read as intact are listed in `audit/zuccaro-table-s3-results.txt`.
 
 What the alleles cannot say is whether one copy remains or two: a monosomy and an isodisomy of the
-surviving parent read the same at these markers. The row therefore names the absent parent and
+surviving parent read the same at these markers. In 5.37.1 the row therefore names the absent parent and
 leaves the copy number to the intensity, which on these cells mostly declines. A chromosome with
 one parent's allele at 0.55 or more while the heterozygous share sits between the boundaries is
 reported as a mixed signal with its counts and no parent named. Egg donor D is over the diploid
@@ -236,7 +240,7 @@ doubt, and its intensity reads +0.32, which cleared the old floor. But that cell
 chromosomes run -0.18 to +0.22, so +0.32 is 1.8 of its own spreads and three untouched chromosomes
 sit at +0.18 to +0.22. Under the old floor those three would have passed the intensity test as
 readily and were not called only because their share did not move. The intensity in that cell cannot
-confirm an extra copy, so the trisomy now leaves as an imbalance carrying both numbers and naming no
+confirm an extra copy, so from 5.36.0 the trisomy leaves as an imbalance carrying both numbers and naming no
 parent. That discards a parent the share named clearly, which is the cost of deciding on either
 number alone. A likelihood over the pair is the resolution and is measured below.
 
@@ -263,12 +267,12 @@ separately:
 | extra copy against missing copy (the direction, at 0.995) | 121 of 450 | 120 | 1, 0.8% |
 
 Against bars fixed beforehand of 1 percent for the tilt and 5 percent for the direction, the
-direction passed and the tilt failed by 0.4 of a point. So the direction is read as a call at a
+direction passed and the tilt failed by 0.4 of a point. So from 5.37.0 the direction is read as a call at a
 posterior of 0.995 and **the parent is not taken from the model**. The tilt stays reported beside
 each row with its own posterior.
 
-At a third of the cells, where the shipped thresholds detect nothing at all, the tilt is named on 77
-of 180 held-out builds and right on 74 of those 77. On the eight real hand-called gains the shipped
+At a third of the cells, where the thresholds 5.37.0 shipped detect nothing at all, the tilt is named on 77
+of 180 held-out builds and right on 74 of those 77. On the eight real hand-called gains those
 thresholds name 0 and the tilt names 3, right on all 3; three of the five it does not name are cells
 refused before any chromosome is scored.
 
@@ -292,9 +296,9 @@ softer in another, since it leaves the genotype calls alone.
 Every other measurement here is on Affymetrix Axiom. GSE60909 (Zamani Esteki et al. 2015, PMID
 25983246) is Illumina HumanCytoSNP-12: day-4 blastomeres amplified by MDA, with both parents of
 each family on the same chip, and a published per-cell answer key. The share was computed directly
-rather than through the pipeline, which reports nothing on these cells at all: their heterozygosity
-reads haploid or failed to the stage inference and the zygosity call returns unknown, so the scan
-is gated off on every one of them. This tests the statistic, not the tool, and the distinction is
+rather than through the pipeline, which in 5.37.1 reported nothing on these cells at all: their
+heterozygosity read haploid or failed to the stage inference and the zygosity call returned unknown,
+so the scan was gated off on every one of them. 6.31.0 added a measured profile for this chip. This tests the statistic, not the tool, and the distinction is
 the finding as much as the numbers are.
 
 Of the eight events the paper names a parent for, five move at all, and the share names the right
@@ -362,11 +366,11 @@ GSE18932, genotype calls only:
 | stated chromosome flagged, on the arrays the tool accepts | **4/4** |
 | false findings on those four arrays, 5.29.0 then 5.30.0 | 17, then **0** |
 
-A refused array reports nothing and says so. The floor is not moved to reach the other four, because
+A refused array reports nothing and says so. In 5.37.1 the floor was not moved to reach the other four, because
 moving a quality gate to fit known answers is fitting the test. Without intensity a single copy reads
 the same as isodisomy, and the finding says it is either. The 17 false findings were 13 segmental
-uniparental disomies on other chromosomes and 4 complex-genome calls made from call rate alone; a
-low call rate is now reported as a damaged array rather than as a disturbed genome.
+uniparental disomies on other chromosomes and 4 complex-genome calls made from call rate alone; from
+5.30.0 a low call rate is reported as a damaged array rather than as a disturbed genome.
 
 ### Karyotyped single cells sit under the quality floor
 
@@ -380,10 +384,10 @@ illegal placements of 262,208 markers.
 | GSE18932 | 32 | 32 | 131 | 129 | **0 of 2** |
 
 The monosomic chromosome is plainly in the data, least heterozygous of 22 on 44 of 47, but every one
-sits on an array under the 40% call-rate floor. Sensitivity cannot be scored on this material under
-the tool's own gate, and no claim is made from it. The two accepted normal arrays each carried a
+sits on an array under the 40% call-rate floor of 5.37.1. Sensitivity could not be scored on this
+material under that gate, and no claim is made from it. The two accepted normal arrays each carried a
 complex-genome call through 5.29.0. Sex is not callable on this platform, which carries too few
-chromosome Y markers, and the tool refuses rather than guessing.
+chromosome Y markers, and in 5.37.1 the tool refused rather than guessing.
 
 ### Mixed samples are not detected
 
@@ -398,9 +402,9 @@ CVCL_7279), with each line pure as its own control:
 One signal responds to a mixture without identifying one, and the mixture that is 75% female trips
 nothing. Two of these mixtures were refused by the stage inference until 5.31.0, and that refusal is
 not evidence of anything: the ceiling refusing them also refuses undamaged bulk arrays on this
-panel. No mixture gate ships, because none can be validated here: checks for excess heterozygosity
+panel. No mixture gate shipped in 5.37.1, because none could be validated here: checks for excess heterozygosity
 detect only contamination above 5 to 10%, and the array method reads B-allele frequencies against
-population allele frequencies (Jun et al. 2012, Am J Hum Genet 91:839). Every sample reports the
+population allele frequencies (Jun et al. 2012, Am J Hum Genet 91:839). In 5.37.1 every sample reported the
 mixture question as not tested.
 
 ### Sex is called correctly
@@ -434,7 +438,7 @@ Arrays of refused ploidy emitting a disomy fell from 165 to 3, and GSE19247, the
 sperm, lymphoblasts and cleavage embryos, went from 181 disomy and 158 complex-genome arrays to none.
 Every other class is identical in both releases: monosomy on 72 arrays, trisomy on 5, segmental
 deletion on 162, copy-neutral LOH on 12, haploidy on 26. The 12 adult donors carry no class a
-healthy adult cannot, in either release. Three classes still fire on no real array: segmental
+healthy adult cannot, in either release. In 5.30.0 three classes fired on no real array: segmental
 duplication, triploidy, and a segmental change introduced by the gamete.
 
 The full regression battery, 19 harness runs on the same inputs, reads identically across the two
@@ -453,12 +457,12 @@ Both were measured on one chemistry and applied to every other, and each refused
 
 The stage inference refused any array over 25% heterozygous as "not a genome", a figure derived from
 the Axiom rate plus drop-in. On the other two panels an undamaged bulk array sits above it: a
-newborn's own gDNA, 96.9% called and 30.8% heterozygous, was refused. The ceiling and the dropout
-anchor now follow the panel, taken from the parental array, which is on the same panel as the
+newborn's own gDNA, 96.9% called and 30.8% heterozygous, was refused. From 5.31.0 the ceiling and the dropout
+anchor follow the panel, taken from the parental array, which is on the same panel as the
 sample. They scale up only, because a parent's own dropout can only depress its heterozygosity, and
 they are capped at twice the anchor.
 
-The stage RUNGS are deliberately left alone. Scaling those as well moved one bulk array of the
+In 5.31.0 the stage RUNGS were left alone. Scaling those as well moved one bulk array of the
 stress corpus onto an amplified rung, where the relationship verdict is withheld, and the tool
 stopped warning that an array had been placed in its own parental slot on one run in eight. That
 regression was caught by the battery and is pinned by a check.
@@ -477,7 +481,7 @@ set here whose answers were produced by another method rather than by a bench di
 | derivative chromosomes, which are maternal by the parents' karyotypes | 0 of 4 reported |
 
 The comparison is narrow because the material is not: these are 2010 arrays of trophectoderm
-biopsies and arrested whole embryos, and the tool refuses most of them on call rate. What it does
+biopsies and arrested whole embryos, and in 5.37.1 the tool refused most of them on call rate. What it does
 establish is that on the arrays it accepts it invents nothing, and that the derivative segments,
 which are 20 to 90 Mb of imbalance, are not reported: this platform's segment floor is 26.1 Mb and
 those events sit near it.
@@ -518,9 +522,9 @@ array, against a magnitude floor of 0.14 on bulk material.
 
 The 45,X row read 0 of 20 through 5.30.1, for two reasons that were both fixable. The converter
 mapped the file's numeric chromosome codes with a fixed table and wrote every chrX marker out as
-chrY; the file states its own names and the converter now reads them. And the sex call read chrX
+chrY; the file states its own names and from 5.31.0 the converter reads them. And the sex call read chrX
 heterozygosity alone, which is the same on a 46,XY male and a 45,X female, so one X always read
-male. chrX is now measured for copy number and chrY is consulted, against the array's own chrX
+male. From 5.31.0 chrX is measured for copy number and chrY is consulted, against the array's own chrX
 rather than an absolute level, because both sex chromosomes are single-copy in a male and an
 absolute cut taken from another panel called four normal males a monosomy.
 
@@ -552,7 +556,7 @@ Through 5.30.1 the gains row read 1 of 86. The magnitude gate demanded 0.40 log2
 gain, a figure measured from four arrays of one biopsy disagreeing with each other by 0.33, which is
 an amplification artefact. On this chemistry a stated trisomy shifts by 0.299 to 0.357, the spread
 between one array's own chromosomes is 0.0155, and the largest drift on any autosome of the 60
-negatives is 0.070. The floor now follows the material.
+negatives is 0.070. From 5.31.0 the floor follows the material.
 
 ### A segment has to be big enough to be seen
 
@@ -567,13 +571,13 @@ every panel:
 | CytoScan 750K GPL18637, genotyped markers | 14.3 kb | 34.3 Mb |
 
 GSE163799 states a microduplication per sample, 0.6 to 2.6 Mb, which is three to forty times under
-that floor: **0 of 15 are reported**, and none could be. Segmental duplication therefore remains a
-class this tool has never emitted on real material. The one absence-of-heterozygosity case in that
+that floor: **0 of 15 are reported**, and none could be. As of 5.37.1, segmental duplication therefore remained a
+class this tool had never emitted on real material. The one absence-of-heterozygosity case in that
 series, stated on a whole chromosome, is reported.
 
 ## The detection limit
 
-Sensitivity was never quantified before. It is now, on the only material with a per-sample answer
+Sensitivity is quantified here on the only material with a per-sample answer
 for both classes: chromosome 21 on karyotype-confirmed trisomy 21 arrays as positives, every
 autosome of a euploid reference line or adult donor as negatives.
 
@@ -587,7 +591,7 @@ Each cell is sensitivity, then false calls per 1,000 known-negative chromosomes.
 | 4 | 0% / 22.7 | 0% / 22.1 | 0% / 18.9 | 0% / 15.8 | 0% / 14.5 |
 | **5.49** | 0% / 2.5 | 0% / 2.5 | 0% / 1.9 | **0% / 0.63** | 0% / 0.6 |
 
-**At the shipped operating point on this material: sensitivity 0 of 60, false calls 0.63 per
+**At the operating point 5.37.1 shipped, on this material: sensitivity 0 of 60, false calls 0.63 per
 1,000.**
 
 That is the weaker of the series' two chemistries. Over every karyotype-confirmed trisomy 21 array
@@ -639,9 +643,9 @@ one, and the truth lies between them.
 Two arms that were marked clustered are not: the mirrored-loss arms are twelve arrays carrying one
 constructed event each, so their intervals stand as printed. Narrowing the genuinely clustered rows
 needs a cluster bootstrap over arrays, and that needs each array's own numerator and denominator.
-The harnesses emit the pooled figure today, which is the open item rather than a correction factor.
+In 5.37.1 the harnesses emit the pooled figure, which is the open item rather than a correction factor.
 
-## Stated limits
+## Stated limits of 5.37.1
 
 - **The panel builder's selection is validated on one father with two arrays.** A second
   independent father is needed before the ratio generalises beyond him.
@@ -705,13 +709,14 @@ table, writing every chrX marker out as chrY on 214 arrays. The first was caught
 because a converter is checked against the file it came from before anything is scored. The second
 was not, and it stood until chromosome X was measured for its own sake: a mislabelled chromosome
 reads as a plausible result on every array that does not depend on it, and no autosomal number
-moved. Both are why the converter now takes the chromosome names from the file's own header rather
-than from an assumption about the format. The rule that now governs every arm is that a
+moved. Both are why, from 5.31.0, the converter takes the chromosome names from the file's own
+header rather than from an assumption about the format. The rule that governs every arm of this
+record is that a
 dataset enters the corpus only if its answer is retrievable per sample, from the source, before any
 analysis runs. A 5,062-sample series was rejected under it, because its answers live in a paper
 rather than in the data.
 
-## What no public dataset here supplies
+## What no public dataset here supplied, as of 5.37.1
 
 Four things the tool would be measured better against, none of which exist in the corpora above.
 
