@@ -98,3 +98,14 @@ console.log(`GermlineDocs.check OK (${nav.length} sections, ${cited.length} cita
     assert.ok(group, `${id} has no group: it would fold into the part above it`)
   }
 }
+
+// THE Y IS READ FROM ITS MARKERS, and the page quotes the three cut-offs of that reading. They are
+// rendered from sexing.ts, so the check pins the rendering rather than a typed value.
+for (const name of ['Y_BAF_READABLE', 'Y_BAF_PRESENT', 'Y_BAF_ABSENT']) {
+  assert.ok(src.includes(`{pct(${name}, 0)}`), `${name} must be rendered from sexing.ts, not typed`)
+}
+for (const expr of ['{UNIFORM_WINDOW_BP / 1_000_000}', '{UNIFORM_RELATIVE_MAX}', '{OTHER_LOST_MAX.toFixed(2)}',
+  '{PARENT_LOST_MIN.toFixed(2)}']) {
+  assert.ok(src.includes(expr), `the page must render ${expr} from the code`)
+}
+console.log('GermlineDocs.check: the Y cut-offs and the uniform-window and lost-parent bars render from the code')

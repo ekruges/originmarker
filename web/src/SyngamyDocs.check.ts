@@ -74,3 +74,73 @@ console.log(`SyngamyDocs.check OK (${nav.length} sections, ${cited.length} citat
     assert.ok(group, `${id} has no group: it would fold into the part above it`)
   }
 }
+
+// NUMBERS AND WORDS THE PAGE STATES, AGAINST WHERE THEY LIVE.
+//
+// A number the code holds is rendered from its constant, so it cannot drift; what can drift is the
+// page going back to typing it. So each such statement must render from its constant. Words the page
+// quotes from what the tool prints must still be what the tool prints, and a figure the page quotes
+// from a release's measurement must still be in that changelog entry.
+{
+  const flat = (s: string) => s.replace(/\s+/g, ' ')
+  const page = flat(src).replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+  const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
+  for (const expr of [
+    '{REST_MIN_MARKERS}', '{pct(AXIOM.Y_BAF_READABLE, 0)}', '{pct(AXIOM.Y_BAF_PRESENT, 0)}',
+    '{pct(AXIOM.Y_BAF_ABSENT, 0)}', '{pct(AXIOM.CALL_COLLAPSE, 0)}', '{FRAGILE_SITES.length}',
+    '{END_BP / 1e6}', '{ARM_MARGIN_BP / 1e6}', '{WINDOW_SAYS}', '{NOT_PLACED_TAG}',
+    '{NO_PARENT_TABLE_SAYS}', '{CYTOSNP12_NAME}', '{NOT_VALIDATED_TEXT}', '{PROVEN_CHIP}',
+    '{CHROM_MIN_MARKERS}', '{BULK_MAX_BAF_SD}',
+  ]) assert.ok(page.includes(expr), `the page must render ${expr} from the code, not type its value`)
+  // Typed back by hand, these values would sit beside the constant and one of the two would drift.
+  for (const [typed, name] of [['26 common fragile sites', 'FRAGILE_SITES'], ['at least 200 markers', 'REST_MIN_MARKERS'],
+    ['Illumina HumanCytoSNP-12', 'CYTOSNP12_NAME'], ['(edges not placed)', 'NOT_PLACED_TAG']]) {
+    assert.ok(!page.includes(typed), `"${typed}" is typed into the page: render ${name} instead`)
+  }
+  const code = (f: string) => flat(read(`./${f}`))
+  for (const [quoted, file] of [
+    ['45,X: one X and no Y', 'sexChromosome.ts'], ['47,XXY or a mix of cells', 'sexChromosome.ts'],
+    ['Not reportable, so no change is reported.', 'pageSays.ts'],
+    ['Seen on this array, not reported', 'DefectCallout.tsx'], ['Overview (TSV)', 'OverviewPanel.tsx'],
+    ['Withheld, and why: ', 'withheld.ts'], ["Of this embryo's ", 'pageSays.ts'],
+    ['changes with a gain or a loss', 'overview.ts'], ['and the sex chromosomes', 'pageSays.ts'],
+    ['No gain or loss found', 'pageSays.ts'], ['--marker-map', '../../cli/om.ts'], ['--id-map', '../../cli/om.ts'],
+  ]) assert.ok(code(file).includes(quoted), `the page quotes "${quoted}", which ${file} no longer prints`)
+  const columns = code('syngamyTable.ts')
+  for (const col of ['edges_placed', 'fragile_site', 'when_it_arose']) {
+    assert.ok(page.includes(`<Code>${col}</Code>`), `the page must name the download's ${col} column`)
+    assert.ok(columns.includes(`'${col}'`), `the download has no ${col} column`)
+  }
+  const log = flat(read('../../CHANGELOG.md'))
+  for (const [said, quoted] of [
+    ['8 parents and 21 day-4 cells', '8 parents and 21 day-4 cells'],
+    ['68 further cells', '68 further cells'], ['16 of 39 stated changes were found', '16 of 39 stated changes found'],
+    ['named right on 2 and wrong on none', 'the parent named right on 2 and wrong on none'],
+    ['13, 14, 15, 21 and 22 on this chip', '(13, 14, 15, 21 and 22 on this chip)'],
+    ['"16p arm"', '"16p arm"'],
+    ['HAPLOID · 7 changes · 1 finding', 'HAPLOID · 7 changes · 1 finding'],
+  ]) {
+    assert.ok(page.includes(said), `the page no longer says "${said}"`)
+    assert.ok(log.includes(quoted), `the changelog no longer says "${quoted}", which the page quotes`)
+  }
+
+  // docs/scorecard.md, against the files the scorecard is made from.
+  const card = flat(read('../../docs/scorecard.md'))
+  const arrays = read('../../audit/validate/public-arrays.tsv').split('\n')
+    .filter((l) => l && !l.startsWith('#') && !l.startsWith('saved\t'))
+  const bytes = arrays.reduce((a, l) => a + Number(l.split('\t')[3]), 0)
+  assert.ok(card.includes(`${arrays.length} files, ${bytes.toLocaleString('en-US')} bytes`),
+    `docs/scorecard.md must state ${arrays.length} files, ${bytes.toLocaleString('en-US')} bytes`)
+  assert.ok(card.includes(`${arrays.length - 1} SNP array files`), 'docs/scorecard.md must count the arrays')
+  const cells = new Set(read('../../audit/zuccaro-table-s3.tsv').split('\n')
+    .filter((l) => l && !l.startsWith('#') && !l.startsWith('gsm\t')).map((l) => l.split('\t')[0])).size
+  assert.ok(card.includes(`each of the ${cells} cells of Table S3`), `docs/scorecard.md must say ${cells} cells`)
+  const jobs = /the (\d+) suite jobs/.exec(read('../../scripts/scorecard.sh'))?.[1]
+  assert.ok(card.includes(`Runs the suite**: ${jobs} jobs`), `docs/scorecard.md must say ${jobs} jobs`)
+  const version = /VERSION = "([^"]+)"/.exec(read('../../originmarker/build_info.py'))![1]
+  const leaves = (x: unknown): number => (x && typeof x === 'object' ? Object.values(x).reduce((a: number, v) => a + leaves(v), 0) : 1)
+  const lines = leaves(JSON.parse(read(`../../audit/validate/scorecards/${version}.json`)))
+  assert.ok(card.includes(`6.29.0 to ${version} (${lines} lines)`),
+    `docs/scorecard.md must list the scorecards up to ${version} with its ${lines} lines`)
+  console.log('SyngamyDocs.check: rendered constants, quoted words, changelog figures and scorecard.md match their sources')
+}
