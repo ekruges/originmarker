@@ -13,6 +13,7 @@ import {
   accumulate, accumulateBaf, accumulateBuild, assessRelatedness, binomUpperTail, buildVerdict, callSex, criticalNocalls, detectBuild, detectProduct, emptyBafSums, emptyBuildSums, estimateDropout, finishProfile, gates, headerMap, idPrefixOf, parseRow, profileText, scanNocallClusters, verifyCoding, type ChromStats, type ProbeRow, type SampleProfile,
 } from './ingest.ts'
 import { isAutosome } from './parentage.ts'
+import { CHIP } from './platform.ts'
 import type { AB } from './informativity.ts'
 
 const HEADER = 'probeset_id\tchr\tposition\tlog2R\tbaf\tcopy_number\tgenotype\tBestProbeset'
@@ -195,6 +196,11 @@ assert.equal(verdict(prof(0.99, 0.30), 'call rate'), 'usable')
 // The vendor gate is named in the message rather than applied, because it was established on
 // unamplified bulk DNA and applying it rejects the entire target cohort.
 assert.match(gates(prof(0.907, 0.122)).find((g) => g.name === 'call rate')!.detail, /vendor gate of 97%/)
+// The sex call's sentence prints the bands the call compares with, read from the chip profile.
+{
+  const sexSays = gates({ ...prof(0.9, 0.3), sex: 'ambiguous', chrXHetRatio: 0.3 }).find((g) => g.name === 'sex call')!.detail
+  assert.ok(sexSays.includes(`male band (under ${CHIP.SEX_RATIO_MALE_MAX},`) && sexSays.includes(`female band (over ${CHIP.SEX_RATIO_FEMALE_MIN})`), sexSays)
+}
 
 // The het-to-hom asymmetry is an approximation on amplified material, not a theorem: erroneous
 // heterozygous calls become common below 60% call rate. It must be gated, never assumed.

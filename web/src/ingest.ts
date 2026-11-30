@@ -559,7 +559,7 @@ export function gates(p: SampleProfile, inferred = false, role: 'parent' | 'samp
     verdict: p.sex === 'ambiguous' ? 'report_only' : 'usable',
     detail: p.sex === 'ambiguous'
       ? `chrX/autosome heterozygosity ratio ${p.chrXHetRatio?.toFixed(3) ?? 'n/a'} falls between `
-        + 'the male band (near 0.02, pseudoautosomal only) and the female band (0.7-0.8). Three '
+        + `the male band (under ${CHIP.SEX_RATIO_MALE_MAX}, pseudoautosomal only) and the female band (over ${CHIP.SEX_RATIO_FEMALE_MIN}). Three `
         + 'things land here and they are different findings: a candidate chrX copy-number '
         + 'abnormality, a sex-mixed or pooled file, or contamination. Not resolved, because '
         + 'guessing here is the one place this module could invert a declared role.'
