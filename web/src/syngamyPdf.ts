@@ -1328,9 +1328,8 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
       + 'position and the reading it rests on.', 8, 'Helvetica', 2.6)
   } else text('No confidence percentage is attached to a call, and this is deliberate. The per-sample '
     + 'likelihood ratio between "paternal genome present" and "absent" runs past 10^10000 on a '
-    + 'genome-wide array, which is not a probability any reader should be handed. The honest '
-    + 'figure is the empirical accuracy of the method, and on the pairs of known relationship it '
-    + 'has been run against that is 9 of 9 correct, whose 95% lower bound is roughly 72%. About '
+    + 'genome-wide array, which is not a probability any reader should be handed. Measured '
+    + 'accuracy for this version is in the scorecard published with it. About '
     + '300 consecutive correct calls would be needed to claim 99%. What is reported instead is '
     + 'the margin: the observed rate, the reference it was measured against, and the ratio '
     + 'between them, so a reader can see how far from the boundary the call sits.', 8,

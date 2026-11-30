@@ -998,6 +998,11 @@ console.log('scoreSample.check.ts: a refusal names the array when the array is w
     const { BARS } = await import('./bars.ts')
     const says = (b: { says: string }) => all.includes(b.says.replace(/\s+/g, ' '))
     for (const b of applied) assert.ok(says(b), `${b.name} is listed by what it decides`)
+    // No accuracy figure of an earlier version is printed as this one's.
+    assert.ok(!/\b9 of 9\b/.test(all), 'no old accuracy figure')
+    // Read with the page footers taken out, since the sentence may run across a page break.
+    if (father) assert.ok(all.replace(/Research use only\..*?page \d+ of \d+ /g, '')
+      .includes('Measured accuracy for this version is in the scorecard published with it.'), 'the accuracy sentence')
     assert.ok(!BARS.some((b: { name: string }) => s.includes(b.name)), 'no bar is printed by its code name')
     for (const b of applied) assert.ok(s.includes(barValue(b)), `${b.name} prints its value`)
     if (!father) {
