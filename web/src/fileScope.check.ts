@@ -3,10 +3,10 @@
 // parents' copies are present on every chromosome", and its half last line was read as a marker.
 import assert from 'node:assert/strict'
 import { buildVerdict, headerMap, parseRow } from './ingest.ts'
-import { addCall, assemblyNotice, parentNotice, emptyPrint, fileReadOf, incompleteNotice, printKey, sameFiles, IN_FILE_SHARE, notInFile, scopeOf } from './fileScope.ts'
+import { addCall, assemblyNotice, parentNotice, UNCHECKED, emptyPrint, fileReadOf, incompleteNotice, printKey, sameFiles, IN_FILE_SHARE, notInFile, scopeOf } from './fileScope.ts'
 import { changeList, changesText, dropParentGaps, figureTitle } from './pageSays.ts'
 import { runAlerts } from './defects.ts'
-import { AXIOM } from './platform.ts'
+import { AXIOM, cytoSnp12 } from './platform.ts'
 
 // A line cut before its genotype column is not a marker; a whole line, and one whose genotype is
 // written empty, are.
@@ -105,5 +105,9 @@ assert.equal(parentNotice('mother', [], 0), null)
   const t = figureTitle({ word: 'FATHER + SECOND PARENT', line: 'x', decided: true } as never, l, { noParent: false } as never)
   assert.equal(t, "The father's copy and a second parent's copy are present on chromosomes 1 to 10. No gain or loss was found on chromosomes 1 to 22.")
 }
+
+// A chip with no counts says on every file that completeness is not checked.
+assert.deepEqual(fileReadOf(cut, 0, undefined, null), { fileNotices: [UNCHECKED] })
+assert.equal(cytoSnp12(new Map()).CHROM_MARKERS, null)
 
 console.log('fileScope.check.ts: a half line is no marker; a cut file names what it holds and what is missing; an undetermined assembly is said; one file twice is one array; a cut parent file is said and not read')

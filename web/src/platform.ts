@@ -422,7 +422,8 @@ const CYTOSNP12_FIELDS: ChipProfile = {
     ...b, minHet: STAGE_RUNGS[i], ...(b.stage === 'blastomere' ? { dropout: CYTOSNP12_MEASURED.DEFAULT_DROPOUT } : {}),
   })) as unknown as ChipProfile['STAGE_BOUNDS'],
   NAME: CYTOSNP12_NAME,
-  // Not counted on this chip: only lines not read are reported on its files (fileScope.ts).
+  // Not counted on this chip: its counts need its marker map, which the tool does not ship, so every
+  // file of it says completeness is not checked (fileScope.UNCHECKED).
   CHROM_MARKERS: null,
   NOT_VALIDATED: [
     ...Object.keys(AXIOM_FIELDS).filter((k) => !(k in CYTOSNP12_MEASURED)

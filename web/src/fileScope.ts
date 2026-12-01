@@ -101,6 +101,10 @@ export function assemblyNotice(b: BuildCall): { key: string; headline: string; b
   return { key: 'assembly', headline: 'Assembly undetermined.', body: `${fit}, so they are read as the file gives them and placed against GRCh37.` }
 }
 
+/** Said on every file of a chip whose per-chromosome counts the tool does not carry. */
+export const UNCHECKED = { key: 'file-unchecked', headline: 'Completeness not checked.',
+  body: 'The tool carries no per-chromosome marker counts for this chip, so whether this file holds every chromosome is not checked on it.' }
+
 /** The result fields for one sample's file: none on a whole file, so a whole file's result is unchanged. */
 export function fileReadOf(
   byChrom: ReadonlyMap<string, { markers: number }>, unread: number, build?: BuildCall,
@@ -108,7 +112,7 @@ export function fileReadOf(
 ): { fileScope?: string; fileNotices?: { key: string; headline: string; body: string }[] } {
   const notIn = notInFile(byChrom, chip)
   const scope = scopeOf(notIn)
-  const notices = [incompleteNotice(notIn, unread), build ? assemblyNotice(build) : null].filter((n) => n !== null)
+  const notices = [incompleteNotice(notIn, unread), chip ? null : UNCHECKED, build ? assemblyNotice(build) : null].filter((n) => n !== null)
   return { ...(scope ? { fileScope: scope } : {}), ...(notices.length ? { fileNotices: notices } : {}) }
 }
 
