@@ -159,6 +159,9 @@ const num = (s: string | undefined): number | null => {
 
 export function parseRow(line: string, map: ColumnMap): ProbeRow | null {
   const f = line.split(typeof map.__delim === 'string' ? map.__delim : '\t')
+  // A line that stops before a required column (a file cut mid-line) is not a marker: its missing
+  // genotype would otherwise read as a no-call. The caller counts it as a line not read.
+  if (REQUIRED.some((k) => (map[k] as number) >= f.length)) return null
   const pos = num(at(f, map, 'position'))
   const id = (at(f, map, 'probeset_id') ?? '').trim()
   if (!id || pos === null) return null

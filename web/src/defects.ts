@@ -559,8 +559,10 @@ export function runAlerts(r: {
     agrees: boolean; ploidyConflict: boolean; notice: string
     declared?: string; inferred: { stage: string }
   }
+  fileNotices?: { key: string; headline: string; body: string }[]
 }): { key: string; headline: string; body: string }[] {
-  const out: { key: string; headline: string; body: string }[] = []
+  // The file itself first: what it does not hold bounds everything read from it. See fileScope.ts.
+  const out: { key: string; headline: string; body: string }[] = [...r.fileNotices ?? []]
   // NO RELATIONSHIP ALERT, AND THE MEASUREMENT IS WHY. An earlier version raised one whenever the
   // loaded array read `unrelated` against the sample. On amplified material that fires on CORRECT
   // runs: a real blastomere against its genetically confirmed father reads 0.0276 opposite

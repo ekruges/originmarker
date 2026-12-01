@@ -290,6 +290,14 @@ const AXIOM_FIELDS = {
   ID_PREFIX: 'AX-',
   MARKERS_MIN: 820_000,
   MARKERS_MAX: 826_500,
+  /** Markers the chip carries on each chromosome, counted on the public Axiom exports (GSE148488
+   *  and GSE186407 give the same counts, 825,656 in all). A file holding under fileScope's share
+   *  of a chromosome's count does not hold that chromosome. Null where a chip's are not counted. */
+  CHROM_MARKERS: {
+    1: 65_268, 2: 63_023, 3: 53_343, 4: 48_456, 5: 46_379, 6: 55_854, 7: 43_893, 8: 39_317,
+    9: 35_070, 10: 38_991, 11: 41_929, 12: 38_239, 13: 26_855, 14: 26_553, 15: 25_118, 16: 29_821,
+    17: 30_006, 18: 22_314, 19: 28_299, 20: 20_229, 21: 11_655, 22: 13_294, X: 20_938, Y: 812,
+  } as Readonly<Record<string, number>> | null,
   VENDOR_CALL_RATE: 0.97,
   HET_RATE_MIN: 0.02,
   HET_RATE_MAX: 0.50,
@@ -414,9 +422,11 @@ const CYTOSNP12_FIELDS: ChipProfile = {
     ...b, minHet: STAGE_RUNGS[i], ...(b.stage === 'blastomere' ? { dropout: CYTOSNP12_MEASURED.DEFAULT_DROPOUT } : {}),
   })) as unknown as ChipProfile['STAGE_BOUNDS'],
   NAME: CYTOSNP12_NAME,
+  // Not counted on this chip: only lines not read are reported on its files (fileScope.ts).
+  CHROM_MARKERS: null,
   NOT_VALIDATED: [
     ...Object.keys(AXIOM_FIELDS).filter((k) => !(k in CYTOSNP12_MEASURED)
-      && !['PANEL_ID_MAP', 'NAME', 'NOT_VALIDATED', 'FOUNDER_PANEL_PATH'].includes(k)),
+      && !['PANEL_ID_MAP', 'NAME', 'NOT_VALIDATED', 'FOUNDER_PANEL_PATH', 'CHROM_MARKERS'].includes(k)),
     // measured as the highest bulk adult, with no two-genome material to set a ceiling above it
     'MAX_DIPLOID_HET',
   ],

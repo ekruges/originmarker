@@ -949,6 +949,11 @@ export interface ParentageResult {
    * that disappeared. Populated by `scoreSample`, which holds the counts the reason quotes.
    */
   unmeasured: { chrom: string; why: string }[]
+  /** The chromosomes 1 to 22 the file holds, as the count sentences name them, where it does not
+   *  hold them all; unset on a whole file. Set by the page's reader: see fileScope.ts. */
+  fileScope?: string
+  /** What the reader says of the file itself: incomplete, lines not read, assembly undetermined. */
+  fileNotices?: { key: string; headline: string; body: string }[]
   /** Where along a chromosome the parental genome is missing, rather than whether. Populated by
    *  the caller, which is the only place marker positions are in hand; see `segments.ts`. */
   segments: Segment[]

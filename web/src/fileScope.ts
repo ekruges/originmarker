@@ -1,0 +1,82 @@
+/**
+ * What a file holds, against the chip it was read as: the chromosomes it does not hold, and the
+ * lines that could not be read as markers.
+ *
+ * A file cut short is scored on what it holds. A chromosome it does not hold is left out of the
+ * reading altogether, the count sentences name the chromosomes it does hold, and every surface
+ * (the card, the report, the changes table) says the file is incomplete and names what is missing,
+ * so no sentence, count or figure speaks of a chromosome the file does not hold as read.
+ *
+ * Self-check:  node src/fileScope.check.ts
+ */
+import { CHIP } from './platform.ts'
+
+/**
+ * A chromosome is in the file where the file holds at least this share of the markers the chip
+ * carries on it (platform CHROM_MARKERS). One share for every chromosome, written before it was
+ * run (joy-tables/dev/H-plan-item.md): an export holds every marker of a chromosome it holds and a
+ * cut one holds part, so the bar is the midpoint, as platform.KNOWN_SHARE_MIN is.
+ */
+export const IN_FILE_SHARE = 0.5
+
+const AUTOSOMES = Array.from({ length: 22 }, (_, i) => String(i + 1))
+
+/** The chip's chromosomes the file does not hold, in the chip's order. None where the chip's
+ *  counts are not known. */
+export function notInFile(
+  byChrom: ReadonlyMap<string, { markers: number }>, chip: Readonly<Record<string, number>> | null = CHIP.CHROM_MARKERS,
+): string[] {
+  if (!chip) return []
+  return Object.keys(chip).filter((c) => (byChrom.get(c)?.markers ?? 0) < IN_FILE_SHARE * chip[c])
+}
+
+/** "1 to 10", "1 to 5, 7 and 9 to 22, X and Y": autosomes as runs, then the rest by name. */
+function named(chroms: readonly string[]): string {
+  const parts: string[] = []
+  const nums = chroms.filter((c) => AUTOSOMES.includes(c)).map(Number)
+  for (let i = 0; i < nums.length; i += 1) {
+    let j = i
+    while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j += 1
+    parts.push(j > i ? `${nums[i]} to ${nums[j]}` : String(nums[i]))
+    i = j
+  }
+  parts.push(...chroms.filter((c) => !AUTOSOMES.includes(c)))
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] ?? ''
+}
+
+const chromosomes = (cs: readonly string[]): string => `chromosome${cs.length === 1 && !/ to /.test(named(cs)) ? '' : 's'} ${named(cs)}`
+
+/** The autosomes the file holds, as a count sentence names them; undefined where it holds all 22. */
+export function scopeOf(notIn: readonly string[]): string | undefined {
+  const held = AUTOSOMES.filter((c) => !notIn.includes(c))
+  if (held.length === AUTOSOMES.length) return undefined
+  return held.length ? chromosomes(held) : 'the chromosomes in this file, none of 1 to 22'
+}
+
+/** What the card, the report and the changes table say of an incomplete file; null for a whole one. */
+export function incompleteNotice(notIn: readonly string[], unread: number): { key: string; headline: string; body: string } | null {
+  const lines = unread
+    ? `${unread.toLocaleString('en-US')} line${unread === 1 ? '' : 's'} could not be read as a marker and `
+      + `${unread === 1 ? 'was' : 'were'} left out.`
+    : ''
+  if (notIn.length) {
+    return {
+      key: 'file-incomplete',
+      headline: 'THIS FILE IS INCOMPLETE.',
+      body: `It holds no markers, or fewer than half of those the chip carries, on ${chromosomes(notIn)}, `
+        + `so nothing here is said about ${notIn.length === 1 ? 'it' : 'them'}.${lines ? ` ${lines}` : ''}`,
+    }
+  }
+  return lines ? { key: 'file-lines', headline: 'THIS FILE IS INCOMPLETE.', body: lines } : null
+}
+
+/** The result fields for one sample's file: none on a whole file, so a whole file's result is unchanged. */
+export function fileReadOf(
+  byChrom: ReadonlyMap<string, { markers: number }>, unread: number,
+  chip: Readonly<Record<string, number>> | null = CHIP.CHROM_MARKERS,
+): { fileScope?: string; fileNotices?: { key: string; headline: string; body: string }[] } {
+  const notIn = notInFile(byChrom, chip)
+  const scope = scopeOf(notIn)
+  const notice = incompleteNotice(notIn, unread)
+  return { ...(scope ? { fileScope: scope } : {}), ...(notice ? { fileNotices: [notice] } : {}) }
+}

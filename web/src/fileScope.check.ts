@@ -1,0 +1,51 @@
+// Self-check for a file cut short. Run: node src/fileScope.check.ts
+// A file that stopped in chr11 printed "No gain or loss found on chromosomes 1 to 22" and "Both
+// parents' copies are present on every chromosome", and its half last line was read as a marker.
+import assert from 'node:assert/strict'
+import { headerMap, parseRow } from './ingest.ts'
+import { fileReadOf, incompleteNotice, IN_FILE_SHARE, notInFile, scopeOf } from './fileScope.ts'
+import { changeList, changesText } from './pageSays.ts'
+import { runAlerts } from './defects.ts'
+import { AXIOM } from './platform.ts'
+
+// A line cut before its genotype column is not a marker; a whole line, and one whose genotype is
+// written empty, are.
+const m = headerMap('probeset_id,copy_number,chr,position,probe_classification,baf,genotype,normalized_intensity')!
+assert.equal(parseRow('AX-16477530,2.0,11,0.8', m), null, 'a half line is not a marker')
+assert.ok(parseRow('AX-1,2.0,11,1000,Other,0.5,1,0.1', m), 'a whole line is')
+assert.equal(parseRow('AX-1,2.0,11,1000,Other,0.5,,0.1', m)?.genotype, 'NC', 'an empty genotype is a no-call')
+
+// Which chromosomes a file holds, against a made-up chip of 100 markers a chromosome.
+const chip = Object.fromEntries([...Array.from({ length: 22 }, (_, i) => String(i + 1)), 'X', 'Y'].map((c) => [c, 100]))
+const held = (n: number, part: number) => new Map(Object.keys(chip).map((c, i) => [c, { markers: i < n ? 100 : i === n ? part : 0 }]))
+const cut = held(10, 8) // stops early in chromosome 11
+assert.deepEqual(notInFile(cut, chip), ['11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', 'X', 'Y'])
+assert.deepEqual(notInFile(held(10, 100 * IN_FILE_SHARE), chip).slice(0, 1), ['12'], 'half the chip\'s markers is held')
+assert.deepEqual(notInFile(held(24, 0), chip), [], 'a whole file holds every chromosome')
+assert.deepEqual(notInFile(cut, null), [], 'a chip with no counts names none')
+assert.equal(Object.values(AXIOM.CHROM_MARKERS!).reduce((a, b) => a + b, 0), 825_656, 'the Axiom counts are the whole chip')
+
+assert.equal(scopeOf(notInFile(cut, chip)), 'chromosomes 1 to 10')
+assert.equal(scopeOf(['5', 'X']), 'chromosomes 1 to 4 and 6 to 22')
+assert.equal(scopeOf(['X', 'Y']), undefined, 'all 22 held: the sentence is unchanged')
+
+// The count sentence names only what the file holds.
+const l = { ...changeList([], 'none'), scope: scopeOf(notInFile(cut, chip)) }
+assert.equal(changesText(l), 'No gain or loss found on chromosomes 1 to 10.')
+assert.equal(changesText(changeList([], 'none')), 'No gain or loss found on chromosomes 1 to 22.', 'a whole file reads as before')
+
+// The file says it is incomplete and names what is missing, and the lines it could not read.
+const n = incompleteNotice(notInFile(cut, chip), 1)!
+assert.equal(n.headline, 'THIS FILE IS INCOMPLETE.')
+assert.equal(n.body, 'It holds no markers, or fewer than half of those the chip carries, on chromosomes 11 to 22, X and Y, '
+  + 'so nothing here is said about them. 1 line could not be read as a marker and was left out.')
+assert.equal(incompleteNotice([], 2)!.body, '2 lines could not be read as a marker and were left out.')
+assert.equal(incompleteNotice([], 0), null)
+
+// A whole file adds nothing to its result; a cut one carries both, and the card's alerts lead with it.
+assert.deepEqual(fileReadOf(held(24, 0), 0, chip), {})
+const read = fileReadOf(cut, 1, chip)
+assert.equal(read.fileScope, 'chromosomes 1 to 10')
+assert.deepEqual(runAlerts(read).map((a) => a.headline), ['THIS FILE IS INCOMPLETE.'])
+
+console.log('fileScope.check.ts: a half line is no marker; a cut file names what it holds and what is missing')
