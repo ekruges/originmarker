@@ -208,8 +208,8 @@ function byIntensity(input: SexChromosomeInput): SexChromosomeCall {
         : o.xShift < 0 ? `${level}, under them by more than a copy step, which in one genome is no X`
           : `${level}, over them by more than a copy step, which is more than one X in one genome`
     const y = yClause(o.yBearing, o.yCall)
-    return none(`${o.material.why}, so one sex chromosome is its normal complement and says `
-      + `nothing of a sex. ${x}; ${y}`)
+    return none(`${o.material.why}, and in one genome one sex chromosome is the normal complement and `
+      + `says nothing of a sex. ${x}; ${y}`)
   }
   if (!o.diploid) {
     return none(o.material?.why ?? 'this material is not expected to carry two of each chromosome, '

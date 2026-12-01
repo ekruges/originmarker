@@ -750,6 +750,7 @@ assert.equal(reportOf({ refusals: [{ claim: 'sample', gate: 'integrity.disturbed
     'most autosomes are not in one copy state',
     'No lost parent is reported on it',
     'staged haploid: one genome',
+    'so one sex chromosome is its normal complement',
   ]) assert.ok(!text.includes(old), `still printed: ${old}`)
   for (const now of ['divided score reached', "That test asks whether an extra copy is the parent's other homologue",
     'This table is the dosage channel alone']) assert.ok(text.includes(now), `not printed: ${now}`)
