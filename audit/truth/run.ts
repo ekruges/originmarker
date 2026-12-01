@@ -313,7 +313,7 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
       }
       if (DUMP) {
         const series = { ...plotSeries.plotData(acc as never, { loaded: pat.absent ? null : { role: role === 'maternal' ? 'maternal' : 'paternal', gt: pat.gt },
-          second: mat?.gt ?? null }), seen: pageSays.notReportable(res) }
+          second: res.parentWithheld ? null : mat?.gt ?? null }), seen: pageSays.notReportable(res) }
         appendFileSync(`${DUMP}/dump-${tag}-${lineOf.get(`${id}|${tag}`) ?? 0}.json.gz`, gzipSync(JSON.stringify({ line: lineOf.get(`${id}|${tag}`) ?? 0,
           tag, others: run.length, res, maternal: maternal ?? null, paired: paired ?? null, series, profile, tool: TOOL }, enc)))
       }

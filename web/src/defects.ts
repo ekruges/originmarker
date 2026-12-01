@@ -121,6 +121,9 @@ export interface Defect {
    */
   step?: 'whole-alleles' | 'whole-intensity' | 'imbalance' | 'run' | 'allele-scan' | 'window'
     | 'intensity' | 'finding' | 'sex'
+  /** The run withholds every parent (ParentageResult.parentWithheld): the row names none, and a whole
+   *  call from the alleles is still the call it is. */
+  parentWithheld?: boolean
   /** A sex-chromosome row's own words (sexChromosome.sexRow): what the reading says the cell holds. */
   sexSays?: string
   /** A whole loss whose calls are at noise (parentage.ChromResult.noSignal): its words are NO_SIGNAL_SAYS. */

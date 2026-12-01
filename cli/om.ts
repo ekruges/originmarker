@@ -380,10 +380,12 @@ interface OriginRow {
  * channel's answer for that interval stands.
  */
 function originRows(
-  result: { dosageCalls?: unknown[], oneParent?: unknown[], chroms?: unknown[] },
+  result: { dosageCalls?: unknown[], oneParent?: unknown[], chroms?: unknown[], parentWithheld?: string },
   role: 'paternal' | 'maternal',
 ): OriginRow[] {
   const byWhere = new Map<string, OriginRow>()
+  // The run's one decision to withhold every parent: see ParentageResult.parentWithheld.
+  const withheld = result.parentWithheld
   for (const c of (result.dosageCalls ?? [])) {
     const d = c as {
       where: string, verdict: string, band?: string, confidence?: number, markers?: number,
@@ -425,9 +427,9 @@ function originRows(
     if (ag && (ag.verdict === 'gain' || ag.verdict === 'imbalance') && !c.lostParent) {
       byWhere.set(`chr${c.chrom} gain`, {
         locus: `chr${c.chrom}`, kind: 'whole chromosome', channel: 'alleles',
-        origin: ag.verdict === 'gain' ? ag.parent ?? null : null,
+        origin: ag.verdict === 'gain' && !withheld ? ag.parent ?? null : null,
         verdict: ag.verdict === 'gain' ? 'extra-copy' : 'imbalance',
-        markers: ag.informative, why: ag.why,
+        markers: ag.informative, why: withheld ?? ag.why,
       })
     }
     if (!c.contribution || (!c.lostParent && !c.mixed)) continue
@@ -438,9 +440,9 @@ function originRows(
       + `father's alone and ${(mother * 100).toFixed(1)}% the mother's alone`
     byWhere.set(`chr${c.chrom} alleles`, {
       locus: `chr${c.chrom}`, kind: 'whole chromosome', channel: 'alleles',
-      origin: c.lostParent ?? null, verdict: c.lostParent ? 'parent-absent' : 'mixed',
+      origin: withheld ? null : c.lostParent ?? null, verdict: c.lostParent ? 'parent-absent' : 'mixed',
       markers: k.informative,
-      why: c.lostParent
+      why: withheld ? withheld : c.lostParent
         ? `the ${c.lostParent} copy is absent: ${counts}. Whether one copy remains or two is for `
           + 'the intensity.'
         : `mixed signal, not called: ${counts}. Between the boundaries with one parent dominant.`,

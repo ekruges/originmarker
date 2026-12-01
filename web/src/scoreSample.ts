@@ -1453,8 +1453,12 @@ export async function scoreSample(input: {
     ? `the array loaded as the ${sexConflict.declared} parent is not the sex that slot requires.`
     : neitherParent ? 'neither loaded parental array carries its genome into this sample.' : ''
   const parentSlotWrong = !!withholdReason
+  /** The per-row sentence, on the result so every row built later reads this one decision. */
+  const withheldSays = `no parent is named on this run: ${shortWithholdReason} See the notice on this `
+    + 'sample for what to do.'
   if (parentSlotWrong) {
     log('WARN', `NO PARENT IS NAMED ON THIS RUN: ${withholdReason}`)
+    result.parentWithheld = withheldSays
   }
   /**
    * Strip the parent off a dosage row when the parental slot is wrong.
@@ -1475,8 +1479,7 @@ export async function scoreSample(input: {
       // SHORT, because the full reason is on the run's own alert and this string is repeated on
       // every row. Printing a seven-hundred-character paragraph beside each event buried the
       // measurement it was supposed to qualify.
-      why: `no parent is named on this run: ${shortWithholdReason} See the notice on this sample `
-        + `for what to do. The measurement itself stands: ${call.why}`,
+      why: `${withheldSays} The measurement itself stands: ${call.why}`,
     }
     : call)
   // Segments, after the per-chromosome verdicts, because a chromosome whose calls are not

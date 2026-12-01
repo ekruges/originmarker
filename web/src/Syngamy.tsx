@@ -723,7 +723,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
         const pn = [...gp?.notIn ?? [], ...gm?.notIn ?? []]
         if (pn.length) result.parentScope = scopeOf([...notIn, ...pn]) ?? 'chromosomes 1 to 22'
         const series = { ...plotData(acc, {
-          loaded: pat.absent ? null : { role: soloRole, gt: pat.gt }, second: mat?.gt ?? null,
+          loaded: pat.absent ? null : { role: soloRole, gt: pat.gt }, second: result.parentWithheld ? null : mat?.gt ?? null,
         }), seen: notReportable(result) }
         // The 5 Mb window medians, kept because the sister reading in the post-pass needs this
         // cell's intensity after every cell's calls are known, and `acc` does not outlive this pass.

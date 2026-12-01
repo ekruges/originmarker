@@ -215,7 +215,7 @@ export function kindOf(d: Defect, setup: Setup): CallKind {
   if (d.step === 'imbalance') return 'imbalance'
   if (d.step === 'finding') return 'finding'
   if (d.kind === 'copy-gain' && named(d)) return 'gain-parent'
-  if (d.step === 'whole-alleles') return named(d) ? 'whole' : 'intensity'
+  if (d.step === 'whole-alleles') return named(d) || d.parentWithheld ? 'whole' : 'intensity'
   if (d.step === 'allele-scan') return 'allele-scan'
   if (d.step === 'run') {
     if (!named(d)) return 'unnamed'
@@ -792,12 +792,13 @@ export function chromCells(
 }
 
 /** The change and whose-copy cells of the report's aneuploidy table. */
-export function aneuploidyCells(seen: boolean, c: ChromState): [string, string] {
+export function aneuploidyCells(seen: boolean, c: ChromState, withheld?: string): [string, string] {
   if (!seen && c.aneuploidy === 'loss' && c.noSignal) return ['NO DNA SIGNAL', NO_SIGNAL_SAYS]
   const change = c.aneuploidy?.toUpperCase() ?? (c.mixed ? 'MIXED'
     : c.lostParent ? 'PARENT ABSENT'
       : c.alleleGain?.verdict === 'gain' ? 'GAIN (ALLELES)' : 'IMBALANCE')
-  const whose = c.mixed ? 'not called: between the boundaries, one parent dominant'
+  const whose = withheld ? 'not named: no parent is named on this run, see the notice on this sample'
+    : c.mixed ? 'not called: between the boundaries, one parent dominant'
     : !c.lostParent && !c.aneuploidy && c.alleleGain?.verdict === 'gain'
       ? `${c.alleleGain.parent} supplied the extra copy, from the alleles`
       : !c.lostParent && !c.aneuploidy && c.alleleGain?.verdict === 'imbalance'
@@ -1241,7 +1242,10 @@ export function defectsForResult(r: ParentageResult): Defect[] {
     const gainConflict = !!(gainParent && c.aneuploidy === 'gain' && dosageParent
       && dosageParent !== gainParent)
     const conflict = !!(named && letters && named !== letters)
-    const origin = conflict || c.mixed || gainConflict
+    // A RUN THAT WITHHOLDS ITS PARENTS WITHHOLDS THEM HERE TOO: the decision is scoreSample's, and
+    // these rows read the allele fields, which it leaves in place because the events stand.
+    const withheld = r.parentWithheld
+    const origin = withheld ? 'unclear' : conflict || c.mixed || gainConflict
       || (ag?.verdict === 'imbalance' && !c.aneuploidy && !c.lostParent) ? 'unclear'
       : gainParent && !letters ? gainParent
       : named ?? letters
@@ -1305,6 +1309,7 @@ export function defectsForResult(r: ParentageResult): Defect[] {
             : 'parental-absence',
       locus: `chr${c.chrom}`,
       noSignal: c.aneuploidy === 'loss' && c.noSignal ? true : undefined,
+      ...(withheld ? { parentWithheld: true } : {}),
       origin,
       band: gainParent && !named ? 'C' : named ? mendel?.band : scored?.band,
       confidence: named ? mendel?.posterior : gainParent ? undefined : scored?.confidence,
@@ -1313,7 +1318,10 @@ export function defectsForResult(r: ParentageResult): Defect[] {
       step: !c.aneuploidy && !c.lostParent && !gainParent ? 'imbalance'
         : c.lostParent || named || gainParent ? 'whole-alleles' : 'whole-intensity',
       why: (c.aneuploidy === 'loss' && c.noSignal ? `${NO_SIGNAL_SAYS[0].toUpperCase()}${NO_SIGNAL_SAYS.slice(1)}. It ` : '')
-        + (!c.aneuploidy && !c.lostParent && !c.mixed && ag
+        + (withheld
+          ? `calls at ${c.callFraction.toFixed(2)}x the genome rate with intensity `
+            + `${c.lrrShift > 0 ? '+' : ''}${c.lrrShift.toFixed(2)} log2 from the rest. ${cap(withheld)}`
+          : (!c.aneuploidy && !c.lostParent && !c.mixed && ag
         ? `${ag.why[0].toUpperCase()}${ag.why.slice(1)}.`
         : c.aneuploidy
         ? `calls at ${c.callFraction.toFixed(2)}x the genome rate with intensity `
@@ -1330,7 +1338,7 @@ export function defectsForResult(r: ParentageResult): Defect[] {
         + `${named ? ` ${mendel?.why}` : ''}`
         // With no parent loaded the row says once, as a sentence, that no parent is read.
         + (r.noParent ? ' No parental array was loaded, so no parent is named.'
-          : scored?.why && !named && !letters && !gainParent ? ` ${cap(scored.why)}` : ''),
+          : scored?.why && !named && !letters && !gainParent ? ` ${cap(scored.why)}` : '')),
     } as never
   })
 

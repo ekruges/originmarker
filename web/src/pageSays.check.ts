@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import {
   callTitle, changeList, changesText, COUNTED, defectsForResult, disturbedText, figureTitle, headlineOf, kindOf, MEASURED, pairText, pdfCells, readAgainst, rowLine,
   saidOf, spanMb, whereText, whoseText, WORD, type HeadInput,
-  NO_SIGNAL_SAYS, partGainsUnreadSays, reportOf, chromCells,
+  NO_SIGNAL_SAYS, partGainsUnreadSays, reportOf, chromCells, aneuploidyCells,
 } from './pageSays.ts'
 import { headline as defectHeadline } from './defects.ts'
 import { syngamyTable, tableSampleOf } from './syngamyTable.ts'
@@ -383,6 +383,28 @@ const cellA: Defect[] = [
     const two = defectsForResult(result(role, true)).find((d) => d.chrom === '6')!
     assert.ok(two.why.includes('Of 26,930 markers where the parents are opposite homozygotes'), two.why)
   }
+}
+
+// ---------------------------------------------------------------- R0: a withheld run names no parent
+// Where the run withholds its parents (scoreSample sets parentWithheld), the whole-chromosome rows
+// read from the alleles name nobody either, in the row, its reason and the report's table.
+{
+  const result = (withheld?: string) => ({
+    role: 'paternal', twoParents: true, segments: [], gains: [], losses: [], oneParent: [], dosageCalls: [], findings: [],
+    ...(withheld ? { parentWithheld: withheld } : {}),
+    chroms: [{ chrom: '1', aneuploidy: undefined, lostParent: 'paternal', callFraction: 1.02, lrrShift: 0,
+      contribution: { informative: 2164, fraction: 0.109, onlyA: 0.012, onlyB: 0.878 } }],
+  }) as never
+  const named = defectsForResult(result()).find((d) => d.chrom === '1')!
+  assert.equal(named.origin, 'paternal', 'with no withhold the alleles name the parent')
+  const said = 'no parent is named on this run: the array loaded as the paternal parent is not the sex that slot requires. See the notice on this sample for what to do.'
+  const row = defectsForResult(result(said)).find((d) => d.chrom === '1')!
+  assert.equal(row.origin, 'unclear', 'a withheld run names no parent on a whole-chromosome row')
+  assert.ok(!/father|mother|paternal copy|maternal copy/i.test(row.why), row.why)
+  assert.ok(row.why.includes('No parent is named on this run'), row.why)
+  assert.equal(kindOf(row, 'two'), 'whole', 'the event is still counted as the whole call it is')
+  const c = (result(said) as { chroms: never[] }).chroms[0]
+  assert.ok(!/paternal|maternal/.test(aneuploidyCells(false, c, said)[1]), aneuploidyCells(false, c, said)[1])
 }
 
 // ---------------------------------------------------------------- P3: the table is the results file

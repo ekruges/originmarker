@@ -1053,6 +1053,12 @@ export interface ParentageResult {
   parentGenomeNotices?: { headline: string; body: string }[]
   /** No parental array was loaded: no chromosome is given a parent on this result. */
   noParent?: boolean
+  /**
+   * Set where the run withholds every parent (a parental slot holding the wrong sex, or neither
+   * loaded array carrying its genome here): the sentence each row says instead of a parent. Every
+   * row, download and report line reads this one decision, made once in scoreSample.
+   */
+  parentWithheld?: string
   /** The autosomes that share this array's commonest copy state, which copy number is read against. */
   copyReference?: string[]
   /**

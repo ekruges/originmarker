@@ -773,7 +773,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
           { head: 'Call rate', w: 62, right: true }, { head: 'Intensity', w: 62, right: true },
           { head: 'Whose copy', w: 156 }],
         aneu.map((c) => {
-          const [change, whose] = aneuploidyCells(seen, c)
+          const [change, whose] = aneuploidyCells(seen, c, r.parentWithheld)
           return [`chr${c.chrom}`, { v: change, colour: seen ? GREY : WARN },
             `${c.callFraction.toFixed(2)}x`, `${c.lrrShift > 0 ? '+' : ''}${c.lrrShift.toFixed(2)} log2`, whose]
         }),
