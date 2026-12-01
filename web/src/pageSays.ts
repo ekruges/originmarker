@@ -1068,8 +1068,19 @@ export function readAgainst(
   return `vs ${r.role === 'maternal' ? oocyteName : donorName}`
 }
 
-/** The sex-chromosome line the page and the PDF print: the constitution and its reason. */
-export const sexLine = (sc: SexChromosomeCall, m?: SexMaterial): string => sexLineOf(sc, m)
+/**
+ * The sex-chromosome line the page and the PDF print: the constitution and its reason. A piece of X
+ * is said as a piece. The number of Y is not read: on the open male cells of the gate lists a Y
+ * stays inside half the copy step (0.29 log2) of their median in 92%, under the 95% a count needs,
+ * so a line with a Y says so and never implies one.
+ */
+export const sexLine = (sc: SexChromosomeCall, m?: SexMaterial): string => {
+  const p = sc.xPiece
+  const piece = p ? ` The ${p.arm} arm of chrX alone sits ${p.shift.toFixed(2)} log2 from the autosomes, past `
+    + `the copy step, and the ${p.arm === 'p' ? 'q' : 'p'} arm ${p.other.toFixed(2)}: a ${p.dir} of a piece of `
+    + 'X, not of the whole X.' : ''
+  return `${sexLineOf(sc, m)}${piece}${sc.yBearing === true ? ' The number of Y is not read.' : ''}`
+}
 
 /** One line per row, the same text on the card, in the PDF and in the check. */
 export function rowLine(g: ChangeRow): string {

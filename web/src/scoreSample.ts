@@ -47,7 +47,7 @@ import { callDosageOrigin, materialOf, originUnreachable } from './dosageOrigin.
 import { uniparentalOrigin } from './uniparentalOrigin.ts'
 import { accumulateSex, emptySex, sexCall, type SexCall, type SexTally } from './sexing.ts'
 import type { InferredBanner } from './inferredArray.ts'
-import { callSexChromosomes } from './sexChromosome.ts'
+import { callSexChromosomes, xAgainstUnchanged } from './sexChromosome.ts'
 import { sexMaterial } from './sexMaterial.ts'
 import { CHIP, NOT_VALIDATED_TEXT, PROVEN_CHIP_GENOTYPES_Y } from './platform.ts'
 import { reconcileParentSex } from './parentSanity.ts'
@@ -1573,8 +1573,8 @@ export async function scoreSample(input: {
   })
   if (pat.absent) result.sexMaterial = material
   result.sexChromosome = callSexChromosomes({
-    xShift: xChrom?.lrrShift ?? NaN,
-    xZ: xChrom && Number.isFinite(xChrom.lrrZ) ? xChrom.lrrZ : undefined,
+    ...xAgainstUnchanged({ chroms: result.chroms, copyNull: result.copyNull, haploid: material.haploid,
+      x: xChrom, xArm: profile.build?.build === 'GRCh37' ? acc.sex.xArm : undefined }),
     y: acc.sex,
     bulk: bulkMaterial,
     diploid: material.diploid,
