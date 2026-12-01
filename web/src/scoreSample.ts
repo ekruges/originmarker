@@ -204,10 +204,17 @@ export const finishParent = (
     // Whether this array is in a state to say anything about its panel: see PANEL_ANCHOR_CALL_RATE.
     callRate: acc.markers ? acc.called / acc.markers : NaN,
     build,
-    sex: sexCall(acc.sex),
+    // A rebuilt file holds no Y: its sex is the one its products read, recorded when it was built.
+    sex: inferred ? rebuiltSexCall(inferred.sex) : sexCall(acc.sex),
     ...(inferred ? { inferred } : {}),
   }
 }
+
+/** A rebuilt parent's sex, from the line its file records: male, female, or not read. */
+const rebuiltSexCall = (line: string | undefined): SexCall => ({
+  yBearing: /^male\b/.test(line ?? '') ? true : /^female\b/.test(line ?? '') ? false : null,
+  callRatio: NaN, lrrShift: NaN, rebuilt: line ?? '',
+})
 
 /**
  * Why a file is refused in a parental role, or '' where it may stand there.

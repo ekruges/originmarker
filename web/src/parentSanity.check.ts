@@ -110,5 +110,22 @@ const SILENT: SexCall = { yBearing: null, callRatio: NaN, lrrShift: NaN }
   }
 }
 
+// --- 4. A REBUILT PARENT IS HELD TO THE SAME RULE, BY THE SEX ITS FILE RECORDS -----------------
+{
+  const rebuilt = (line: string, y: boolean | null): SexCall => ({ yBearing: y, callRatio: NaN, lrrShift: NaN, rebuilt: line })
+  const woman = rebuilt('female: two X among the products', false)
+  const man = rebuilt('male: one X among the products', true)
+  assert.equal(reconcileParentSex('paternal', woman).conflict, 'paternal-array-has-no-y',
+    "a mother rebuilt from her pronuclei is refused in the father's slot")
+  assert.ok(/REBUILT FROM A WOMAN'S CELLS\. No parent is named/.test(reconcileParentSex('paternal', woman).headline))
+  assert.equal(reconcileParentSex('maternal', man).conflict, 'maternal-array-has-y')
+  assert.equal(reconcileParentSex('paternal', man).conflict, undefined)
+  assert.equal(reconcileParentSex('maternal', woman).conflict, undefined)
+  const none = reconcileParentSex('paternal', rebuilt('', null))
+  assert.equal(none.conflict, undefined)
+  assert.ok(/not recorded/.test(none.headline) && /records no sex/.test(none.why),
+    'a rebuilt file with no recorded sex says so, never that the check passed or the panel could not answer')
+}
+
 console.log('parentSanity.check.ts: an egg donor in the paternal slot is a conflict, a panel that '
   + 'cannot answer is not, and a conflict says what it costs and what survives it')

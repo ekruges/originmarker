@@ -34,6 +34,8 @@ export interface InferredArrayInput {
   hRetained: number
   /** 'paternal', 'maternal', or '' when the products did not say which parent this is. */
   side: string
+  /** The parent's sex as its products read it (`rebuiltSex`). Absent means none is recorded. */
+  sex?: string
   reportId: string
   generatedAt: string
   build: string | null
@@ -65,6 +67,8 @@ export interface InferredBanner {
   mMin?: number
   /** 'paternal', 'maternal', or '' when the products did not establish which. */
   side: string
+  /** The sex line the file records (`rebuiltSex`), or undefined where it records none. */
+  sex?: string
 }
 
 /** One '# label   value' banner line, by label prefix. Tolerates the run of spaces the writer
@@ -106,7 +110,50 @@ export function parseInferredBanner(head: string): InferredBanner | null {
     products: n ? Number(n[1]) : NaN,
     mMin: Number(/^([0-9]+)/.exec(bannerField(head, 'min products / marker') ?? '')?.[1] ?? NaN),
     side: bannerField(head, 'side') ?? '',
+    ...(bannerField(head, 'sex ') !== null ? { sex: bannerField(head, 'sex ')! } : {}),
   }
+}
+
+/** Fewer chromosome X markers called homozygous in two products than this, summed over the pairs,
+ *  and the copies of X are not counted. The floor `om reconstruct` already sets for a pair. */
+export const REBUILT_SEX_MIN_MARKERS = 1_000
+
+/**
+ * The sex of the parent a set of haploid products came from, read off the products themselves.
+ *
+ * A woman has two X chromosomes and her products carry either, so two of them disagree on X about
+ * as often as on the autosomes. A man has one X: every X-bearing product of his carries the same
+ * one, so they disagree on X only by error, and a Y-bearing product has no X to compare. The
+ * reading is the products' disagreement on X over their disagreement on the autosomes, which is 1
+ * for two X and 0 for one; under half is one X. Not established where the X markers are too few,
+ * as with a set of Y-bearing products alone.
+ */
+export function rebuiltSex(products: readonly { auto: ReadonlyMap<string, string>; x: ReadonlyMap<string, string> }[]): string {
+  const hom = (g: string | undefined): boolean => g === 'AA' || g === 'BB'
+  const count = (key: 'auto' | 'x') => {
+    let n = 0
+    let differ = 0
+    for (let i = 0; i < products.length; i += 1) {
+      for (let j = i + 1; j < products.length; j += 1) {
+        const b = products[j][key]
+        for (const [id, g] of products[i][key]) {
+          const h = b.get(id)
+          if (!hom(g) || !hom(h)) continue
+          n += 1
+          if (g !== h) differ += 1
+        }
+      }
+    }
+    return { n, rate: n ? differ / n : NaN }
+  }
+  const x = count('x')
+  const a = count('auto')
+  if (x.n < REBUILT_SEX_MIN_MARKERS || !(a.rate > 0)) {
+    return `not established: the products share ${x.n} chromosome X markers called homozygous, too few to count its copies`
+  }
+  const says = `the products differ at ${(x.rate * 100).toFixed(2)}% of chromosome X markers against `
+    + `${(a.rate * 100).toFixed(2)}% of autosomal ones`
+  return x.rate / a.rate < 0.5 ? `male: one X among the products, ${says}` : `female: two X among the products, ${says}`
 }
 
 /** How much of a file has to be read to answer. The banner is the first thing written, so this
@@ -134,6 +181,7 @@ export function inferredArrayText(i: InferredArrayInput): string {
       (i.contamination * 100).toFixed(2)}% of markers.`,
     '#',
     `# side                  ${i.side || 'not established'}`,
+    ...(i.sex === undefined ? [] : [`# sex                   ${i.sex}`]),
     `# products              ${i.products.length} (${i.products.join(', ')})`,
     `# markers               ${i.genotype.size}`,
     `# min products / marker ${i.mMin}`,

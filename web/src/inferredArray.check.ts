@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import {
   INFERRED_MARK, MARK_BYTES, inferredMark, isInferredFile, inferredArrayText,
+  parseInferredBanner, rebuiltSex,
 } from './inferredArray.ts'
 import { headerMap, parseRow } from './ingest.ts'
 import type { AB } from './informativity.ts'
@@ -114,6 +115,31 @@ const text = inferredArrayText({
     'and a mark past that window is honestly reported as not found rather than half-searched')
 
   assert.equal(await isInferredFile(new File([], 'empty.probes')), false, 'an empty file is not one')
+}
+
+// --- a rebuilt parent records the sex its products read ------------------------------------------
+// Made-up haploid products: a woman's carry either of her two X, so they differ on X as often as on
+// the autosomes; a man's X-bearing products all carry his one X.
+{
+  const product = (seed: number, xFromTwo: boolean) => {
+    const auto = new Map<string, string>()
+    const x = new Map<string, string>()
+    for (let i = 0; i < 4000; i += 1) auto.set(`a${i}`, ((i * 7 + seed * 13) % 10) < 2 ? 'BB' : 'AA')
+    for (let i = 0; i < 1500; i += 1) x.set(`x${i}`, xFromTwo && ((i * 7 + seed * 13) % 10) < 2 ? 'BB' : 'AA')
+    return { auto, x }
+  }
+  const woman = [1, 2, 3, 4, 5].map((k) => product(k, true))
+  const man = [1, 2, 3, 4, 5].map((k) => product(k, false))
+  assert.ok(rebuiltSex(woman).startsWith('female: two X'), rebuiltSex(woman))
+  assert.ok(rebuiltSex(man).startsWith('male: one X'), rebuiltSex(man))
+  const yOnly = man.map((p) => ({ auto: p.auto, x: new Map<string, string>() }))
+  assert.ok(rebuiltSex(yOnly).startsWith('not established'), rebuiltSex(yOnly))
+  // Written into the file and read back; a file written without it records none.
+  const withSex = inferredArrayText({ genotype, locus: (id) => place[id] ?? null, products: ['p1'], mMin: 5,
+    contamination: 0, spuriousAbsence: 0, hRetained: 0.17, side: '', sex: rebuiltSex(woman), reportId: 'r',
+    generatedAt: '2026-08-10T00:00:00Z', build: null })
+  assert.equal(parseInferredBanner(withSex)?.sex, rebuiltSex(woman))
+  assert.equal(parseInferredBanner(text)?.sex, undefined)
 }
 
 console.log('inferredArray.check.ts: all assertions passed')

@@ -133,6 +133,8 @@ interface Loaded {
   baf: Map<string, number>
   cnByChrom: Map<string, { chrom: string, pos: number, called: boolean, log2R: number | null }[]>
   probeAt: Map<string, string>
+  /** Called chromosome X genotypes, kept apart so nothing autosomal reads them. */
+  xGt: Map<string, string>
   rows: number
   profile: ReturnType<typeof ingest.finishProfile>
 }
@@ -153,6 +155,7 @@ function load(path: string, stride = 1, full = true): Loaded {
   const baf = new Map<string, number>()
   const cnByChrom = new Map<string, Loaded['cnByChrom'] extends Map<string, infer V> ? V : never>()
   const probeAt = new Map<string, string>()
+  const xGt = new Map<string, string>()
   const byChrom = new Map()
   const bafSums = ingest.emptyBafSums()
   let first = ''
@@ -164,6 +167,7 @@ function load(path: string, stride = 1, full = true): Loaded {
     if (!first) first = r.probesetId
     ingest.accumulate(r as never, byChrom as never)
     ingest.accumulateBaf(r as never, bafSums as never)
+    if (r.chrom === 'X' && r.genotype !== 'NC') xGt.set(r.probesetId, r.genotype)
     if (!parentage.isAutosome(r.chrom)) continue
     if (r.genotype !== 'NC') gt.set(r.probesetId, r.genotype as AB)
     if (!full) continue
@@ -180,7 +184,7 @@ function load(path: string, stride = 1, full = true): Loaded {
     .replace(/\.(probes|CEL\.txt\.gz|CEL\.txt|csv\.gz|txt\.gz)$/, '')
     .replace(/^(GSM\d+)_.*$/, '$1')
   return {
-    id, gt, pos, baf, cnByChrom, probeAt, rows,
+    id, gt, pos, baf, cnByChrom, probeAt, xGt, rows,
     profile: ingest.finishProfile(id, byChrom as never, bafSums as never, first),
   }
 }
@@ -918,6 +922,9 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
       genotype: Map<string, AB>, markers: number, hRetained: number, contamination: number,
       spuriousAbsence: number, nProducts: number, meanM: number, masked: number
     }
+    // The parent's sex as the products read it, recorded in the file so the slot check can hold it.
+    const sex = inferredArray.rebuiltSex(loaded.filter((l) => accepted.includes(l.id))
+      .map((l) => ({ auto: l.gt, x: l.xGt }))) as string
     const o = args.flags.get('out')
     if (o) {
       // THROUGH inferredArrayText AND NOT A LOCAL WRITER. A reconstructed parent is a file of
@@ -935,6 +942,7 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
         spuriousAbsence: ref.spuriousAbsence,
         hRetained: ref.hRetained,
         side: args.flags.get('side') ?? '',
+        sex,
         reportId: `om reconstruct ${accepted.length} products`,
         generatedAt: new Date().toISOString(),
         build: loaded[0]?.build ?? null,
@@ -943,7 +951,7 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
     out({
       groups: named, seed: biggest, used: accepted, judged, mMin, markers: ref.markers,
       masked: ref.masked, hRetained: ref.hRetained, contamination: ref.contamination,
-      spuriousAbsence: ref.spuriousAbsence, written: o ?? null,
+      spuriousAbsence: ref.spuriousAbsence, sex, written: o ?? null,
     }, () => {
       process.stdout.write(`${named.length} parental group(s) among haploid-staged arrays: `
         + `${named.map((g) => g.length).join(', ')} product(s)\n`)
@@ -954,6 +962,7 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
       process.stdout.write(`  markers          ${ref.markers}\n`)
       process.stdout.write(`  masked           ${ref.masked} in windows where every product carries one haplotype\n`)
       process.stdout.write(`  parent het       ${pct(ref.hRetained, 2)}\n`)
+      process.stdout.write(`  sex              ${sex}\n`)
       process.stdout.write(`  contamination    ${pct(ref.contamination, 3)} of the reference is a `
         + 'heterozygous site mistaken for homozygous\n')
       process.stdout.write(`  spurious absence ${pct(ref.spuriousAbsence, 3)} a haploid true `

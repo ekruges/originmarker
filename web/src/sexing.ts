@@ -133,6 +133,9 @@ export interface SexCall {
   byAlleles?: boolean
   /** Why, where the reading is not the plain one: a Y the chip left uncalled, or a Y not read. */
   why?: string
+  /** On a parent rebuilt from its haploid products, the sex its file records (inferredArray
+   *  `rebuiltSex`), '' where it records none. The file has no Y markers to read. */
+  rebuilt?: string
 }
 
 const pct = (x: number): string => `${Math.round(x * 100)}%`

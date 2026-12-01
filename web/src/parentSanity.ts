@@ -66,6 +66,41 @@ export function reconcileParentSex(
     + `, Y intensity ${Number.isFinite(sex.lrrShift) ? sex.lrrShift.toFixed(3) : 'not measured'}`
     + " against this array's own autosomes"
 
+  // A PARENT REBUILT FROM ITS HAPLOID PRODUCTS has no Y markers to read; its sex is the one its
+  // products read when it was built, recorded in its file, and it is held to the same rule.
+  if (sex.rebuilt !== undefined) {
+    const whom = declared === 'paternal' ? 'father' : 'mother'
+    const recorded = `this ${whom} was rebuilt from haploid products, and its file records their sex as ${sex.rebuilt}`
+    if (sex.yBearing === null) {
+      return {
+        ...base,
+        headline: `The ${declared} array's sex is not recorded.`,
+        why: sex.rebuilt
+          ? `${recorded}, so the check that the file matches the slot it was put in could not run. Nothing is withheld for it`
+          : `this ${whom} was rebuilt from haploid products, and its file records no sex, so the check that `
+            + 'it matches the slot it was put in could not run. Rebuild it to record one. Nothing is withheld for it',
+      }
+    }
+    const crossed = (declared === 'paternal') === (sex.yBearing === false)
+    if (crossed) {
+      return {
+        ...base,
+        conflict: declared === 'paternal' ? 'paternal-array-has-no-y' : 'maternal-array-has-y',
+        headline: `THE ${declared.toUpperCase()} ARRAY WAS REBUILT FROM ${declared === 'paternal' ? "A WOMAN'S" : "A MAN'S"} CELLS. `
+          + 'No parent is named.',
+        why: `${recorded}. The likeliest cause is that the ${declared === 'paternal' ? "mother's" : "father's"} `
+          + `products were rebuilt and put in the ${declared} slot. Every event below is still real and its `
+          + 'position stands. What is withheld is the parent of origin, which with the slots crossed would '
+          + 'name the wrong parent every time. Check which file is in which slot and run it again',
+      }
+    }
+    return {
+      ...base,
+      headline: `The ${declared} array's sex matches the slot it was loaded into.`,
+      why: recorded,
+    }
+  }
+
   if (sex.yBearing === null) {
     return {
       ...base,

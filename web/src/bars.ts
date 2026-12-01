@@ -304,6 +304,7 @@ export const NOT_BARS: Readonly<Record<string, string>> = {
   'features.ts:MAX_FEATURE_SPAN': 'where a name search stops',
   'gainOrigin.ts:EXPECTED_SEPARATION': 'where the bands sit, printed for context and never compared against',
   'inferredArray.ts:MARK_BYTES': 'how much of a file is read for its banner',
+  'inferredArray.ts:REBUILT_SEX_MIN_MARKERS': 'read when a parent is rebuilt, to record its sex in the file, not when a sample is scored',
   'informationRatio.ts:INFORMATIVE_MAX': 'not used to decide anything',
   'ingest.ts:DEGREE_CALL_FLOOR': 'the relatedness degree call of the germline module, not run by this one',
   'ingest.ts:DROPOUT_MISMATCH_CEILING': 'the same germline degree call',
@@ -356,6 +357,7 @@ export const SAMPLE_SIZE: readonly string[] = [
   'otherParentLoss.ts:MIN_FIT_MARKERS', 'otherParentLoss.ts:MIN_HET_MARKERS',
   'otherParentLoss.ts:MIN_OPP_CALLS', 'untransmitted.ts:MIN_MARKERS_MECHANISM',
   'siblingOrigin.ts:SISTER_MIN_MARKERS', 'partLost.ts:REST_MIN_MARKERS',
+  'inferredArray.ts:REBUILT_SEX_MIN_MARKERS',
 ]
 
 export const PHYSICS: readonly string[] = [
