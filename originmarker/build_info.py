@@ -413,10 +413,15 @@ RELEASES: tuple[Release, ...] = (
             "each part of the tool does, traced claim by claim to the code, and a check fails when "
             "a documented number drifts from it. A handover page says how to run, check and "
             "release it."),
+    Release("Nonsense Mutation",
+            "A change that stops a protein short, so what is made is cut off. A file cut short "
+            "used to read as a whole one. Now it says it is incomplete and names what is missing, "
+            "one file loaded twice is one array, and a reading of the missing parent no longer "
+            "counts the markers a parent's array did not call."),
 )
 
-VERSION = "6.32.0"
-CODENAME = "Annotation"
+VERSION = "6.33.0"
+CODENAME = "Nonsense Mutation"
 
 BUILD = f'Build {VERSION} "{CODENAME}"'
 

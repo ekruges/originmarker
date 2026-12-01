@@ -120,6 +120,18 @@ done < <(grep -oE '^  [a-z0-9_]+: \{' web/src/citations.ts | sed 's/[ :{]//g')
 [ "$missing" -gt 0 ] && fails=$((fails + 1))
 [ "$missing" -eq 0 ] && say "citations: every shipped id is in the verifier"
 
+# No commit carries AI attribution: an author, committer or co-author that is not the owner or a
+# GitHub bot. GitHub lists such an email as a contributor of the repository.
+bad=$(git log --format='%h %ae %ce' | grep -i -E 'anthropic|claude' | head -5 || true)
+co=$(git log --format='%h %B' | grep -i -E 'co-authored-by:.*(claude|anthropic)|generated with.*claude' | head -5 || true)
+if [ -n "$bad$co" ]; then
+  say "ATTRIBUTION: a commit carries an author, committer or co-author that is not the owner"
+  printf '%s\n%s\n' "$bad" "$co" | sed 's/^/         /'
+  fails=$((fails + 1))
+else
+  say "attribution: every commit is the owner's or a GitHub bot's"
+fi
+
 if [ "${1:-}" = "--tag" ]; then
   if git rev-parse "v$build" >/dev/null 2>&1; then
     say "tag v$build exists"

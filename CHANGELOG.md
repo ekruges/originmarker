@@ -9,6 +9,57 @@ whether to trust a panel from an older build deserves to know exactly what it go
 
 ---
 
+## 6.33.0 "Nonsense Mutation"
+
+**A file cut short says so.** A sample file that stopped at chromosome 11 got a card reading "No
+gain or loss found on chromosomes 1 to 22" and "present on every chromosome", and a half line
+was counted as a marker. A line that stops before a required column is now not a marker; it is
+counted and reported. A chromosome on which the file holds no markers, or fewer than half of
+those the chip carries there, is not in the file, and no sentence, count or figure speaks of it.
+The card, the download and the report say the file is incomplete and name what is missing. The
+same holds for a parent's file: on the chromosomes it does not hold, the cell is read as with no
+parent loaded, where before the card said both copies were present on every chromosome. On a
+chip whose per-chromosome counts the tool does not carry, a file says completeness is not checked.
+
+**One file loaded twice is one array.** A second copy was dropped without a word, a renamed copy
+got a second card, and a file given as the parent of itself ran as if no parent were labelled.
+Files are now compared by their genotype calls. A copy is named as a copy and scored once, and a
+file given as its own parent is refused in that role with the cause.
+
+**An assembly that cannot be determined is said on the card.** It was said only in a closed
+section.
+
+**The one-array reading of the missing parent counted the parent's no-calls.** With one parent
+loaded, every marker that parent's array did not call was tallied as homozygous, so each scored
+as an opposite homozygote: 4.7 to 6.4% from that alone, against 0.3 to 0.6% at the markers the
+parent did call. Only called markers are now counted. On the 36 chromosome rows where this
+reading disagreed with the copy-state reading, it named the father's copy on all 36; it now
+names the mother's on 34, which the published table has on 33, and the father's on 2 rows of
+chromosome 6 that the table gives as "paternal 6p only". The 130 rows where the two readings
+agreed are unchanged. The card followed the copy-state reading before and after, so no printed
+call moves; the sentence that the two readings disagree is now on 2 rows, from 36.
+
+**Measured, and stated as it is: whole losses with no parent loaded.** The scorecard has no arm
+with no parent, so this had not been measured. On the 93 published cells with stated answers,
+read with no parent: of 200 stated whole-chromosome losses 23 are counted and 1 is printed as a
+finding, 43 sit on samples the tool does not report, and 133 are printed as nothing. 10 whole
+losses are counted on chromosomes stated normal, all on 4 cells of one series; 0 of 1,168 on the
+other. With parents the same cells' losses are found. A rule reading a lost chromosome from its
+heterozygosity was run once and dropped: it found 55 of 127 and flagged 94 of 1,149 normal
+chromosomes. Nothing in the tool changes for this in 6.33.0.
+
+**What was run.** The 853 real arrays: the repaired reading moves on 9 records and the version in
+the methods text on all; no other field moves. The 4,332 built events and the 30 suite files are
+identical. In the browser, with public arrays: two cut sample files, a cut parent file, one file
+twice under one name and under two, a file as its own parent, a table on another build, and two
+clean controls whose cards are unchanged. These faults were found by twelve hostile inputs, an
+independent reader of all 853 arrays, and a check of the answer key.
+
+`scripts/release-check.sh` fails where a commit carries an author, committer or co-author that
+is not the owner or a GitHub bot.
+
+---
+
 ## 6.32.0 "Annotation"
 
 **The documentation says what the tool does, claim by claim.** Every testable sentence of the
