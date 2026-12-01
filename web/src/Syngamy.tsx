@@ -683,7 +683,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
         )
         // Which arrays are units of one embryo is a property of the run, not of this sample.
         const result = await scoreSample({ acc, profile, pat, mat, soloRole, sibs, sampleName: s.file.name, log })
-        Object.assign(result, fileReadOf(profile.byChrom, s.unread ?? 0))
+        Object.assign(result, fileReadOf(profile.byChrom, s.unread ?? 0, profile.build))
         const maternal = acc.tm && mat
           ? classify(acc.tm, mat.heterozygosity, { role: 'maternal', yBearing: sexCall(acc.sex).yBearing })
           : undefined

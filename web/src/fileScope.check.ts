@@ -2,8 +2,8 @@
 // A file that stopped in chr11 printed "No gain or loss found on chromosomes 1 to 22" and "Both
 // parents' copies are present on every chromosome", and its half last line was read as a marker.
 import assert from 'node:assert/strict'
-import { headerMap, parseRow } from './ingest.ts'
-import { fileReadOf, incompleteNotice, IN_FILE_SHARE, notInFile, scopeOf } from './fileScope.ts'
+import { buildVerdict, headerMap, parseRow } from './ingest.ts'
+import { assemblyNotice, fileReadOf, incompleteNotice, IN_FILE_SHARE, notInFile, scopeOf } from './fileScope.ts'
 import { changeList, changesText } from './pageSays.ts'
 import { runAlerts } from './defects.ts'
 import { AXIOM } from './platform.ts'
@@ -43,9 +43,18 @@ assert.equal(incompleteNotice([], 2)!.body, '2 lines could not be read as a mark
 assert.equal(incompleteNotice([], 0), null)
 
 // A whole file adds nothing to its result; a cut one carries both, and the card's alerts lead with it.
-assert.deepEqual(fileReadOf(held(24, 0), 0, chip), {})
-const read = fileReadOf(cut, 1, chip)
+assert.deepEqual(fileReadOf(held(24, 0), 0, undefined, chip), {})
+const read = fileReadOf(cut, 1, undefined, chip)
 assert.equal(read.fileScope, 'chromosomes 1 to 10')
 assert.deepEqual(runAlerts(read).map((a) => a.headline), ['THIS FILE IS INCOMPLETE.'])
 
-console.log('fileScope.check.ts: a half line is no marker; a cut file names what it holds and what is missing')
+// An assembly the reader cannot determine is said on the card, among its alerts, in one sentence.
+const neither = buildVerdict({ GRCh37: 40, GRCh38: 20, tested: 5000 })
+assert.equal(neither.build, null)
+assert.deepEqual(assemblyNotice(neither), { key: 'assembly', headline: 'Assembly undetermined.',
+  body: 'The positions in this file fit neither GRCh37 nor GRCh38, so they are read as the file gives them and placed against GRCh37.' })
+assert.equal(assemblyNotice(buildVerdict({ GRCh37: 0, GRCh38: 70, tested: 5000 })), null, 'a determined assembly says nothing')
+assert.deepEqual(runAlerts(fileReadOf(held(24, 0), 0, neither, chip)).map((a) => a.headline), ['Assembly undetermined.'])
+assert.deepEqual(fileReadOf(held(24, 0), 0, buildVerdict({ GRCh37: 0, GRCh38: 70, tested: 5000 }), chip), {}, 'a clean file adds nothing')
+
+console.log('fileScope.check.ts: a half line is no marker; a cut file names what it holds and what is missing; an undetermined assembly is said')

@@ -9,6 +9,7 @@
  *
  * Self-check:  node src/fileScope.check.ts
  */
+import type { BuildCall } from './ingest.ts'
 import { CHIP } from './platform.ts'
 
 /**
@@ -70,13 +71,26 @@ export function incompleteNotice(notIn: readonly string[], unread: number): { ke
   return lines ? { key: 'file-lines', headline: 'THIS FILE IS INCOMPLETE.', body: lines } : null
 }
 
+/**
+ * What the card says where the assembly of the file's positions is not determined (ingest.buildVerdict);
+ * null where it is. Positions are read as the file gives them, and the chromosome arms, features and
+ * lengths they are placed against are GRCh37's.
+ */
+export function assemblyNotice(b: BuildCall): { key: string; headline: string; body: string } | null {
+  if (b.build) return null
+  const fit = b.illegal.GRCh37 > 0 && b.illegal.GRCh38 > 0
+    ? 'The positions in this file fit neither GRCh37 nor GRCh38'
+    : 'The assembly of the positions in this file could not be determined'
+  return { key: 'assembly', headline: 'Assembly undetermined.', body: `${fit}, so they are read as the file gives them and placed against GRCh37.` }
+}
+
 /** The result fields for one sample's file: none on a whole file, so a whole file's result is unchanged. */
 export function fileReadOf(
-  byChrom: ReadonlyMap<string, { markers: number }>, unread: number,
+  byChrom: ReadonlyMap<string, { markers: number }>, unread: number, build?: BuildCall,
   chip: Readonly<Record<string, number>> | null = CHIP.CHROM_MARKERS,
 ): { fileScope?: string; fileNotices?: { key: string; headline: string; body: string }[] } {
   const notIn = notInFile(byChrom, chip)
   const scope = scopeOf(notIn)
-  const notice = incompleteNotice(notIn, unread)
-  return { ...(scope ? { fileScope: scope } : {}), ...(notice ? { fileNotices: [notice] } : {}) }
+  const notices = [incompleteNotice(notIn, unread), build ? assemblyNotice(build) : null].filter((n) => n !== null)
+  return { ...(scope ? { fileScope: scope } : {}), ...(notices.length ? { fileNotices: notices } : {}) }
 }
