@@ -3,7 +3,7 @@
 // parents' copies are present on every chromosome", and its half last line was read as a marker.
 import assert from 'node:assert/strict'
 import { buildVerdict, headerMap, parseRow } from './ingest.ts'
-import { assemblyNotice, fileReadOf, incompleteNotice, IN_FILE_SHARE, notInFile, scopeOf } from './fileScope.ts'
+import { addCall, assemblyNotice, emptyPrint, fileReadOf, incompleteNotice, printKey, sameFiles, IN_FILE_SHARE, notInFile, scopeOf } from './fileScope.ts'
 import { changeList, changesText } from './pageSays.ts'
 import { runAlerts } from './defects.ts'
 import { AXIOM } from './platform.ts'
@@ -57,4 +57,28 @@ assert.equal(assemblyNotice(buildVerdict({ GRCh37: 0, GRCh38: 70, tested: 5000 }
 assert.deepEqual(runAlerts(fileReadOf(held(24, 0), 0, neither, chip)).map((a) => a.headline), ['Assembly undetermined.'])
 assert.deepEqual(fileReadOf(held(24, 0), 0, buildVerdict({ GRCh37: 0, GRCh38: 70, tested: 5000 }), chip), {}, 'a clean file adds nothing')
 
-console.log('fileScope.check.ts: a half line is no marker; a cut file names what it holds and what is missing; an undetermined assembly is said')
+// One file twice is one array, found by its calls, never by its name or size.
+const key = (rows: [string, string][]) => { const p = emptyPrint(); for (const [id, gt] of rows) addCall(p, id, gt); return printKey(p) }
+const cell = key([['AX-1', 'AA'], ['AX-2', 'AB'], ['AX-3', 'BB']])
+assert.equal(key([['AX-3', 'BB'], ['AX-1', 'AA'], ['AX-2', 'AB']]), cell, 'the same calls in another order are the same file')
+assert.notEqual(key([['AX-1', 'AA'], ['AX-2', 'AB'], ['AX-3', 'AB']]), cell, 'one call different is another file')
+assert.notEqual(key([['AX-1', 'AA'], ['AX-2', 'AB']]), cell, 'a marker fewer is another file')
+const father = key([['AX-1', 'AB'], ['AX-2', 'AA'], ['AX-3', 'BB']])
+// 10a and 10b: the same file twice as samples, under one name or two.
+for (const second of ['cell.probes.gz', 'cell-copy.probes.gz']) {
+  const same = sameFiles([{ id: 'a', name: 'cell.probes.gz', role: 'sample', calls: cell },
+    { id: 'b', name: second, role: 'sample', calls: cell }, { id: 'c', name: 'dad.probes.gz', role: 'donor', calls: father }])
+  assert.deepEqual([...same.keys()], ['b'], 'the later one is the copy, the parent is untouched')
+  assert.equal(same.get('b'), 'Not scored: this file is a copy of cell.probes.gz, loaded before it: its genotype calls are identical, so it is one array and is scored once.')
+}
+// 10c: the sample given as its own father is refused in that role, whichever was loaded first.
+for (const order of [[0, 1], [1, 0]]) {
+  const files = [{ id: 'a', name: 'cell.probes.gz', role: 'sample', calls: cell }, { id: 'b', name: 'cell.probes.gz', role: 'donor', calls: cell }]
+  const same = sameFiles(order.map((i) => files[i]))
+  assert.deepEqual([...same.keys()], ['b'])
+  assert.equal(same.get('b'), 'Refused as the father: its genotype calls are identical to those of the sample cell.probes.gz, and a file cannot be the parent of itself.')
+}
+assert.equal(sameFiles([{ id: 'a', name: 'x', role: 'sample', calls: cell }, { id: 'b', name: 'y', role: 'sample', calls: father },
+  { id: 'c', name: 'z', role: 'sample' }]).size, 0, 'different files, and a file never read, are left alone')
+
+console.log('fileScope.check.ts: a half line is no marker; a cut file names what it holds and what is missing; an undetermined assembly is said; one file twice is one array')

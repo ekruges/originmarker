@@ -94,3 +94,45 @@ export function fileReadOf(
   const notices = [incompleteNotice(notIn, unread), build ? assemblyNotice(build) : null].filter((n) => n !== null)
   return { ...(scope ? { fileScope: scope } : {}), ...(notices.length ? { fileNotices: notices } : {}) }
 }
+
+/**
+ * A file's genotype calls as one key, whatever its name, size or row order: a sum of a hash of each
+ * marker and its call, two ways, with the count. Two files with identical calls share a key.
+ */
+export interface CallPrint { n: number; a: number; b: number }
+export const emptyPrint = (): CallPrint => ({ n: 0, a: 0, b: 0 })
+export function addCall(p: CallPrint, id: string, gt: string): void {
+  let h1 = 0x811c9dc5
+  let h2 = 0x9e3779b9
+  const s = `${id}\t${gt}`
+  for (let i = 0; i < s.length; i += 1) {
+    const c = s.charCodeAt(i)
+    h1 = Math.imul(h1 ^ c, 16777619)
+    h2 = Math.imul(h2 ^ c, 2246822507)
+  }
+  p.n += 1
+  p.a = (p.a + (h1 >>> 0)) >>> 0
+  p.b = (p.b + (h2 >>> 0)) >>> 0
+}
+export const printKey = (p: CallPrint): string => `${p.n}:${p.a.toString(16)}:${p.b.toString(16)}`
+
+/**
+ * The files of a run that are another loaded file, each with what the page says of it. A sample
+ * whose calls equal an earlier sample's is its copy and is not scored a second time; a file loaded
+ * as a parent whose calls equal a sample's is that sample, and is refused in the parent role.
+ */
+export function sameFiles(
+  files: readonly { id: string; name: string; role: string; calls?: string }[],
+): Map<string, string> {
+  const out = new Map<string, string>()
+  const samples = files.filter((f) => f.role === 'sample' && f.calls)
+  for (const f of files) {
+    if (!f.calls) continue
+    const first = samples.find((s) => s.calls === f.calls)
+    if (!first || first === f) continue
+    out.set(f.id, f.role === 'sample'
+      ? `Not scored: this file is a copy of ${first.name}, loaded before it: its genotype calls are identical, so it is one array and is scored once.`
+      : `Refused as the ${f.role === 'donor' ? 'father' : 'mother'}: its genotype calls are identical to those of the sample ${first.name}, and a file cannot be the parent of itself.`)
+  }
+  return out
+}

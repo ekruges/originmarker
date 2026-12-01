@@ -5,7 +5,7 @@ import {
   type ParentIndex,
 } from './scoreSample'
 import { loadFounderPanel } from './answerKeys'
-import { fileReadOf, notInFile } from './fileScope'
+import { addCall, emptyPrint, fileReadOf, notInFile, printKey, sameFiles } from './fileScope'
 import {
   emptyChipTally, idAt, idColumn, missingRequired, PANEL_UNREADABLE, recogniseChip,
   tallyChip, unreadableRefusal, useChip,
@@ -186,6 +186,8 @@ interface Entry {
   series?: PlotData
   /** Lines after the header that could not be read as a marker, from loading. See fileScope.ts. */
   unread?: number
+  /** The file's genotype calls as one key, from loading: equal keys are one array. See fileScope.ts. */
+  calls?: string
 }
 
 /** One parent held as a call per marker. The shape is scoreSample's, so the two cannot diverge.
@@ -232,7 +234,7 @@ async function profileFile(
   pass = '',
   /** Chromosomes the file does not hold (fileScope.notInFile): their rows are not read at all. */
   skip?: ReadonlySet<string>,
-): Promise<{ profile: SampleProfile; gates: Gate[]; unread: number }> {
+): Promise<{ profile: SampleProfile; gates: Gate[]; unread: number; calls: string }> {
   const byChrom = new Map<string, ChromStats>()
   const baf = emptyBafSums()
   const builds = emptyBuildSums()
@@ -250,6 +252,7 @@ async function profileFile(
   // A header that never resolves may still name the marker id; the chip is then read from the ids.
   let idCol: ReturnType<typeof idColumn> = null
   const ids = emptyChipTally()
+  const print = emptyPrint()
   log('READ', `${file.name}  ${mb(file.size)}${pass ? `, ${pass}` : ''}`)
   await eachLine(file, (line) => {
     if (!reader.format) {
@@ -272,6 +275,7 @@ async function profileFile(
     if (skip?.has(r.chrom)) return
     if (known) tallyChip(chip, r.probesetId, r.chrom, known)
     if (!firstId) firstId = r.probesetId
+    addCall(print, r.probesetId, r.genotype)
     accumulate(r, byChrom)
     accumulateBaf(r, baf)
     accumulateBuild(r, builds)
@@ -302,7 +306,7 @@ async function profileFile(
       log('WARN', `gate ${x.name}: ${x.verdict}`)
     }
   }
-  return { profile, gates: g, unread: skipped }
+  return { profile, gates: g, unread: skipped, calls: printKey(print) }
 }
 
 /**
@@ -398,8 +402,9 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
     const seen = new Set(entries.map((e) => e.id))
     const fresh: Entry[] = []
     for (const f of [...files]) {
-      const id = `${f.name}:${f.size}`
-      if (seen.has(id)) continue
+      // A file given twice gets a chip of its own, so the run can say it is a copy: see fileScope.sameFiles.
+      let id = `${f.name}:${f.size}`
+      for (let k = 2; seen.has(id); k += 1) id = `${f.name}:${f.size}:${k}`
       seen.add(id)
       // The first file in is the likely donor and the rest samples. A guess, with the control
       // sitting on the chip to correct it.
@@ -432,7 +437,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
     for (const e of fresh) {
       setStage({ id: e.id, markers: 0, bytes: 0, total: e.file.size })
       try {
-        const { profile, gates: g, unread } = await profileFile(
+        const { profile, gates: g, unread, calls } = await profileFile(
           e.file, null,
           (x) => setStage((p) => ({
             id: e.id,
@@ -442,7 +447,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
           })),
           log, !!e.inferred, 'sample', 'read on loading for its chip and quality; a file is streamed, not held, so a run reads it again',
         )
-        patch(e.id, { state: 'waiting', profile, gates: g, unread })
+        patch(e.id, { state: 'waiting', profile, gates: g, unread, calls })
       } catch (err) {
         const m = err instanceof Error ? err.message : String(err)
         log('WARN', `${e.file.name}: ${m}`)
@@ -521,6 +526,14 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
     setRemoved(false)
     let index = donor
     let maternalIndex = oocyte
+    // ONE ARRAY IS SCORED ONCE, AND IS NEVER ITS OWN PARENT: identity is by genotype calls, never
+    // by name or size. A sample's copy is left out here; a parent that is a sample is refused below.
+    const same = sameFiles(entries.map((e) => ({ id: e.id, name: e.file.name, role: e.role, calls: e.calls })))
+    for (const e of entries) {
+      const why = same.get(e.id)
+      if (why && e.role === 'sample') { log('WARN', `${e.file.name}: ${why}`); patch(e.id, { state: 'failed', error: why }) }
+    }
+    const live = entries.filter((e) => !(e.role === 'sample' && same.has(e.id)))
 
     const bar = (id: string, total: number) => (s: Partial<Stage>) =>
       setStage((p) => ({
@@ -534,6 +547,8 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
     // which is the point: a maternal absence has to be measured by the same instrument as a
     // paternal one or the two rates cannot be set against each other.
     const indexParent = async (e: Entry, what: string): Promise<DonorIndex | null> => {
+      const self = same.get(e.id)
+      if (self) { log('WARN', `${e.file.name}: ${self}`); patch(e.id, { state: 'failed', error: self }); return null }
       patch(e.id, { state: 'running' })
       setStage({ id: e.id, markers: 0, bytes: 0, total: e.file.size })
       try {
@@ -605,7 +620,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
       } else {
         const gts = found.map((x) => x.p.gt)
         const cells = []
-        for (const s of entries.filter((e) => e.role === 'sample')) {
+        for (const s of live.filter((e) => e.role === 'sample')) {
           const t = emptyCandidateTallies(found.length)
           log('READ', `${s.file.name}: read against ${found.length} candidate fathers`)
           setStage({ id: s.id, markers: 0, bytes: 0, total: s.file.size })
@@ -667,7 +682,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
       // each press reads every sample again against the files loaded now.
       // ponytail: every sample is read again on each press, about 15 s each; keep each finished
       // sample's calls across Run presses if runs grow large.
-      const queue = entries.filter((e) => e.role === 'sample')
+      const queue = live.filter((e) => e.role === 'sample')
       // ONE IMPLEMENTATION OF THE ANSWER, in scoreSample.ts, which the command line and the
       // cross-surface check also call. What is left here is what only a browser has to do: read a
       // File, paint progress, and hold React state.
