@@ -124,7 +124,8 @@ export function reportMethods(input: Pick<ReportInput, 'files' | 'runArrays' | '
     mother: input.files.some((f) => f.role === 'oocyte')
       || results.some((f) => !f.result!.noParent && (!!f.maternal || f.result!.role === 'maternal')),
     grouped: Math.max(0, ...results.map((f) => f.result!.units ?? 0)),
-    markers: results.filter((f) => f.profile).map((f) => ({ file: f.profile!.markers, autosomal: autosomalCalled(f.profile!) })),
+    markers: results.filter((f) => f.profile).map((f) => ({ file: f.profile!.markers, autosomal: autosomalCalled(f.profile!),
+      name: f.name, incomplete: f.result!.fileNotices?.find((n) => n.key === 'file-incomplete' || n.key === 'file-lines') })),
     sexRows: results.filter((f) => {
       const l = cardSays(f.result!, f.maternal, f.paired?.originClass ?? f.result!.originClass, !!donor?.inferred).list
       return [...l.counted, ...l.once, ...l.seen, ...l.notReported?.rows ?? []].some((g) => g.pieces[0]?.step === 'sex')

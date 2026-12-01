@@ -33,5 +33,13 @@ const run = (o: Partial<MethodsRun> = {}): MethodsRun => ({
   const two = methodsParagraph(run({ samples: 2, markers: [{ file: 825656, autosomal: 600000 }, { file: 825656, autosomal: 790123 }] })).text
   assert.ok(two.includes('The files held 825,656 markers, 600,000 to 790,123 of them called on chromosomes 1 to 22, by file.'), two)
   assert.ok(!/markers, .* called/.test(methodsParagraph(run()).text), 'no marker sentence without the numbers')
+  // A file cut short: the count is of markers read, and the file is said to be incomplete in the notice's words.
+  const incomplete = { headline: 'THIS FILE IS INCOMPLETE.', body: 'It holds no markers, or fewer than half of those the chip carries, on chromosomes 11 to 22, X and Y, so nothing here is said about them.' }
+  const cut = methodsParagraph(run({ markers: [{ file: 489594, autosomal: 453610, incomplete }] })).text
+  assert.ok(!cut.includes('file held'), cut)
+  assert.ok(cut.includes('489,594 markers were read from the file, 453,610 of them called on chromosomes 1 to 22. This file is incomplete. '
+    + 'It holds no markers, or fewer than half of those the chip carries, on chromosomes 11 to 22, X and Y, so nothing here is said about them.'), cut)
+  const mixed = methodsParagraph(run({ samples: 2, markers: [{ file: 825656, autosomal: 790123, name: 'a.gz' }, { file: 489594, autosomal: 453610, name: 'b.gz', incomplete }] })).text
+  assert.ok(mixed.includes('489,594 to 825,656 markers were read from the files') && mixed.includes('b.gz: this file is incomplete. It holds'), mixed)
 }
 console.log('methods.check: ok')
