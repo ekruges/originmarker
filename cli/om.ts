@@ -316,7 +316,7 @@ function provenChip(path: string, rows: { probesetId: string; chrom: string; pos
 }
 
 /** The parent, through the accumulator the browser fills. Read once and reused across a cohort. */
-function loadParent(path: string) {
+function loadParent(path: string, role: 'paternal' | 'maternal' = 'paternal') {
   const acc = score.emptyParent()
   const byChrom = new Map(); const bafSums = ingest.emptyBafSums(); let first = ''
   for (const r of readRows(path)()) {
@@ -334,7 +334,16 @@ function loadParent(path: string) {
     id: idOf(path),
     profile,
     pat: score.finishParent(acc as never, profile.build.build, banner),
+    /** Why this file may not stand in a parental role, or '': see parentRoleRefusal. */
+    refused: score.parentRoleRefusal(profile as never, !!banner, role) as string,
   }
+}
+
+/** A parent for a scoring run: a file refused in the role stops the run with its cause. */
+function parentFor(path: string, role: 'paternal' | 'maternal') {
+  const p = loadParent(path, role)
+  if (p.refused) die(`${p.id} is ${p.refused}`)
+  return p
 }
 
 /**
@@ -455,8 +464,8 @@ const scoreArray = async (
   refPath: string, samplePath: string, role: 'paternal' | 'maternal',
   onLog?: (tag: string, text: string) => void,
   otherPath?: string,
-) => scoreWithParent(loadParent(refPath), samplePath, role, onLog,
-  otherPath ? loadParent(otherPath) : undefined)
+) => scoreWithParent(parentFor(refPath, role), samplePath, role, onLog,
+  otherPath ? parentFor(otherPath, role === 'paternal' ? 'maternal' : 'paternal') : undefined)
 
 
 // ------------------------------------------------------------------ commands
@@ -545,7 +554,12 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
     if (!samples.length || !paths.length) die('usage: om father <sample>... --candidates <a,b,...> [--json]')
     const freqB = (founderPanel() as { freqB?: Map<string, number> } | null)?.freqB
     if (!freqB) die('the parent check needs the founder panel\'s frequencies, and none is loaded')
-    const cands = paths.map((p) => loadParent(p))
+    // A candidate the stage reads as not a parent's own DNA is refused, with its cause, and the
+    // search runs over the rest: see parentRoleRefusal.
+    const read = paths.map((p) => loadParent(p))
+    const refused = read.filter((c) => c.refused).map((c) => `${c.id} is ${c.refused}`)
+    const cands = read.filter((c) => !c.refused)
+    if (!cands.length) die('no candidate father is left to search')
     const gts = cands.map((c) => c.pat.gt as Map<string, string>)
     const cells = samples.map((p) => {
       const t = findParent.emptyCandidateTallies(cands.length)
@@ -555,7 +569,7 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
     const found = findParent.findParent(cells.map((c) => c.genomes), cands.length)
     const text = findParent.fatherSearchText(found, cands.map((c) => c.id))
     out({
-      candidates: cands.map((c) => c.id), outcome: found.outcome,
+      candidates: cands.map((c) => c.id), ...(refused.length ? { refused } : {}), outcome: found.outcome,
       named: found.named === null ? null : cands[found.named].id,
       ...text,
       samples: cells.map((c) => ({
@@ -563,6 +577,7 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
         verdicts: c.genomes.map((g) => g.verdict),
       })),
     }, () => {
+      for (const r of refused) process.stdout.write(`${r}\n\n`)
       const w = Math.max(9, ...text.rows.map((r) => r.name.length))
       process.stdout.write(`${'candidate'.padEnd(w)}  carries  none  not shown\n`)
       for (const r of text.rows) {
@@ -672,7 +687,7 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
     const screenStride = num('screen-stride', 8)
     const oppMax = num('opposite-hom-max', 0.020)
     const ref = load(refPath)
-    const parent = loadParent(refPath)
+    const parent = parentFor(refPath, role)
     const rs = stageMod.inferStage(ref.profile, stageOpts())
     // The reference gate is CALL RATE, not the stage label. The label is derived from
     // heterozygosity against a population anchor, which measures the individual as much as the

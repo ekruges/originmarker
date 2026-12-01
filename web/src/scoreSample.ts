@@ -210,6 +210,31 @@ export const finishParent = (
 }
 
 /**
+ * Why a file is refused in a parental role, or '' where it may stand there.
+ *
+ * A parent's file is one person's bulk DNA. The stage this tool reads off every array, read here
+ * off the parent's file with no parent and no panel (as `om stage` reads it), refuses the file in
+ * that role where it reads haploid: one copy of the genome, which is a pronucleus, a polar body or
+ * a gamete, and against which every chromosome the cell inherited from the parent's other copy
+ * reads as that parent's copy missing. Only the haploid reading refuses: the same ladder reads
+ * true bulk parental arrays as single-cell, trophectoderm or failed as well, so those readings do
+ * not separate a parent from a cell. A parent rebuilt from its haploid products is the stated
+ * exception: it is homozygous by construction and carries its banner instead.
+ */
+export function parentRoleRefusal(
+  profile: Pick<SampleProfile, 'hetRate' | 'callRate' | 'hetBand' | 'hetBafSd'>,
+  rebuilt: boolean, role: 'paternal' | 'maternal',
+): string {
+  if (rebuilt) return ''
+  const s = inferStage({ hetRate: profile.hetRate, callRate: profile.callRate,
+    hetBand: profile.hetBand, hetBafSd: profile.hetBafSd })
+  if (s.stage !== 'haploid') return ''
+  return `refused as the ${role === 'paternal' ? 'father' : 'mother'}: this file reads as haploid `
+    + `(${s.why}), one copy of a genome, which is a pronucleus, a polar body or a gamete and not a `
+    + "parent's own DNA. Load the parent's bulk array, or a parent rebuilt from these cells"
+}
+
+/**
  * The parental slot with nothing in it. A run against it reads what needs no parent: the stage, the
  * sex chromosomes, and copy number from the call rate and the intensity. Every tally keyed to a
  * parental genotype stays empty, so no chromosome is given a parent.

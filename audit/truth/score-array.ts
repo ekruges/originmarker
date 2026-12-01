@@ -11,7 +11,7 @@ import {
   emptyBuildSums, accumulateBuild, buildVerdict, accumulate, accumulateBaf, emptyBafSums,
   finishProfile,
 } from '../../web/src/ingest.ts'
-import { noParent, emptyParent, collectParentRow, finishParent, emptyCollected, collectRow, scoreSample } from '../../web/src/scoreSample.ts'
+import { noParent, emptyParent, collectParentRow, finishParent, emptyCollected, collectRow, parentRoleRefusal, scoreSample } from '../../web/src/scoreSample.ts'
 import { parsePanel, panelThrough, parseIdMap, FOUNDER_PANEL_PATH, emptySameHom, addSameHom } from '../../web/src/answerKeys.ts'
 import { parseInferredBanner, MARK_BYTES } from '../../web/src/inferredArray.ts'
 import { emptyHomTally, addHomozygous } from '../../web/src/informationRatio.ts'
@@ -74,7 +74,7 @@ function checkChip(path: string, rs: any[], missing: readonly string[]) {
   chipOfPath.set(path, call.profile)
 }
 const parents = new Map<string, any>()
-export function parentIndex(path: string) {
+export function parentIndex(path: string, role: 'paternal' | 'maternal' = 'paternal') {
   if (path === '-') return noParent()
   if (parents.has(path)) return parents.get(path)
   const banner = parseInferredBanner(text(path).slice(0, MARK_BYTES)) ?? undefined
@@ -84,7 +84,11 @@ export function parentIndex(path: string) {
     if (!first) first = r.probesetId
     accumulate(r, byChrom); accumulateBaf(r, bafSums); collectParentRow(r, acc)
   }
-  const idx = finishParent(acc, finishProfile(path, byChrom, bafSums, first).build.build, banner)
+  const profile = finishProfile(path, byChrom, bafSums, first)
+  const idx = finishParent(acc, profile.build.build, banner)
+  // The page refuses this file in a parental role; so does the harness. See parentRoleRefusal.
+  const refused = parentRoleRefusal(profile, !!banner, role)
+  if (refused) throw new Error(`${path} is ${refused}`)
   parents.set(path, idx)
   return idx
 }
@@ -122,10 +126,11 @@ export function calls(path: string): Calls {
 export const chromOf = { get: (id: string) => { const i = probeIndex.get(id); return i === undefined ? undefined : { chrom: probeChrom[i] } } }
 
 /** One array read and collected as the page collects it, short of scoring. */
-export function collectArray(id: string, path: string, parentPath: string, otherPath: string | undefined) {
+export function collectArray(id: string, path: string, parentPath: string, otherPath: string | undefined,
+  role?: string) {
   runChip([path, parentPath, otherPath])
-  const pat = parentIndex(parentPath)
-  const mat = otherPath ? parentIndex(otherPath) : null
+  const pat = parentIndex(parentPath, role === 'maternal' ? 'maternal' : 'paternal')
+  const mat = otherPath ? parentIndex(otherPath, role === 'maternal' ? 'paternal' : 'maternal') : null
   const acc = emptyCollected(pat, mat, panel as never)
   const byChrom = new Map(); const bafSums = emptyBafSums(); const builds = emptyBuildSums(); let first = ''
   const sameHom = emptySameHom(); const homTally = emptyHomTally()
@@ -145,7 +150,7 @@ export function collectArray(id: string, path: string, parentPath: string, other
  * are loaded, read as the page reads it, so a record can be built without the mother's tally. */
 export async function scoreArray(id: string, path: string, parentPath: string, otherPath: string | undefined,
   role: string | undefined, sibPaths: string[]) {
-  const { pat, mat, acc, profile, sameHom, homTally } = collectArray(id, path, parentPath, otherPath)
+  const { pat, mat, acc, profile, sameHom, homTally } = collectArray(id, path, parentPath, otherPath, role)
   const res = await scoreSample({ acc, profile, pat, mat, soloRole: role === 'maternal' ? 'maternal' : 'paternal',
     sibs: sibPaths.map(calls),
     sampleName: id, log: () => {} } as never) as any

@@ -1,7 +1,7 @@
 import { breathe } from './scan'
 import { lrrWindows, sisterGains, sisterUnitOf, type LrrWindow } from './sisterGain'
 import {
-  collectParentRow, collectRow, emptyCollected, emptyParent, finishParent, noParent, scoreSample,
+  collectParentRow, collectRow, emptyCollected, emptyParent, finishParent, noParent, parentRoleRefusal, scoreSample,
   type ParentIndex,
 } from './scoreSample'
 import { loadFounderPanel } from './answerKeys'
@@ -581,6 +581,9 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
           ? parseInferredBanner(await e.file.slice(0, MARK_BYTES).text()) ?? undefined
           : undefined
         const idx = finishParent(pacc, profile.build.build, banner)
+        // A file that is not a parent's own DNA is refused in the role: see parentRoleRefusal.
+        const refused = parentRoleRefusal(profile, !!e.inferred, e.role === 'oocyte' ? 'maternal' : 'paternal')
+        if (refused) throw new Error(`${e.file.name} is ${refused}`)
         if (notIn.length || e.unread) parentGaps.set(idx, { notIn, unread: e.unread ?? 0 })
         if (banner) {
           log('WARN', `${what} is a RECONSTRUCTED reference: ${banner.products} products, `

@@ -20,7 +20,7 @@
 import assert from 'node:assert/strict'
 import { relatednessAssessable, REL } from './relatedness.ts'
 import { headerMap, parseRow, accumulate, accumulateBaf, emptyBafSums, finishProfile } from './ingest.ts'
-import { emptyParent, collectParentRow, finishParent, emptyCollected, collectRow, scoreSample, runNotUsedText } from './scoreSample.ts'
+import { emptyParent, collectParentRow, finishParent, emptyCollected, collectRow, scoreSample, runNotUsedText, parentRoleRefusal } from './scoreSample.ts'
 import { mendelParent, runAlerts } from './defects.ts'
 import { buildReportPdf } from './syngamyPdf.ts'
 import { readFileSync } from 'node:fs'
@@ -1138,4 +1138,21 @@ console.log('scoreSample.check.ts: a refusal names the array when the array is w
   const code = texts.filter(([w]) => w === 'log' || w === 'report').flatMap(([w, t]) => (t.match(new RegExp(`.{0,40}(${CODE.source}).{0,20}`, 'g')) ?? []).map((m) => `${w}: ${m}`))
   assert.deepEqual(code, [], `code names in the report or the log:\n${code.join('\n')}`)
   console.log('  with no parent loaded nothing printed speaks of one, and no code name is printed')
+}
+
+// A FILE THAT IS NOT A PARENT'S OWN DNA IS REFUSED IN A PARENTAL ROLE (parentRoleRefusal). The three
+// profiles are the shapes the stage reads haploid, bulk and single-cell: a paternal pronucleus, a
+// sperm donor's bulk array, and an egg donor's bulk array the ladder reads as single-cell.
+{
+  const pronucleus = { hetRate: 0.078, callRate: 0.846, hetBand: 0.029, hetBafSd: 0.287 }
+  const spermDonor = { hetRate: 0.163, callRate: 0.955, hetBand: 0.152, hetBafSd: 0.088 }
+  const eggDonor = { hetRate: 0.141, callRate: 0.984, hetBand: 0.136, hetBafSd: 0.069 }
+  for (const role of ['paternal', 'maternal'] as const) {
+    const said = parentRoleRefusal(pronucleus, false, role)
+    assert.ok(/^refused as the (father|mother): this file reads as haploid/.test(said), said)
+    assert.equal(parentRoleRefusal(pronucleus, true, role), '', 'a parent rebuilt from haploid cells stands')
+    assert.equal(parentRoleRefusal(spermDonor, false, role), '')
+    assert.equal(parentRoleRefusal(eggDonor, false, role), '', 'a bulk parent read as single-cell is not refused')
+  }
+  console.log('  a haploid file is refused as a parent, a rebuilt one and bulk parents are not')
 }
