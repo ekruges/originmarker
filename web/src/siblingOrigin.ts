@@ -227,8 +227,10 @@ export function callSiblingOrigin(
     }
     return {
       ...base, hypothesis: 'no-deletion', posterior: post[2],
-      why: `both copies present at posterior ${post[2].toFixed(4)}; the region is a dropout `
-        + 'cluster rather than a lost copy',
+      // The model reads this cell against its sibling cells, taken to be free of the event, so it
+      // says how the calls fit, not what the region is.
+      why: `this cell's calls fit both copies present at posterior ${post[2].toFixed(4)}, at markers its `
+        + 'sibling cells read heterozygous and taking those cells to be free of the event',
     }
   }
   let best = 0

@@ -620,6 +620,12 @@ export function inferStage(
     }
   }
   const implied = Math.min(0.6, Math.max(0.005, 1 - h / bulkHet))
+  // The dropout used is the larger of the shortfall and this stage's floor, and its basis is whichever
+  // of the two it is, so the label beside the figure names what produced it.
+  const floor = hit.dropout * CHIP.DROPOUT_SHRINK
+  const floorWins = floor > implied
+  const floorSays = floorWins
+    ? `. That is under this stage's floor of ${(floor * 100).toFixed(1)}%, so the floor is the figure used` : ''
   // ONE GENOME BY ITS ALLELES, where drop-in has hidden it from heterozygosity and the band. A haploid
   // product reads one parent's copy alone on every chromosome against a loaded parent, and drop-in
   // cannot add the other parent's alleles: the four drop-in paternal pronuclei of GSE148488 read so.
@@ -641,8 +647,8 @@ export function inferStage(
       // drop-in corrupts both. The alleles do where a parent is loaded; otherwise unknown.
       ploidy: alleles === 'two genomes' ? 'diploid' : 'unknown',
       dropInCorrected,
-      dropout: Math.max(implied, hit.dropout * CHIP.DROPOUT_SHRINK),
-      basis: 'heterozygosity-shortfall',
+      dropout: Math.max(implied, floor),
+      basis: floorWins ? 'stage-default' : 'heterozygosity-shortfall',
       templates: hit.templates,
       markerFloor: hit.floor,
       // Whether copy number can be read is the integrity call's, made later on the whole array, so the
@@ -651,15 +657,15 @@ export function inferStage(
       why: `${(profile.hetRate * 100).toFixed(1)}% heterozygous as read, over the ceiling, but `
         + `${(dropInCorrected * 100).toFixed(1)}% of calls at markers where it cannot be heterozygous `
         + 'are heterozygous anyway: drop-in. With that removed its heterozygosity places it at '
-        + `${hit.stage} with ${(implied * 100).toFixed(0)}% dropout. How many genomes it carries is not `
+        + `${hit.stage} with ${(implied * 100).toFixed(0)}% dropout${floorSays}. How many genomes it carries is not `
         + 'separable from its heterozygosity once drop-in this heavy is removed',
     }
   }
   return {
     stage: hit.stage,
     ploidy: 'diploid',
-    dropout: Math.max(implied, hit.dropout * CHIP.DROPOUT_SHRINK),
-    basis: 'heterozygosity-shortfall',
+    dropout: Math.max(implied, floor),
+    basis: floorWins ? 'stage-default' : 'heterozygosity-shortfall',
     templates: hit.templates,
     markerFloor: hit.floor,
     caveat: 'consanguinity, copy-neutral LOH, UPD and ancestry differing from the anchor all '
@@ -675,7 +681,7 @@ export function inferStage(
           + 'amplified material, so this sample was amplified and cannot take the bulk parameter '
           + `set. It is placed at ${hit.stage} by its heterozygosity instead`
         : `, which is where ${hit.stage} material sits`)
-      + '. Template count is reported for context and does not predict this figure',
+      + `${floorSays}. Template count is reported for context and does not predict this figure`,
   }
 }
 

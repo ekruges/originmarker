@@ -150,10 +150,27 @@ const p = (hetRate: number, callRate = 0.95) => ({ hetRate, callRate })
 {
   for (const h of [0.168, 0.150, 0.135, 0.116]) {
     const c = inferStage(p(h))
-    assert.equal(c.basis, 'heterozygosity-shortfall')
     assert.ok(c.caveat.includes('ancestry'), 'ancestry bias must travel with the estimate')
     assert.ok(c.caveat.includes('replicate'), 'and the better estimator must be named')
   }
+}
+
+// --- 4c2. the dropout's basis names the figure that set it ---------------------------------------
+//
+// The dropout is the larger of the heterozygosity shortfall and the stage's floor. The label beside it
+// once said "heterozygosity shortfall" while printing the floor, beside a sentence giving the shortfall.
+{
+  let floors = 0
+  for (const h of [0.168, 0.150, 0.135, 0.116]) {
+    const c = inferStage(p(h))
+    const implied = Number(/implies ([\d.]+)% dropout/.exec(c.why)![1]) / 100
+    if (c.dropout > implied + 0.0005) {
+      floors += 1
+      assert.equal(c.basis, 'stage-default', 'the floor set the figure, so the basis is the floor')
+      assert.ok(c.why.includes("this stage's floor"), 'and the sentence says the floor is the figure used')
+    } else assert.equal(c.basis, 'heterozygosity-shortfall')
+  }
+  assert.ok(floors > 0, 'at least one of these sits under its stage floor')
 }
 
 // --- 4d. the replicate estimator inverts correctly, and is a lower bound --------------------------

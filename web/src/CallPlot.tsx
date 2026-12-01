@@ -852,7 +852,9 @@ export function segmentMark(
   return {
     chrom: sg.chrom, startBp: co.start, endBp: co.end, outLoBp: r?.startLoBp, outHiBp: r?.endHiBp, whole: false, gain,
     parent, sentence: noSignal ? `${at}: ${NO_SIGNAL_SAYS}; read here as ${what.replace(/ is (missing|lost)/, ' $1')}.` : `${at}: ${what}.`, lines,
-    word: noSignal ? NO_SIGNAL_WORD : wordOf(gain, parent, !!sg.contested), ...(unplaced ? { unplaced } : {}),
+    // A piece both parents' runs read missing names no parent and no copy count, as its row does.
+    word: noSignal ? NO_SIGNAL_WORD : sg.contested ? "a parent's copy missing, parent not named" : wordOf(gain, parent, !!deeper),
+    ...(unplaced ? { unplaced } : {}),
   }
 }
 
@@ -888,14 +890,17 @@ export function defectMark(
   const whole = d.locus === `chr${d.chrom}`
   const end = whole ? endBp ?? d.endBp : d.endBp
   const named = origin === 'paternal' || origin === 'maternal' ? origin : null
-  const gain = d.kind === 'copy-gain' || d.kind === 'trisomy' || d.kind === 'segmental-duplication'
-  const what = gain ? 'there is an extra copy' : d.kind === 'copy-loss' || d.kind === 'monosomy' ? 'one copy is lost'
-    : d.kind === 'parental-absence' ? "one parent's copy is missing" : headline(d)
+  // The imbalance step is read as uneven shares, whatever kind the row fell back to, as the list reads it.
+  const kind = d.step === 'imbalance' ? 'whole-chromosome' : d.kind
+  const gain = kind === 'copy-gain' || kind === 'trisomy' || kind === 'segmental-duplication'
+  const what = gain ? 'there is an extra copy' : kind === 'copy-loss' || kind === 'monosomy' ? 'one copy is lost'
+    : kind === 'parental-absence' ? "one parent's copy is missing"
+      : headline(kind === d.kind ? d : { ...d, kind, kindWord: undefined })
   return {
     chrom: d.chrom, startBp: whole ? 0 : d.startBp, endBp: end, whole, gain, parent: named,
-    dir: direction(gain, d.kind),
+    dir: direction(gain, kind),
     // A chromosome with no DNA signal says so in the legend and the zoom, as the card does.
-    word: d.noSignal ? NO_SIGNAL_WORD : wordOf(gain, named, !!deeper, undefined, d.kind, d.kindWord),
+    word: d.noSignal ? NO_SIGNAL_WORD : wordOf(gain, named, !!deeper, undefined, kind, kind === d.kind ? d.kindWord : undefined),
     sentence: d.noSignal ? `Whole chromosome ${d.chrom} (${(end / 1e6).toFixed(0)} Mb): ${NO_SIGNAL_SAYS}.`
       : whole ? `Whole chromosome ${d.chrom} (${(end / 1e6).toFixed(0)} Mb): ${what}${named ? `, ${WHOSE[named]}` : ', parent not named'}.`
       : `${where(d.chrom, d.startBp, d.endBp)}: ${what}${named ? `, ${WHOSE[named]}` : ''}.`,

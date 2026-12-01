@@ -5,8 +5,14 @@ import { readFileSync } from 'node:fs'
 import {
   callTitle, changeList, changesText, COUNTED, defectsForResult, disturbedText, figureTitle, headlineOf, kindOf, MEASURED, pairText, pdfCells, readAgainst, rowLine,
   saidOf, spanMb, whereText, whoseText, WORD, type HeadInput,
-  NO_SIGNAL_SAYS, partGainsUnreadSays, reportOf, chromCells, aneuploidyCells,
+  NO_SIGNAL_SAYS, partGainsUnreadSays, reportOf, chromCells, aneuploidyCells, PARTLY_LOST_SAYS, dosageVerdictText,
 } from './pageSays.ts'
+import { readdirSync } from 'node:fs'
+import { literals } from './prose.check.ts'
+import { callDosageOrigin, type Material } from './dosageOrigin.ts'
+import { originPosterior } from './originPosterior.ts'
+import { callSiblingOrigin } from './siblingOrigin.ts'
+import { sexMaterial } from './sexMaterial.ts'
 import { headline as defectHeadline } from './defects.ts'
 import { syngamyTable, tableSampleOf } from './syngamyTable.ts'
 import { KIND_WORD, withMechanism, type Defect } from './defects.ts'
@@ -703,5 +709,76 @@ assert.equal(reportOf({ refusals: [{ claim: 'sample', gate: 'integrity.disturbed
   const row = [...g.counted, ...g.once, ...g.seen][0]
   assert.ok(whoseText(row).startsWith(`${NO_SIGNAL_SAYS}; read here as `), whoseText(row))
   assert.ok(chromCells(false, c, ds).note.startsWith('NO DNA SIGNAL: '), chromCells(false, c, ds).note)
+}
+// ---------------------------------------------------------------- two printed statements, one true
+// Sentences the pass-2 liar hunt found contradicting another surface. Each false one was corrected
+// where it is made; these fail on the old wording.
+{
+  // A chromosome read absent over its whole length says where the change list places the loss.
+  const c12 = { chrom: '12', verdict: 'absent', callFraction: 1, lrrShift: 0 }
+  const rows = [{ chrom: '12', kind: 'parental-absence', startBp: 192_843, endBp: 34_428_857, word: 'consistent' as const }]
+  const cells = chromCells(false, c12, rows)
+  assert.equal(cells.verdict, 'absent', 'the measured verdict stays')
+  assert.ok(cells.note.startsWith('the rate over the whole chromosome; read in pieces') && cells.note.includes('0.2 to 34.4 Mb'), cells.note)
+  assert.ok(!PARTLY_LOST_SAYS.includes('neither present nor absent'), 'a part lost can read absent as a whole')
+  // A whole gain withdrawn later keeps its note; on a sample not reportable it reads higher, not level.
+  const c6 = { chrom: '6', verdict: 'present', note: 'GAINED: x', callFraction: 0.53, lrrShift: 1.86 }
+  assert.ok(chromCells(true, c6).note.startsWith('higher than the rest of this array'), chromCells(true, c6).note)
+  // With both parents loaded the dosage table names them, never "loaded" or "other".
+  assert.equal(dosageVerdictText('loaded-parent', true), "father's copy")
+  assert.equal(dosageVerdictText('other-parent', true), "mother's copy")
+  assert.equal(dosageVerdictText('loaded-parent', false), 'loaded parent')
+  const named = originPosterior({ shift: 0.05, shiftSd: 0.01, material: 'bulk', markers: 1000 },
+    { names: { loaded: 'the father', other: 'the mother' } }).why
+  assert.ok(/for the (father|mother),/.test(named) && !named.includes('loaded parent') && !named.includes('un-genotyped'), named)
+  // Where no array of the kind could answer with both parents genotyped, it does not say one was.
+  let two = 0
+  for (const m of ['bulk', 'esc-single', 'trophectoderm', 'blastomere'] as Material[]) {
+    for (const wholeChromosome of [true, false]) {
+      const why = callDosageOrigin([] as never, [] as never, m, { parents: 2, wholeChromosome }).why
+      if (!why.includes('no array of this kind at this width')) continue
+      two += 1
+      assert.ok(why.includes('both parents genotyped') && !why.includes('Genotyping the second parent'), why)
+    }
+  }
+  assert.ok(two > 0, 'some material and width has no floor with both parents')
+  const self = callDosageOrigin([] as never, [] as never, 'bulk', { wholeChromosome: true, noSelfReference: true }).why
+  assert.ok(self.includes('Allele dosage names no parent on any interval'), self)
+  // The sibling model says how the calls fit, not that the region is a dropout cluster.
+  const sib = callSiblingOrigin(Array(400).fill('AB'), 3, 0.1)
+  assert.equal(sib.hypothesis, 'no-deletion')
+  assert.ok(!sib.why.includes('dropout cluster'), sib.why)
+  // The stage word is attributed, not stated as the genome count.
+  assert.equal(sexMaterial({ stage: { stage: 'haploid', ploidy: 'haploid' } as never, hetRate: 0.01, parentLoaded: true } as never).why, 'the stage reads this cell as haploid, one genome')
+
+  // The old false sentences, read over every printed string of the page and report sources, joined
+  // per file so a sentence split over several literals is read whole.
+  const dir = new URL('./', import.meta.url)
+  const text = readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && !f.includes('.check.'))
+    .map((f) => literals(readFileSync(new URL(f, dir), 'utf8')).map((l) => l.text).join('')).join('\n')
+  for (const old of [
+    'markers where it is homozygous carry the opposite',
+    'reads as neither present nor absent',
+    'Read this as a mixed sample rather than a partial loss',
+    'no window of the minimum size could clear',
+    'smallest callable region is 2,400',
+    'whose DNA is absent or present in extra copies',
+    'No contribution from this parent anywhere',
+    'is reported as gained on its intensity alone',
+    'No parent is named on any interval',
+    'which is chance. No parent is named here',
+    'read as the same embryo',
+    'reads as the same embryo',
+    'most autosomes are not in one copy state',
+    'No lost parent is reported on it',
+    'staged haploid: one genome',
+    'so one sex chromosome is its normal complement',
+  ]) assert.ok(!text.includes(old), `still printed: ${old}`)
+  for (const now of ['divided score reached', "That test asks whether an extra copy is the parent's other homologue",
+    'This table is the dosage channel alone']) assert.ok(text.includes(now), `not printed: ${now}`)
+  // The figure reads the imbalance step and a contested piece as the list does.
+  const plot = readFileSync(new URL('CallPlot.tsx', dir), 'utf8')
+  assert.ok(plot.includes("d.step === 'imbalance' ? 'whole-chromosome'"), 'an imbalance row is not drawn as a copy gone')
+  assert.ok(plot.includes(`sg.contested ? "a parent's copy missing, parent not named"`), 'a contested piece is not drawn as both copies gone')
 }
 console.log('pageSays.check: part-gain line, reportable, no-signal ok')

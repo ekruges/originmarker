@@ -62,6 +62,7 @@ import { runAlerts, type Defect } from './defects'
 import {
   callTitle, cardSays, chromCells, countText, noSignalChroms, segmentSpanText, defectsForResult, gainCells, notReportable, seenHeading, segmentKindText, drawnOf, figureNote, kindBesideWord, MEASURED_WHERE, measuredSentence,
   PARENT_SENTENCE, readAgainst, seenMarkText, sexLine, tagOf, WORD, assemblyText, finalWhereOf, foldUnmeasured, dropParentGaps, NO_PARENT_TABLE_SAYS, listPieces, type TablePiece, type ChangeList, stageDoubtText,
+  PARTLY_LOST_SAYS,
 } from './pageSays'
 import { groupUnits } from './abnormalities'
 import { ORIGIN_WORD, readingOf, split, stretchText, timeGroup } from './timing'
@@ -1778,8 +1779,8 @@ function SegmentCallout({ segments }: { segments: Segment[] }) {
   return (
     <Section title="What the scans read">
       <Text size="xs" mb={4} style={{ maxWidth: 760, lineHeight: 1.5 }}>
-        A partly changed chromosome reads as neither present nor absent as a whole, so it is scanned
-        in stretches. Two different things are read. <b>A parent&apos;s copy missing</b> means that
+        A whole chromosome&apos;s reading does not say where on it a change sits, so it is also
+        scanned in stretches. Two different things are read. <b>A parent&apos;s copy missing</b> means that
         parent&apos;s alleles are absent over the stretch: the DNA there came from the other parent.
         <b> Copy lost</b> or <b>extra copy</b> means the DNA itself is absent or added, called only
         where the array stopped genotyping and the intensity agrees by at least 1.0 log2.
@@ -1883,8 +1884,7 @@ function SampleDetail({ result: r, maternal, profile, gates: g, series, name }: 
       {r.segments.length > 0 && (
         <Section title={seenHeading(notReportable(r), 'Segments inside a chromosome')}>
           <Text size="xs" c="dimmed" mb={6} style={{ maxWidth: 780, lineHeight: 1.5 }}>
-            A chromosome that is partly lost reads as neither present nor absent, so the whole
-            chromosome comes back unclear and the missing part goes unreported. These are the
+            {PARTLY_LOST_SAYS} These are the
             regions inside a chromosome where a parent&rsquo;s alleles or the DNA itself are
             missing, or where there are extra copies, at a rate the rest of this genome does not
             reach. Each row says which.

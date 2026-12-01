@@ -29,7 +29,7 @@ export const CLAIM_SAYS: Record<string, string> = {
 export { CAUSE_SAYS }
 
 const GATE_SAYS: Record<string, string> = {
-  'normal-majority': 'most autosomes are not in one copy state',
+  'normal-majority': `fewer than ${percent(NORMAL_MAJORITY_MIN)} of autosomes are in one copy state`,
   'drop-in.no-alleles': 'drop-in on this array, and no alleles to read the segment by',
   'call-rate.part-gain': `gains of part of a chromosome are not read on this sample: its call rate on chromosomes 1 to 22 is under the ${percent(COMPLEX_CALL_RATE)} at or over which they have been checked against known answers`,
   'stage.drop-in': 'drop-in on this array',
