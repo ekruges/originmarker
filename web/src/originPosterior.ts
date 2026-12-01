@@ -416,6 +416,9 @@ export interface PosteriorInput {
 }
 
 export interface PosteriorOptions {
+  /** The words for the two sides, where the caller knows them: with both parents loaded the loaded
+   *  side is one named parent and the other side is the other, which is genotyped too. */
+  names?: { loaded: string; other: string }
   /** Prior over the three classes. Defaults to uniform, which is what marginalising means here. */
   /**
    * A SOFT prior over the copy-number class. Never a point mass.
@@ -612,8 +615,8 @@ export function originPosterior(
   else limitedBy = 'amplification'
 
   const pct = (x: number) => (100 * x).toFixed(1)
-  const why = `posterior ${calibrated.toFixed(4)} for the `
-    + `${named === 'other' ? 'un-genotyped' : 'loaded'} parent, band ${band} `
+  const why = `posterior ${calibrated.toFixed(4)} for `
+    + `${named === 'other' ? opts.names?.other ?? 'the un-genotyped parent' : opts.names?.loaded ?? 'the loaded parent'}, band ${band} `
     + `(${BAND_LABEL[band]}), marginalised over the three copy-number classes and over mosaic `
     + `fraction. Class posterior: loss ${pct(classPosterior.loss)}%, gain `
     + `${pct(classPosterior.gain)}%, copy-neutral ${pct(classPosterior['cnn-loh'])}%`

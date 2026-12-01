@@ -987,9 +987,10 @@ export async function scoreSample(input: {
         if (c.aneuploidy !== 'gain') {
           result.limits.push(`chr${c.chrom}: the alleles read only one parent's copy here, but this `
             + `chromosome's intensity sits ${c.lrrShift.toFixed(2)} log2 ABOVE the chromosomes this `
-            + 'array is measured against, and a copy that is missing cannot do that. No lost parent '
-            + 'is reported on it. The intensity does not clear the bar an extra copy is called at, '
-            + 'so no gain is reported either.')
+            + 'array is measured against, and a copy that is missing cannot do that. So the whole '
+            + 'chromosome is not reported as a lost copy from this reading; a stretch on it that the '
+            + 'absence scan reads is reported on that scan. The intensity does not clear the bar an '
+            + 'extra copy is called at, so no gain is reported either.')
         }
         continue
       }
@@ -1810,7 +1811,7 @@ export async function scoreSample(input: {
           `chr${sg.chrom} ${mb(sg.startBp)}-${mb(sg.endBp)} Mb is under ${OTHER_MIN_SPAN_BP / 1e6} Mb, where a stretch both `
           + `parents share reads the same in the alleles. It is reported as a loss of the ${otherRole} copy because `
           + (sg.shortBy === 'intensity' ? 'intensity falls across it as well.'
-            : `another array of this run, read as the same embryo, shows the ${otherRole} alleles across it.`))
+            : `another array of this run, whose alleles read as the same genome as this one, shows the ${otherRole} alleles across it.`))
       }
       for (const sg of short) {
         result.refusals!.push({ claim: 'segment', chrom: sg.chrom, gate: 'other-parent.under-span',
@@ -1824,7 +1825,7 @@ export async function scoreSample(input: {
           `No ${otherRole} allele is seen on ${short.map((sg) => `chr${sg.chrom} ${mb(sg.startBp)}-${mb(sg.endBp)} Mb`).join(', ')}. `
           + `Under ${OTHER_MIN_SPAN_BP / 1e6} Mb that is reported as a loss of the ${otherRole} copy only `
           + 'with a second line, and here there is none: intensity does not measurably fall across it, '
-          + 'and no other array of this run that reads as the same embryo shows those alleles there. '
+          + 'and no other array of this run whose alleles read as the same genome as this one shows those alleles there. '
           + 'A stretch where both parents carry the same DNA reads the same in the alleles with one '
           + 'parent loaded. The other parent\'s array, or another cell of the embryo, settles it.',
         )
@@ -1963,8 +1964,9 @@ export async function scoreSample(input: {
         + 'being intact. Each chromosome is scored against the median absence rate of this '
         + "sample's OTHER chromosomes, and on a genome where most of them carry events that "
         + `median is itself an affected chromosome. A true lost copy reads ${pct(lossRate, 1)} `
-        + 'here, and the bar on those chromosomes has risen far enough that no window of the '
-        + 'minimum size could clear the calling threshold even if the whole window were missing.',
+        + 'here, and the bar on those chromosomes has risen far enough that a window of the minimum '
+        + 'size missing one parent\'s copy throughout would not clear the calling threshold. A '
+        + 'stretch reading more absence than one lost copy gives can still clear it.',
       )
     }
   }
@@ -2203,9 +2205,8 @@ export async function scoreSample(input: {
     }
     const h = hetByChrom.get(chrom) ?? { offered: 0, informative: 0, het: 0 }
     const background = externalHetBackground(hetByChrom, chrom)
-    const c = callHomologue(
-      h.informative ? h.het / h.informative : NaN, h.informative, background,
-    )
+    const rate = h.informative ? h.het / h.informative : NaN
+    const c = callHomologue(rate, h.informative, background)
     return {
       where,
       kind,
@@ -2213,7 +2214,13 @@ export async function scoreSample(input: {
         ? 'this parent, other homologue (meiotic)' : 'not determinable',
       // The extra-copy sentence is about a gain; a loss here carries the homologue reading alone.
       // With no parent loaded the homologue test has nothing to read, and the reason says only that.
-      why: pat.absent ? NO_PARENT_ALLELES : mat || event === 'loss' ? c.why
+      // On a loss the homologue test, which asks about an extra copy, says only what it measured.
+      why: pat.absent ? NO_PARENT_ALLELES
+        : !mat && event === 'loss' && Number.isFinite(rate) && Number.isFinite(background)
+        ? `chr${chrom} as a whole reads ${(rate * 100).toFixed(1)}% heterozygous against a `
+          + `${(background * 100).toFixed(1)}% background. That test asks whether an extra copy is the `
+          + "parent's other homologue; it does not count this stretch's copies or say whose copy is lost"
+        : mat || event === 'loss' ? c.why
         : `${c.why}. Which PARENT supplied it is not in question: this cell carries one `
           + 'parent\'s genome, so the extra copy is that parent\'s. Naming a parent for a '
           + 'gain needs a biparental cell and both parents loaded.',
@@ -2386,6 +2393,9 @@ export async function scoreSample(input: {
         // contributes nothing, which is the honest value of the evidence.
         intensityZ: intensityDetects(intensityZ, wholeChromosome) ? intensityZ : undefined,
         parents: mat ? 2 : 1,
+        // With both loaded the channel reads the first slot's array, and its two sides are both named.
+        names: mat ? { loaded: soloRole === 'paternal' ? 'the father' : 'the mother',
+          other: soloRole === 'paternal' ? 'the mother' : 'the father' } : undefined,
         windowLogRSd,
         // The class decides which floor applies, and the floors differ enormously: a
         // copy-neutral event on single-cell material has one at 0.399 where a loss has
@@ -2452,7 +2462,7 @@ export async function scoreSample(input: {
             + 'and copy-neutral share, so the direction of the shift carries no parental '
             + 'information at all. When an earlier build did name a parent in this band, an '
             + 'injection series on real arrays scored it right 0.51 to 0.56 of the time, '
-            + 'which is chance. No parent is named here',
+            + 'which is chance. Allele dosage names no parent here',
         }
         : null
       return {
@@ -2701,7 +2711,8 @@ export async function scoreSample(input: {
               + `${soloRole} array is heterozygous read ${pct(het / Math.max(1, markers), 1)} `
               + `heterozygous, which is one contribution, and `
               + `${pct(opp / Math.max(1, oppMarkers), 2)} of ${oppMarkers.toLocaleString()} `
-              + `markers where it is homozygous carry the opposite homozygote, which is `
+              + `markers where it is homozygous and this sample is called homozygous carry the opposite `
+              + 'homozygote, which is '
               + `${absent === 'loaded' ? 'too high for its own copy to be present'
                 : 'too low for its own copy to be absent'}. So the ${named} copy is the absent one.`
             : c.why,
@@ -2764,7 +2775,8 @@ export async function scoreSample(input: {
       }
     })
     for (const c of result.siblingCalls) {
-      log(c.hypothesis === 'refused' ? 'WARN' : 'DONE', `sibling call ${c.where}${tagOf(result)(c.where)}: ${c.why}`)
+      log(c.hypothesis === 'refused' ? 'WARN' : 'DONE', `sibling reading ${c.where}${tagOf(result)(c.where)}, `
+        + `logged only and not used by the change list: ${c.why}`)
     }
   }
 

@@ -468,6 +468,20 @@ export const SEEN: Record<'gain' | 'loss' | 'none', string> = {
 
 export const NOT_REPORTED_SAYS = 'Not reported: this sample is not reportable.'
 
+/** What a whole-chromosome reading can and cannot say of a part lost, wherever a page or report
+ *  introduces the scan in stretches. */
+export const PARTLY_LOST_SAYS = "A whole chromosome's reading averages over all of it, so a partly lost "
+  + 'chromosome can read present, or absent where the lost part is large, and that reading does not say '
+  + 'where the loss is.'
+
+/** A dosage verdict as the report prints it. With both parents loaded the channel reads the father's
+ *  array (Syngamy puts him in the first slot), so its two sides are named. */
+export const dosageVerdictText = (verdict: string, twoParents?: boolean): string =>
+  // ponytail: names the father from the page's slot order (Syngamy.tsx: soloRole); pass the role in
+  // if a caller ever loads both parents with the mother in the first slot.
+  twoParents && verdict === 'loaded-parent' ? "father's copy"
+    : twoParents && verdict === 'other-parent' ? "mother's copy" : verdict.replace(/-/g, ' ')
+
 export { NO_SIGNAL_SAYS, NO_SIGNAL_WORD }
 
 
@@ -733,6 +747,9 @@ export function chromSeen(c: ChromState): Seen {
   if (c.alleleGain?.verdict === 'gain') return 'gain'
   if (c.lostParent) return 'loss'
   if (c.mixed || c.alleleGain?.verdict === 'imbalance') return 'none'
+  // A whole call withdrawn later keeps its note, and the note is how it read.
+  if (c.note?.startsWith('GAINED: ')) return 'gain'
+  if (c.note?.startsWith('LOST: ')) return 'loss'
   return 'same'
 }
 
@@ -760,13 +777,14 @@ export type TablePiece = { chrom: string; kind: string; startBp: number; endBp: 
 export const listPieces = (l: ChangeList): TablePiece[] =>
   [...l.counted, ...l.once, ...l.seen, ...l.notReported?.rows ?? []].flatMap((g) => g.pieces.map((p) => ({ ...p, word: g.word })))
 
+// A piece on a chromosome with no DNA signal is named as the card names it, with its status.
+const piecesText = (on: readonly TablePiece[]): string =>
+  `read in pieces, ${on.map((d) => `${d.noSignal ? NO_SIGNAL_WORD : directionOf(d.kind) ?? 'finding'} ${mb1(d.startBp)} to ${mb1(d.endBp)} Mb`
+    + `${d.word ? `, ${STATUS_SAYS[d.word]}` : ''}`).join('; ')}`
+
 function withdrawnNote(c: ChromState, rows: readonly TablePiece[]): string {
   const on = rows.filter((d) => d.chrom === c.chrom)
-  // A piece on a chromosome with no DNA signal is named as the card names it, with its status.
-  return on.length
-    ? `not called whole: read in pieces, ${on.map((d) => `${d.noSignal ? NO_SIGNAL_WORD : directionOf(d.kind) ?? 'finding'} ${mb1(d.startBp)} to ${mb1(d.endBp)} Mb`
-      + `${d.word ? `, ${STATUS_SAYS[d.word]}` : ''}`).join('; ')}`
-    : 'not called whole: no change stands on it'
+  return on.length ? `not called whole: ${piecesText(on)}` : 'not called whole: no change stands on it'
 }
 
 /** A chromosome's verdict and note, as every chromosome table prints them. `rows` is the sample's
@@ -784,6 +802,12 @@ export function chromCells(
   if (!seen && c.note && !c.aneuploidy && WHOLE_NOTE.test(c.note)) return { verdict, note: withdrawnNote(c, rows) }
   if (!seen && c.aneuploidy === 'loss' && c.noSignal) {
     return { verdict, note: `NO DNA SIGNAL: ${NO_SIGNAL_SAYS}. ${(c.note ?? '').replace(WHOLE_NOTE, '')}`.trim() }
+  }
+  // The absence rate is over the whole chromosome, and a large part lost can clear the ceiling on its
+  // own: where the change list holds pieces on it, the note says where, so "absent" is not read as all of it.
+  const parts = rows.filter((d) => d.chrom === c.chrom)
+  if (!seen && c.verdict === 'absent' && !c.aneuploidy && !c.lostParent && !c.note && parts.length) {
+    return { verdict, note: `the rate over the whole chromosome; ${piecesText(parts)}` }
   }
   if (!seen || !c.note) return { verdict, note: c.note ?? '' }
   const nums = [Number.isFinite(c.callFraction) ? `calls at ${c.callFraction.toFixed(2)}x of the genome median` : '',

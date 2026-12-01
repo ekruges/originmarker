@@ -91,8 +91,10 @@ export function methodsParagraph(run: MethodsRun): Methods {
     + `${v('Z_CHROMOSOME')}, and a shift of at least ${v('COPY_SHIFT_FLOOR')} for a loss or `
     + `${v('COPY_SHIFT_GAIN_FLOOR')} for a gain). Segments were scanned in windows of at least `
     + `${v('MIN_SEGMENT_MARKERS')}, kept where the log-likelihood ratio cleared ${v('SEGMENT_LRT')} and the `
-    + `intensity moved by ${v('SEGMENT_LRR_SHIFT')} for a loss or ${v('SEGMENT_GAIN_SHIFT')} for a gain, and no `
-    + `segment shorter than ${v('MIN_SEGMENT_SPAN_BP')} (a gain piece ${v('MIN_GAIN_SPAN_BP')}) was printed.`)
+    + `intensity moved by ${v('SEGMENT_LRR_SHIFT')} for a loss or ${v('SEGMENT_GAIN_SHIFT')} for a gain`
+    + (parents ? `; a parent's copy missing was also read in runs against each loaded parent's own markers, with no `
+      + `window minimum, kept where the divided score reached ${v('OTHER_LRT')}` : '')
+    + `; and no segment shorter than ${v('MIN_SEGMENT_SPAN_BP')} (a gain piece ${v('MIN_GAIN_SPAN_BP')}) was printed.`)
   s.push(`A sample was not reported where a share of ${v('COMPLEX_DEVIANT_FRACTION')} or more of its autosomes `
     + 'was changed, or where its stage did not resolve; what was seen on it was listed apart, and every claim '
     + `withheld was listed with its cause. A gain of part of a chromosome was not read on a sample calling under `

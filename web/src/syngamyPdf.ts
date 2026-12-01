@@ -22,7 +22,7 @@ import {
   aneuploidyCells, cardSays, chromCells, countText, disturbedText, gainCells, kindSeen, notReportable, NOT_REPORTED_SAYS,
   readAgainst, seenHeading, seenLocus, PART_GAINS_UNREAD_SHORT, segmentKindText, noSignalChroms, segmentSpanText, stateWord, summaryParts, verdictText, kindBesideWord, MEASURED, MEASURED_WHERE, pdfCells,
   PARENT_SENTENCE, sexLine, tagOf, WORD, assemblyText, finalWhereOf, foldUnmeasured, NO_PARENT_TABLE_SAYS, listPieces, type TablePiece,
-  type CardSays, type ChangeRow, stageDoubtText,
+  type CardSays, type ChangeRow, stageDoubtText, PARTLY_LOST_SAYS, dosageVerdictText,
 } from './pageSays.ts'
 import { locus, stageDoubt } from './stage.ts'
 import { sexGates, shownSex } from './sexMaterial.ts'
@@ -538,8 +538,10 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
       int(r.informative),
     ]
   }))
-  text('Chromosomal change is a whole chromosome or a region whose DNA is absent or present in '
-    + 'extra copies, read from the array no longer genotyping it with the intensity agreeing, and '
+  text('Chromosomal change is a whole chromosome or a region with a parent\'s copy missing, read '
+    + 'from the alleles against the parents, or with DNA absent or present in extra copies, read '
+    + 'from the array no longer genotyping it with the intensity agreeing. Where copy number is not '
+    + 'read, a parent\'s copy missing may be both copies from the other parent. Each is '
     + 'reported per sample below with its coordinates. "none detected" is not a clean bill: a '
     + 'region under the size floor, or on a chromosome whose calls are not measuring it, is not '
     + 'reported either way.', 6.5, 'Helvetica-Oblique', 2, GREY)
@@ -868,12 +870,14 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
     }
     if (r.segments.length) {
       heading(seenHeading(seen, 'Segmental change'), 8.6)
-      text('A partly lost chromosome reads as neither present nor absent, so the whole chromosome '
-        + 'comes back unclear and the missing part goes unreported. Each region below is scored '
+      text(`${PARTLY_LOST_SAYS} Each region below is scored `
         + "against the median rate of this sample's OTHER chromosomes, which one event cannot "
-        + 'move. The span is the resolution rather than the event: the smallest callable region '
-        + 'is 2,400 informative markers, and a real event smaller than that is reported at the '
-        + 'size of the window that found it.', 7.4, 'Helvetica', 2.4, GREY)
+        + 'move. The span is the resolution rather than the event: the window scan\'s smallest '
+        + `region is ${barValue(barIn(applied, 'MIN_SEGMENT_MARKERS'))} informative markers, and a real event smaller than that is reported at the `
+        + 'size of the window that found it.'
+        + (r.noParent ? '' : ' A run read against a loaded parent\'s own markers has no marker minimum: it is '
+          + `kept where its divided score reaches ${barValue(barIn(applied, 'OTHER_LRT'))}, and its Score is on that scale.`),
+      7.4, 'Helvetica', 2.4, GREY)
       table(
         [{ head: 'Chromosome', w: 118 }, { head: 'What', w: 82 },
           { head: 'Breakpoint interval', w: 78 },
@@ -958,7 +962,9 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
         + 'marginalised into a calibrated probability rather than assumed, and the confidence '
         + 'column carries its band. Where a '
         + 'material and interval width have no detection floor at all, the row reads not evaluable '
-        + 'rather than refused: no array of that kind could have answered, whatever its quality.',
+        + 'rather than refused: no array of that kind could have answered, whatever its quality. '
+        + 'This table is the dosage channel alone; the change list weighs it with the allele '
+        + 'channels, so a row there can name a different parent, or none.',
       7.4, 'Helvetica', 2.4, GREY)
       table(
         [{ head: 'Chromosome', w: 64 }, { head: 'Verdict', w: 104 },
@@ -969,7 +975,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
           { head: 'Window', w: 42, right: true }],
         r.dosageCalls.map((d) => [
           `${d.where}${tagOf(r)(d.where)}`,
-          { v: seen ? verdictText(true, d.verdict) : d.verdict.replace(/-/g, ' '),
+          { v: seen ? verdictText(true, d.verdict) : dosageVerdictText(d.verdict, r.twoParents),
             colour: (d.verdict === 'loaded-parent' || d.verdict === 'other-parent')
               ? INK : GREY },
           // Bands C and D print grey, so a weak number cannot be read as a strong one.
@@ -1228,9 +1234,8 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
   y -= 3
   const anySeg = results.some((f) => f.result!.segments.length)
   if (anySeg) {
-    text('Segmental loss was scanned for within each chromosome, because a chromosome that is '
-      + 'only partly lost reads as neither present nor absent and its whole-chromosome verdict '
-      + 'is therefore uninformative. A multiscale likelihood-ratio scan over windows of at least '
+    text('Segmental loss was scanned for within each chromosome, because a whole-chromosome '
+      + 'reading averages over the chromosome and does not say where on it a loss sits. A multiscale likelihood-ratio scan over windows of at least '
       + `${barValue(barIn(applied, 'MIN_SEGMENT_MARKERS'))}, called and informative, was scored against a robust external null, the median `
       + "per-chromosome absence rate of that sample's OTHER chromosomes, so that one event cannot "
       + 'inflate the rate it is tested against. The calling threshold is empirical rather than a '

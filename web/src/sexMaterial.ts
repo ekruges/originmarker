@@ -49,7 +49,7 @@ export function sexMaterial(o: {
     }
   }
   if (s.stage === 'haploid' || s.ploidy === 'haploid') {
-    return { diploid: false, haploid: true, staged: true, why: 'this cell is staged haploid: one genome' }
+    return { diploid: false, haploid: true, staged: true, why: 'the stage reads this cell as haploid, one genome' }
   }
   if (o.parentLoaded) return { diploid: true, haploid: false, staged: true, why: '' }
   const h = o.hetRate

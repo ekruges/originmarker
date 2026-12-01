@@ -409,6 +409,8 @@ export function callDosageOrigin(
     parents?: 1 | 2
     /** No parental array was loaded: the sentence names no loaded parent and offers no second one. */
     noParent?: boolean
+    /** The words for the two sides: see PosteriorOptions.names. Unset, the loaded and un-genotyped parent. */
+    names?: { loaded: string; other: string }
     /**
      * Spread of the window log2R, which decides whether the CLASS can be separated from its
      * nearest feasible alternative. Two states are separable when they differ by more than
@@ -492,10 +494,12 @@ export function callDosageOrigin(
       why: opts.noParent
         ? 'no parental array was loaded, so allele dosage names no parent'
         : `a ${whole ? 'whole chromosome' : '12 Mb-scale interval'} on ${MATERIAL_SAYS[material]} material has `
-        + 'no detection floor at 1% false positives for any mosaic fraction up to 0.70 with one '
-        + 'genotyped parent. This is not a refusal of this array: no array of this kind at this '
-        + 'width could answer. Genotyping the second parent is worth about threefold in detectable '
-        + 'fraction and is the largest single improvement available',
+        + 'no detection floor at 1% false positives for any mosaic fraction up to 0.70 with '
+        + `${parents === 2 ? 'both parents genotyped' : 'one genotyped parent'}. This is not a refusal of this `
+        + 'array: no array of this kind at this '
+        + 'width could answer'
+        + (parents === 2 ? '' : '. Genotyping the second parent is worth about threefold in detectable '
+        + 'fraction and is the largest single improvement available'),
     }
   }
   // 2. IS THIS ARRAY USABLE. Kept separate from the interval question on purpose: this is a
@@ -508,8 +512,8 @@ export function callDosageOrigin(
     return {
       ...base, verdict: 'array-excluded',
       why: 'this array has no undisturbed genome left to reference against, so the self-referenced '
-        + 'statistic every origin call here depends on would be measuring its own reference. No '
-        + 'parent is named on any interval of this array, at any confidence',
+        + 'statistic every origin call here depends on would be measuring its own reference. Allele '
+        + 'dosage names no parent on any interval of this array, at any confidence',
     }
   }
 
@@ -637,6 +641,7 @@ export function callDosageOrigin(
     {
       calibration: opts.calibration ?? (SHIPPED_MAPS as never),
       obligateHetOnly: opts.obligateHetOnly,
+      names: opts.names,
     },
   )
 
@@ -702,7 +707,7 @@ export function callDosageOrigin(
     classWhy,
     posterior: post,
     verdict: named,
-    why: `${post.parent === 'loaded' ? "the loaded parent's" : "the un-genotyped parent's"} copy is `
+    why: `${post.parent === 'loaded' ? opts.names?.loaded ?? 'the loaded parent' : opts.names?.other ?? 'the un-genotyped parent'}'s copy is `
       + `the affected one, at a calibrated confidence of ${post.confidence.toFixed(4)} `
       + `(band ${post.band}, ${BAND_LABEL[post.band]}). Centroid shift ${shift.toFixed(4)} against `
       + `this array's own genome at z ${z.toFixed(2)}, over this material's ${floor} detection `

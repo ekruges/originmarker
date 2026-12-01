@@ -1573,7 +1573,7 @@ export function classify(
     if ((lrrShift.get(c) as number) < ONE_EXTRA_COPY_MAX) continue
     const { ratio, centre, share } = offPoleRatio(offPoleOf(c), referenceOffPole)
     if (!Number.isFinite(ratio)) {
-      limits.push(`chr${c} is reported as gained on its intensity alone: whether it carries two `
+      limits.push(`chr${c} reads as gained on its intensity alone: whether it carries two `
         + 'different alleles, which is what separates a third copy from one homologue at twice the '
         + "intensity, cannot be read on this file. Its B-allele frequencies, or those of the "
         + 'chromosomes it would be measured against, sit at the homozygous poles throughout.')
@@ -1787,8 +1787,10 @@ export function classify(
       + `between chromosomes, and the cleanest chromosome still sits at ${pct(minChrom)}, above `
       + `this sample's own ceiling of ${pct(explainable)}. A lost segment would leave the rest of `
       + 'the genome clean and does not look like this; two genomes blended in one tube do, '
-      + 'because every chromosome then carries both contributions. Read this as a mixed sample '
-      + 'rather than a partial loss. No reanalysis separates them.',
+      + 'because every chromosome then carries both contributions. Read this genome-wide level as a '
+      + 'mixed sample rather than a partial loss; no reanalysis separates the two. A stretch listed '
+      + 'as missing a copy is read above this level, against the sample\'s other chromosomes, and '
+      + 'stands on that reading.',
     )
   }
 
@@ -1800,9 +1802,15 @@ export function classify(
       + 'complement, duplicated. Nothing here required chrY.')
   }
   if (originClass === onlyOther && spermType === 'unknown') {
-    notes.push(`No contribution from this parent anywhere, so the genome is ${otherRole} in `
-      + 'origin. chrY alone would not have separated this from an X-bearing sperm carrying a '
-      + 'full paternal genome.')
+    // The reading is the genotype calls. A Y read from intensity is the father's, so with the father
+    // loaded the note says a Y would disagree with it.
+    notes.push(`No contribution from this parent is seen in the genotype calls, so by those calls the `
+      + `genome is ${otherRole} in origin. `
+      + (role === 'paternal'
+        ? 'A Y read on this sample from intensity or allele fractions would be the father\'s and would '
+          + 'disagree with that. '
+        : '')
+      + 'chrY alone would not have separated this from an X-bearing sperm carrying a full paternal genome.')
   }
   if (spermType === 'X_bearing') {
     notes.push("No chrY, yet the parent's alleles are present on chrX as well as the autosomes: "
