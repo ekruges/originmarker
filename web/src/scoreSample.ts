@@ -2217,7 +2217,7 @@ export async function scoreSample(input: {
       // On a loss the homologue test, which asks about an extra copy, says only what it measured.
       why: pat.absent ? NO_PARENT_ALLELES
         : !mat && event === 'loss' && Number.isFinite(rate) && Number.isFinite(background)
-        ? `chr${chrom} as a whole reads ${(rate * 100).toFixed(1)}% heterozygous against a `
+        ? `Over the whole of chr${chrom}, ${(rate * 100).toFixed(1)}% of calls are heterozygous against a `
           + `${(background * 100).toFixed(1)}% background. That test asks whether an extra copy is the `
           + "parent's other homologue; it does not count this stretch's copies or say whose copy is lost"
         : mat || event === 'loss' ? c.why
