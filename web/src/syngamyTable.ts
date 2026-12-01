@@ -95,7 +95,7 @@ export function tableSampleOf(name: string, r: ParentageResult, says: CardSays,
     explainable: r.explainable,
     informative: r.informative,
     stage: r.stage?.stage,
-    note: [failed, says.list.partGainsUnread !== undefined ? partGainsUnreadSays(says.list.partGainsUnread) : '']
+    note: [...(r.fileNotices ?? []).map((n) => `${n.headline} ${n.body}`), failed, says.list.partGainsUnread !== undefined ? partGainsUnreadSays(says.list.partGainsUnread) : '']
       .filter(Boolean).join(' ') || undefined,
     // On a sample not reportable a row states what was seen against the rest of the array, with no
     // class, parent or evidence sentence that would state a copy lost or gained.

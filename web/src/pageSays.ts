@@ -360,6 +360,11 @@ export interface ChangeList {
   /** The call rate on chromosomes 1 to 22, set where it is under COMPLEX_CALL_RATE on a sample
    *  reported: gains of part of a chromosome are not read there (PART_GAINS_UNREAD). */
   partGainsUnread?: number
+  /** The chromosomes 1 to 22 a file cut short holds (fileScope.scopeOf), named in place of all 22. */
+  scope?: string
+  /** The chromosomes 1 to 22 both the sample's and its parents' files hold, where a parent's file is
+   *  cut short: a sentence on the parents' copies names only these. */
+  parentScope?: string
 }
 
 /** What a sample under the part-gain call-rate line says, whether or not a gain was proposed on it. */
@@ -893,7 +898,7 @@ export function changesText(l: ChangeList): string {
   const { changes: n, findings } = cardCounts(l)
   const once = l.once.length
   // Scoped to what the list reads, so it cannot contradict the sex-chromosome line beside it.
-  return `${n ? `${plural(n, 'change')} found` : 'No gain or loss found'} on ${LIST_SCOPE}${l.sexRead ? ' and the sex chromosomes' : ''}${findings ? `, ${plural(findings, 'finding')}` : ''}`
+  return `${n ? `${plural(n, 'change')} found` : 'No gain or loss found'} on ${l.scope ?? LIST_SCOPE}${l.sexRead ? ' and the sex chromosomes' : ''}${findings ? `, ${plural(findings, 'finding')}` : ''}`
     + `${once ? `; ${once} more stretch${once === 1 ? '' : 'es'} seen once, not confirmed` : ''}.`
     + (l.partGainsUnread !== undefined ? ` ${partGainsUnreadSays(l.partGainsUnread)}` : '')
 }
@@ -1058,9 +1063,12 @@ export function figureTitle(head: Headline, l: ChangeList, h: HeadInput): string
   return drawnTitle(head, l, h)
 }
 
+/** Every chromosome, or on a file cut short the ones it holds. */
+const every = (l: ChangeList): string => l.scope ?? 'every chromosome'
+
 function drawnTitle(head: Headline, l: ChangeList, h: HeadInput): string {
   if (l.notReported) {
-    return `${h.noParent ? 'Copy number along every chromosome' : head.line.split('. ')[0].replace(/\.$/, '')}. `
+    return `${h.noParent ? `Copy number along ${every(l)}` : head.line.split('. ')[0].replace(/\.$/, '')}. `
       + 'This sample is not reportable, so nothing marked is reported.'
       + (l.partGainsUnread !== undefined ? ` ${partGainsUnreadSays(l.partGainsUnread)}` : '')
   }
@@ -1075,15 +1083,15 @@ function drawnTitle(head: Headline, l: ChangeList, h: HeadInput): string {
   const except = what || once ? `, except ${[what, once ? count(once, 'stretch seen once', 'stretches seen once') : ''].filter(Boolean).join(' and ')}` : ''
   // Where the list read the sex chromosomes, the figure says so and that it does not draw them.
   const sexRow = [...l.counted, ...l.once, ...l.seen].some(isSexRow)
-  const none = (n ? '' : ` No gain or loss was found on ${LIST_SCOPE}${l.sexRead && !sexRow ? ' and the sex chromosomes; '
+  const none = (n ? '' : ` No gain or loss was found on ${l.scope ?? LIST_SCOPE}${l.sexRead && !sexRow ? ' and the sex chromosomes; '
     + `this figure draws ${LIST_SCOPE}` : ''}.`)
     + (l.partGainsUnread !== undefined ? ` ${partGainsUnreadSays(l.partGainsUnread)}` : '')
   const marked = join(n ? count(n, 'change', 'changes') : '')
-  if (h.noParent) return `Copy number along every chromosome${marked ? `, with ${marked} marked` : ''}.${none}`
-  if (head.word === 'BOTH PARENTS') return `Both parents' copies are present on every chromosome${except}.${none}`
+  if (h.noParent) return `Copy number along ${every(l)}${marked ? `, with ${marked} marked` : ''}.${none}`
+  if (head.word === 'BOTH PARENTS') return `Both parents' copies are present on ${l.parentScope ?? every(l)}${except}.${none}`
   if (head.word.endsWith('+ SECOND PARENT')) {
     const who = head.word.startsWith('MOTHER') ? "mother's" : "father's"
-    return `The ${who} copy and a second parent's copy are present on every chromosome${except}.${none}`
+    return `The ${who} copy and a second parent's copy are present on ${l.parentScope ?? every(l)}${except}.${none}`
   }
   if (head.word === 'UNCLEAR') {
     return `Whose copies this cell carries is unclear${n ? `; ${count(n, 'change is', 'changes are')} marked` : ''}.`
@@ -1112,7 +1120,8 @@ export function cardSays(r: ParentageResult, m: ParentageResult | undefined, cls
   const sc = r.sexChromosome
   const list = { ...changeList(defects, setup, reportOf(r) !== 'not reportable'),
     sexRead: !!sc && (sc.constitution !== 'unresolved' || !!sexRow(sc, r.sexMaterial)),
-    ...(partGainsUnreadOf(r) !== undefined ? { partGainsUnread: partGainsUnreadOf(r) } : {}) }
+    ...(partGainsUnreadOf(r) !== undefined ? { partGainsUnread: partGainsUnreadOf(r) } : {}),
+    ...(r.fileScope ? { scope: r.fileScope } : {}), ...(r.parentScope ? { parentScope: r.parentScope } : {}) }
   const h = headInput(r, m, cls)
   const head = headlineOf(h, changesText(list))
   return { setup, list, head, defects, title: figureTitle(head, list, h) }
@@ -1387,6 +1396,24 @@ export function foldUnmeasured<C extends ChromState>(
     line: !bare.length ? null : bare.length === 1 ? `Whether a parent's alleles are absent is not measured on ${bare[0]}.`
       : `Whether a parent's alleles are absent is not measured on ${bare.length} chromosomes: ${bare.join(', ')}.`,
   }
+}
+
+/**
+ * A parent's file that does not hold some chromosomes: on them the sample is read as with no parent
+ * loaded. Their rows that read only "parent's alleles not measured" go from the tables, and so does any
+ * reason a chromosome was not measured, so no row says that parent's copy is missing, present or not
+ * measured there; a row that carries a reading of its own (a copy-number call) stays.
+ */
+export function dropParentGaps(r: Pick<ParentageResult, 'chroms' | 'unmeasured' | 'parentNotIn'>, notIn: readonly string[]): void {
+  if (!notIn.length) return
+  const out = new Set(notIn)
+  // Only the parent's reading goes: a row with a reading that needs no parent is kept whole.
+  const parentOnly = (c: ParentageResult['chroms'][number]) => c.verdict === 'not_measured'
+    && !c.aneuploidy && !c.noSignal && !c.lostParent && !c.mixed
+    && c.alleleGain?.verdict !== 'gain' && c.alleleGain?.verdict !== 'imbalance'
+  r.chroms = r.chroms.filter((c) => !out.has(c.chrom) || !parentOnly(c))
+  r.unmeasured = r.unmeasured.filter((u) => !out.has(u.chrom))
+  r.parentNotIn = [...new Set([...r.parentNotIn ?? [], ...notIn])]
 }
 
 /* --- the stage doubt across cells of one embryo --------------------------------------------- */

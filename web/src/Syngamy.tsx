@@ -5,6 +5,7 @@ import {
   type ParentIndex,
 } from './scoreSample'
 import { loadFounderPanel } from './answerKeys'
+import { addCall, emptyPrint, fileReadOf, notInFile, parentNotice, printKey, sameFiles, scopeOf } from './fileScope'
 import {
   emptyChipTally, idAt, idColumn, missingRequired, PANEL_UNREADABLE, recogniseChip,
   tallyChip, unreadableRefusal, useChip,
@@ -60,7 +61,7 @@ import { CallFigure, CellFigure, defectMark, rowMark, segmentMark, withheldMark,
 import { runAlerts, type Defect } from './defects'
 import {
   callTitle, cardSays, chromCells, countText, noSignalChroms, segmentSpanText, defectsForResult, gainCells, notReportable, seenHeading, segmentKindText, drawnOf, figureNote, kindBesideWord, MEASURED_WHERE, measuredSentence,
-  PARENT_SENTENCE, readAgainst, seenMarkText, sexLine, tagOf, WORD, assemblyText, finalWhereOf, foldUnmeasured, NO_PARENT_TABLE_SAYS, listPieces, type TablePiece, type ChangeList, stageDoubtText,
+  PARENT_SENTENCE, readAgainst, seenMarkText, sexLine, tagOf, WORD, assemblyText, finalWhereOf, foldUnmeasured, dropParentGaps, NO_PARENT_TABLE_SAYS, listPieces, type TablePiece, type ChangeList, stageDoubtText,
 } from './pageSays'
 import { groupUnits } from './abnormalities'
 import { ORIGIN_WORD, readingOf, split, stretchText, timeGroup } from './timing'
@@ -162,6 +163,9 @@ function pairedRowsFor(entries: readonly Entry[]): PairedSample[] {
   return out
 }
 
+/** Parents whose file is cut short, by their index: kept across Run presses with the index. */
+const parentGaps = new WeakMap<object, { notIn: string[]; unread: number }>()
+
 /** How many log lines are kept. The oldest are dropped, so a run cannot grow the page without end. */
 const LOG_LINES = 500
 
@@ -183,6 +187,10 @@ interface Entry {
   inferred?: boolean
   /** Per-chromosome markers for the call plots, from the scoring pass. See plotSeries.ts. */
   series?: PlotData
+  /** Lines after the header that could not be read as a marker, from loading. See fileScope.ts. */
+  unread?: number
+  /** The file's genotype calls as one key, from loading: equal keys are one array. See fileScope.ts. */
+  calls?: string
 }
 
 /** One parent held as a call per marker. The shape is scoreSample's, so the two cannot diverge.
@@ -227,7 +235,9 @@ async function profileFile(
   role: 'parent' | 'sample' = 'sample',
   /** Why this pass reads the file, where it is read more than once: a file is streamed, never held. */
   pass = '',
-): Promise<{ profile: SampleProfile; gates: Gate[] }> {
+  /** Chromosomes the file does not hold (fileScope.notInFile): their rows are not read at all. */
+  skip?: ReadonlySet<string>,
+): Promise<{ profile: SampleProfile; gates: Gate[]; unread: number; calls: string }> {
   const byChrom = new Map<string, ChromStats>()
   const baf = emptyBafSums()
   const builds = emptyBuildSums()
@@ -245,6 +255,7 @@ async function profileFile(
   // A header that never resolves may still name the marker id; the chip is then read from the ids.
   let idCol: ReturnType<typeof idColumn> = null
   const ids = emptyChipTally()
+  const print = emptyPrint()
   log('READ', `${file.name}  ${mb(file.size)}${pass ? `, ${pass}` : ''}`)
   await eachLine(file, (line) => {
     if (!reader.format) {
@@ -262,9 +273,12 @@ async function profileFile(
       return
     }
     const r = reader.push(line)
-    if (!r) { skipped += 1; return }
+    // A blank line is no line; any other that is not a row is counted as not read.
+    if (!r) { if (line.trim()) skipped += 1; return }
+    if (skip?.has(r.chrom)) return
     if (known) tallyChip(chip, r.probesetId, r.chrom, known)
     if (!firstId) firstId = r.probesetId
+    addCall(print, r.probesetId, r.genotype)
     accumulate(r, byChrom)
     accumulateBaf(r, baf)
     accumulateBuild(r, builds)
@@ -295,7 +309,7 @@ async function profileFile(
       log('WARN', `gate ${x.name}: ${x.verdict}`)
     }
   }
-  return { profile, gates: g }
+  return { profile, gates: g, unread: skipped, calls: printKey(print) }
 }
 
 /**
@@ -391,8 +405,9 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
     const seen = new Set(entries.map((e) => e.id))
     const fresh: Entry[] = []
     for (const f of [...files]) {
-      const id = `${f.name}:${f.size}`
-      if (seen.has(id)) continue
+      // A file given twice gets a chip of its own, so the run can say it is a copy: see fileScope.sameFiles.
+      let id = `${f.name}:${f.size}`
+      for (let k = 2; seen.has(id); k += 1) id = `${f.name}:${f.size}:${k}`
       seen.add(id)
       // The first file in is the likely donor and the rest samples. A guess, with the control
       // sitting on the chip to correct it.
@@ -425,7 +440,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
     for (const e of fresh) {
       setStage({ id: e.id, markers: 0, bytes: 0, total: e.file.size })
       try {
-        const { profile, gates: g } = await profileFile(
+        const { profile, gates: g, unread, calls } = await profileFile(
           e.file, null,
           (x) => setStage((p) => ({
             id: e.id,
@@ -435,7 +450,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
           })),
           log, !!e.inferred, 'sample', 'read on loading for its chip and quality; a file is streamed, not held, so a run reads it again',
         )
-        patch(e.id, { state: 'waiting', profile, gates: g })
+        patch(e.id, { state: 'waiting', profile, gates: g, unread, calls })
       } catch (err) {
         const m = err instanceof Error ? err.message : String(err)
         log('WARN', `${e.file.name}: ${m}`)
@@ -514,6 +529,14 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
     setRemoved(false)
     let index = donor
     let maternalIndex = oocyte
+    // ONE ARRAY IS SCORED ONCE, AND IS NEVER ITS OWN PARENT: identity is by genotype calls, never
+    // by name or size. A sample's copy is left out here; a parent that is a sample is refused below.
+    const same = sameFiles(entries.map((e) => ({ id: e.id, name: e.file.name, role: e.role, calls: e.calls })))
+    for (const e of entries) {
+      const why = same.get(e.id)
+      if (why && e.role === 'sample') { log('WARN', `${e.file.name}: ${why}`); patch(e.id, { state: 'failed', error: why }) }
+    }
+    const live = entries.filter((e) => !(e.role === 'sample' && same.has(e.id)))
 
     const bar = (id: string, total: number) => (s: Partial<Stage>) =>
       setStage((p) => ({
@@ -527,12 +550,17 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
     // which is the point: a maternal absence has to be measured by the same instrument as a
     // paternal one or the two rates cannot be set against each other.
     const indexParent = async (e: Entry, what: string): Promise<DonorIndex | null> => {
+      const self = same.get(e.id)
+      if (self) { log('WARN', `${e.file.name}: ${self}`); patch(e.id, { state: 'failed', error: self }); return null }
       patch(e.id, { state: 'running' })
       setStage({ id: e.id, markers: 0, bytes: 0, total: e.file.size })
       try {
         const pacc = emptyParent()
+        // A chromosome the parent's file does not hold is not indexed: the cell is read there as with
+        // no parent loaded. See fileScope.parentNotice.
+        const notIn = e.profile ? notInFile(e.profile.byChrom) : []
         const { profile, gates: g } = await profileFile(
-          e.file, (r) => collectParentRow(r, pacc), bar(e.id, e.file.size), log, !!e.inferred, 'parent',
+          e.file, (r) => collectParentRow(r, pacc), bar(e.id, e.file.size), log, !!e.inferred, 'parent', '', new Set(notIn),
         )
         // THE ONE REFUSAL THAT SHOULD STOP A RUN. Every downstream channel measures against the
         // loaded parent, so a parent array that failed its own gates cannot support any of them,
@@ -553,6 +581,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
           ? parseInferredBanner(await e.file.slice(0, MARK_BYTES).text()) ?? undefined
           : undefined
         const idx = finishParent(pacc, profile.build.build, banner)
+        if (notIn.length || e.unread) parentGaps.set(idx, { notIn, unread: e.unread ?? 0 })
         if (banner) {
           log('WARN', `${what} is a RECONSTRUCTED reference: ${banner.products} products, `
             + `${pct(banner.contamination, 3)} contamination. Its own heterozygosity of `
@@ -598,7 +627,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
       } else {
         const gts = found.map((x) => x.p.gt)
         const cells = []
-        for (const s of entries.filter((e) => e.role === 'sample')) {
+        for (const s of live.filter((e) => e.role === 'sample')) {
           const t = emptyCandidateTallies(found.length)
           log('READ', `${s.file.name}: read against ${found.length} candidate fathers`)
           setStage({ id: s.id, markers: 0, bytes: 0, total: s.file.size })
@@ -660,7 +689,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
       // each press reads every sample again against the files loaded now.
       // ponytail: every sample is read again on each press, about 15 s each; keep each finished
       // sample's calls across Run presses if runs grow large.
-      const queue = entries.filter((e) => e.role === 'sample')
+      const queue = live.filter((e) => e.role === 'sample')
       // ONE IMPLEMENTATION OF THE ANSWER, in scoreSample.ts, which the command line and the
       // cross-surface check also call. What is left here is what only a browser has to do: read a
       // File, paint progress, and hold React state.
@@ -669,15 +698,30 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
       // which leaves the stage exactly as it was before panels.
       const readSample = async (s: (typeof queue)[number], sibs: Map<string, string>[]) => {
         const acc = emptyCollected(pat, mat, await loadFounderPanel())
+        // A chromosome the file does not hold (a file cut short) is not read at all. See fileScope.ts.
+        const notIn = new Set(s.profile ? notInFile(s.profile.byChrom) : [])
         const { profile, gates } = await profileFile(
-          s.file, (r) => collectRow(r, pat, mat, acc), bar(s.id, s.file.size), log, false, 'sample', 'read again to score it',
+          s.file, (r) => collectRow(r, pat, mat, acc), bar(s.id, s.file.size), log, false, 'sample', 'read again to score it', notIn,
         )
         // Which arrays are units of one embryo is a property of the run, not of this sample.
         const result = await scoreSample({ acc, profile, pat, mat, soloRole, sibs, sampleName: s.file.name, log })
+        Object.assign(result, fileReadOf(profile.byChrom, s.unread ?? 0, profile.build))
         const maternal = acc.tm && mat
           ? classify(acc.tm, mat.heterozygosity, { role: 'maternal', yBearing: sexCall(acc.sex).yBearing })
           : undefined
         const paired = maternal ? pair(result, maternal, agree) : undefined
+        // A parent's file cut short: said once on the card, and nothing said of that parent on the
+        // chromosomes it does not hold.
+        const gp = parentGaps.get(pat)
+        const gm = mat ? parentGaps.get(mat) : undefined
+        for (const [g, who, on] of [[gp, soloRole === 'paternal' ? 'father' : 'mother', result], [gm, 'mother', maternal]] as const) {
+          if (!g) continue
+          const n = parentNotice(who, g.notIn, g.unread)
+          if (n) result.fileNotices = [...result.fileNotices ?? [], n]
+          if (on) dropParentGaps(on, g.notIn)
+        }
+        const pn = [...gp?.notIn ?? [], ...gm?.notIn ?? []]
+        if (pn.length) result.parentScope = scopeOf([...notIn, ...pn]) ?? 'chromosomes 1 to 22'
         const series = { ...plotData(acc, {
           loaded: pat.absent ? null : { role: soloRole, gt: pat.gt }, second: mat?.gt ?? null,
         }), seen: notReportable(result) }
@@ -697,7 +741,8 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
         setStage({ id: s.id, markers: 0, bytes: 0, total: s.file.size })
         try {
           const acc = emptyCollected(pat, mat, await loadFounderPanel())
-          await profileFile(s.file, (r) => collectRow(r, pat, mat, acc), bar(s.id, s.file.size), log)
+          await profileFile(s.file, (r) => collectRow(r, pat, mat, acc), bar(s.id, s.file.size), log, false, 'sample', '',
+            new Set(s.profile ? notInFile(s.profile.byChrom) : []))
           sampleGt.set(s.id, acc.myGt)
         } catch {
           // Said when the sample itself is scored below.

@@ -43,7 +43,9 @@ export interface MethodsRun {
   /** Samples whose change list holds a sex-chromosome row (pageSays, step 'sex'). */
   sexRows: number
   /** Per sample with a profile: markers in the file, and markers called on chromosomes 1 to 22. */
-  markers: readonly { file: number; autosomal: number }[]
+  markers: readonly { file: number; autosomal: number; name?: string
+    /** Where the file is incomplete, its notice as the card prints it (fileScope.incompleteNotice). */
+    incomplete?: { headline: string; body: string } }[]
   applied: readonly Bar[]
 }
 
@@ -68,8 +70,13 @@ export function methodsParagraph(run: MethodsRun): Methods {
     + `${run.tool}, ${run.samples === 1 ? '' : 'each '}as a ${run.chip} file ${build}.`)
   if (run.markers.length) {
     const one = run.markers.length === 1
-    s.push(`${one ? 'The file held' : 'The files held'} ${span(run.markers.map((m) => m.file))} markers, `
+    const cut = run.markers.filter((m) => m.incomplete)
+    // A file cut short holds more than was read from it, so the count is of markers read, never "held".
+    s.push(`${cut.length ? `${span(run.markers.map((m) => m.file))} markers were read from ${one ? 'the file' : 'the files'}`
+      : `${one ? 'The file held' : 'The files held'} ${span(run.markers.map((m) => m.file))} markers`}, `
       + `${span(run.markers.map((m) => m.autosomal))} of them called on chromosomes 1 to 22${one ? '' : ', by file'}.`)
+    const said = (h: string) => h.charAt(0) + h.slice(1).toLowerCase()
+    for (const m of cut) s.push(`${one ? '' : `${m.name}: `}${one ? said(m.incomplete!.headline) : said(m.incomplete!.headline).toLowerCase()} ${m.incomplete!.body}`)
   }
   s.push(parents === 0 ? 'No parental array was loaded.'
     : run.father === 'rebuilt' && !run.mother
