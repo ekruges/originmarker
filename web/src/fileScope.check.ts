@@ -3,8 +3,8 @@
 // parents' copies are present on every chromosome", and its half last line was read as a marker.
 import assert from 'node:assert/strict'
 import { buildVerdict, headerMap, parseRow } from './ingest.ts'
-import { addCall, assemblyNotice, emptyPrint, fileReadOf, incompleteNotice, printKey, sameFiles, IN_FILE_SHARE, notInFile, scopeOf } from './fileScope.ts'
-import { changeList, changesText } from './pageSays.ts'
+import { addCall, assemblyNotice, parentNotice, emptyPrint, fileReadOf, incompleteNotice, printKey, sameFiles, IN_FILE_SHARE, notInFile, scopeOf } from './fileScope.ts'
+import { changeList, changesText, dropParentGaps, figureTitle } from './pageSays.ts'
 import { runAlerts } from './defects.ts'
 import { AXIOM } from './platform.ts'
 
@@ -81,4 +81,29 @@ for (const order of [[0, 1], [1, 0]]) {
 assert.equal(sameFiles([{ id: 'a', name: 'x', role: 'sample', calls: cell }, { id: 'b', name: 'y', role: 'sample', calls: father },
   { id: 'c', name: 'z', role: 'sample' }]).size, 0, 'different files, and a file never read, are left alone')
 
-console.log('fileScope.check.ts: a half line is no marker; a cut file names what it holds and what is missing; an undetermined assembly is said; one file twice is one array')
+// A parent's file cut short: said once, and on the chromosomes it does not hold the parent's reading
+// goes, while a reading that needs no parent stays.
+assert.deepEqual(parentNotice('father', notInFile(cut, chip), 0), { key: 'father-file-incomplete', headline: "THE FATHER'S FILE IS INCOMPLETE.",
+  body: 'It holds no markers, or fewer than half of those the chip carries, on chromosomes 11 to 22, X and Y, so on these the cell is read as with no parent loaded.' })
+assert.equal(parentNotice('mother', [], 2)!.body, '2 lines of it could not be read as a marker and were left out.')
+assert.equal(parentNotice('mother', [], 0), null)
+{
+  const c = (chrom: string, o: object = {}) => ({ chrom, verdict: 'not_measured', ...o }) as never
+  const r = { chroms: [c('1', { verdict: 'present' }), c('12', { alleleGain: { verdict: 'unscored' } }), c('13', { aneuploidy: 'loss' }), c('14', { verdict: 'present' })],
+    unmeasured: [{ chrom: '12', why: 'x' }, { chrom: '2', why: 'y' }] } as { chroms: { chrom: string }[]; unmeasured: { chrom: string }[]; parentNotIn?: string[] }
+  dropParentGaps(r as never, ['12', '13'])
+  assert.deepEqual(r.chroms.map((x) => x.chrom), ['1', '13', '14'], 'only a parent-only row on a chromosome the parent lacks goes')
+  assert.deepEqual(r.unmeasured.map((x) => x.chrom), ['2'])
+  assert.deepEqual(r.parentNotIn, ['12', '13'])
+  const whole = { chroms: [c('12')], unmeasured: [] }
+  dropParentGaps(whole as never, [])
+  assert.deepEqual(whole, { chroms: [c('12')], unmeasured: [] }, 'a whole parent file changes nothing')
+}
+// The sentence on the parents' copies names only what the parent's file holds.
+{
+  const l = { ...changeList([], 'none'), parentScope: 'chromosomes 1 to 10' }
+  const t = figureTitle({ word: 'FATHER + SECOND PARENT', line: 'x', decided: true } as never, l, { noParent: false } as never)
+  assert.equal(t, "The father's copy and a second parent's copy are present on chromosomes 1 to 10. No gain or loss was found on chromosomes 1 to 22.")
+}
+
+console.log('fileScope.check.ts: a half line is no marker; a cut file names what it holds and what is missing; an undetermined assembly is said; one file twice is one array; a cut parent file is said and not read')

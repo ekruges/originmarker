@@ -54,12 +54,14 @@ export function scopeOf(notIn: readonly string[]): string | undefined {
   return held.length ? chromosomes(held) : 'the chromosomes in this file, none of 1 to 22'
 }
 
+const linesNotRead = (unread: number, of = ''): string => (unread
+  ? `${unread.toLocaleString('en-US')} line${unread === 1 ? '' : 's'}${of} could not be read as a marker and `
+    + `${unread === 1 ? 'was' : 'were'} left out.`
+  : '')
+
 /** What the card, the report and the changes table say of an incomplete file; null for a whole one. */
 export function incompleteNotice(notIn: readonly string[], unread: number): { key: string; headline: string; body: string } | null {
-  const lines = unread
-    ? `${unread.toLocaleString('en-US')} line${unread === 1 ? '' : 's'} could not be read as a marker and `
-      + `${unread === 1 ? 'was' : 'were'} left out.`
-    : ''
+  const lines = linesNotRead(unread)
   if (notIn.length) {
     return {
       key: 'file-incomplete',
@@ -69,6 +71,21 @@ export function incompleteNotice(notIn: readonly string[], unread: number): { ke
     }
   }
   return lines ? { key: 'file-lines', headline: 'THIS FILE IS INCOMPLETE.', body: lines } : null
+}
+
+/**
+ * What the card says of a parent's file cut short; null for a whole one. On the chromosomes it does
+ * not hold the cell is read as with no parent loaded there (pageSays.dropParentGaps).
+ */
+export function parentNotice(who: 'father' | 'mother', notIn: readonly string[], unread: number): { key: string; headline: string; body: string } | null {
+  const lines = linesNotRead(unread, ' of it')
+  if (!notIn.length && !lines) return null
+  return {
+    key: `${who}-file-incomplete`,
+    headline: `THE ${who.toUpperCase()}'S FILE IS INCOMPLETE.`,
+    body: [notIn.length ? `It holds no markers, or fewer than half of those the chip carries, on ${chromosomes(notIn)}, `
+      + `so on ${notIn.length === 1 ? 'it' : 'these'} the cell is read as with no parent loaded.` : '', lines].filter(Boolean).join(' '),
+  }
 }
 
 /**

@@ -5,7 +5,7 @@ import {
   type ParentIndex,
 } from './scoreSample'
 import { loadFounderPanel } from './answerKeys'
-import { addCall, emptyPrint, fileReadOf, notInFile, printKey, sameFiles } from './fileScope'
+import { addCall, emptyPrint, fileReadOf, notInFile, parentNotice, printKey, sameFiles, scopeOf } from './fileScope'
 import {
   emptyChipTally, idAt, idColumn, missingRequired, PANEL_UNREADABLE, recogniseChip,
   tallyChip, unreadableRefusal, useChip,
@@ -61,7 +61,7 @@ import { CallFigure, CellFigure, defectMark, rowMark, segmentMark, withheldMark,
 import { runAlerts, type Defect } from './defects'
 import {
   callTitle, cardSays, chromCells, countText, noSignalChroms, segmentSpanText, defectsForResult, gainCells, notReportable, seenHeading, segmentKindText, drawnOf, figureNote, kindBesideWord, MEASURED_WHERE, measuredSentence,
-  PARENT_SENTENCE, readAgainst, seenMarkText, sexLine, tagOf, WORD, assemblyText, finalWhereOf, foldUnmeasured, NO_PARENT_TABLE_SAYS, listPieces, type TablePiece, type ChangeList, stageDoubtText,
+  PARENT_SENTENCE, readAgainst, seenMarkText, sexLine, tagOf, WORD, assemblyText, finalWhereOf, foldUnmeasured, dropParentGaps, NO_PARENT_TABLE_SAYS, listPieces, type TablePiece, type ChangeList, stageDoubtText,
 } from './pageSays'
 import { groupUnits } from './abnormalities'
 import { ORIGIN_WORD, readingOf, split, stretchText, timeGroup } from './timing'
@@ -162,6 +162,9 @@ function pairedRowsFor(entries: readonly Entry[]): PairedSample[] {
   }
   return out
 }
+
+/** Parents whose file is cut short, by their index: kept across Run presses with the index. */
+const parentGaps = new WeakMap<object, { notIn: string[]; unread: number }>()
 
 /** How many log lines are kept. The oldest are dropped, so a run cannot grow the page without end. */
 const LOG_LINES = 500
@@ -553,8 +556,11 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
       setStage({ id: e.id, markers: 0, bytes: 0, total: e.file.size })
       try {
         const pacc = emptyParent()
+        // A chromosome the parent's file does not hold is not indexed: the cell is read there as with
+        // no parent loaded. See fileScope.parentNotice.
+        const notIn = e.profile ? notInFile(e.profile.byChrom) : []
         const { profile, gates: g } = await profileFile(
-          e.file, (r) => collectParentRow(r, pacc), bar(e.id, e.file.size), log, !!e.inferred, 'parent',
+          e.file, (r) => collectParentRow(r, pacc), bar(e.id, e.file.size), log, !!e.inferred, 'parent', '', new Set(notIn),
         )
         // THE ONE REFUSAL THAT SHOULD STOP A RUN. Every downstream channel measures against the
         // loaded parent, so a parent array that failed its own gates cannot support any of them,
@@ -575,6 +581,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
           ? parseInferredBanner(await e.file.slice(0, MARK_BYTES).text()) ?? undefined
           : undefined
         const idx = finishParent(pacc, profile.build.build, banner)
+        if (notIn.length || e.unread) parentGaps.set(idx, { notIn, unread: e.unread ?? 0 })
         if (banner) {
           log('WARN', `${what} is a RECONSTRUCTED reference: ${banner.products} products, `
             + `${pct(banner.contamination, 3)} contamination. Its own heterozygosity of `
@@ -703,6 +710,18 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
           ? classify(acc.tm, mat.heterozygosity, { role: 'maternal', yBearing: sexCall(acc.sex).yBearing })
           : undefined
         const paired = maternal ? pair(result, maternal, agree) : undefined
+        // A parent's file cut short: said once on the card, and nothing said of that parent on the
+        // chromosomes it does not hold.
+        const gp = parentGaps.get(pat)
+        const gm = mat ? parentGaps.get(mat) : undefined
+        for (const [g, who, on] of [[gp, soloRole === 'paternal' ? 'father' : 'mother', result], [gm, 'mother', maternal]] as const) {
+          if (!g) continue
+          const n = parentNotice(who, g.notIn, g.unread)
+          if (n) result.fileNotices = [...result.fileNotices ?? [], n]
+          if (on) dropParentGaps(on, g.notIn)
+        }
+        const pn = [...gp?.notIn ?? [], ...gm?.notIn ?? []]
+        if (pn.length) result.parentScope = scopeOf([...notIn, ...pn]) ?? 'chromosomes 1 to 22'
         const series = { ...plotData(acc, {
           loaded: pat.absent ? null : { role: soloRole, gt: pat.gt }, second: mat?.gt ?? null,
         }), seen: notReportable(result) }
