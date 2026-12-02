@@ -4,7 +4,7 @@
 // the CytoScan miscarriage series, whose karyotype is stated per sample. One X reads about -0.55
 // whether the sample is a male or a monosomy, which is the whole reason chrY has to be consulted.
 import assert from 'node:assert/strict'
-import { callSexChromosomes, xAgainstUnchanged } from './sexChromosome.ts'
+import { callSexChromosomes, xLevel } from './sexChromosome.ts'
 import { shownSex } from './sexMaterial.ts'
 import { sexLine } from './pageSays.ts'
 import type { SexTally } from './sexing.ts'
@@ -162,7 +162,7 @@ const diploid = { diploid: true }
     .constitution, 'XY')
 }
 
-// --- 9. WITH A PARENT, X IS READ AS WITH NONE, ARM BY ARM, AGAINST THE UNCHANGED AUTOSOMES -------
+// --- 9. WITH A PARENT, X IS READ AS WITH NONE, AND ARM BY ARM -------
 {
   // One X by its calls and no Y, at a level short of the copy step: not two X.
   const x0 = callSexChromosomes({ ...diploid, hetSex: 'male', hetRatio: 0.11, xShift: -0.31, xZ: -5.1,
@@ -178,17 +178,10 @@ const diploid = { diploid: true }
   // Both arms past the step: the whole X stands.
   assert.equal(callSexChromosomes({ ...diploid, hetSex: 'female', xShift: 0.8, xZ: 9,
     xArms: { p: 0.78, q: 0.82 }, y: genotypedY(false) }).constitution, '47,XXX')
-  // Twelve whole losses drag the centre down; read against the ten left unchanged, XX is two X.
-  const chroms = Array.from({ length: 22 }, (_, i) => ({ chrom: String(i + 1),
-    lrrShift: i < 12 ? 0 : 0.73, lostParent: i < 12 ? 'maternal' : undefined }))
-  const lv = xAgainstUnchanged({ chroms, copyNull: { centre: 0, scale: 0.167 }, haploid: false,
-    x: { chrom: 'X', lrrShift: 1.02, lrrZ: 6.1 } })
-  assert.ok(Math.abs(lv.xShift - 0.29) < 1e-9 && lv.xZ! < 2, JSON.stringify(lv))
-  assert.equal(callSexChromosomes({ ...diploid, ...lv, hetSex: 'female', y: genotypedY(false) }).constitution, 'XX')
-  // Staged haploid: chrX a copy step over the cell's level is two X, and is said so.
-  const hap = callSexChromosomes({ diploid: false, material: { diploid: false, haploid: true, staged: true,
-    why: 'the stage reads this cell as haploid, one genome' }, xShift: 0.92, xZ: 3.3, y: genotypedY(false) })
-  assert.ok(hap.why.includes('two X') && !hap.why.includes('one X'), hap.why)
+  // The level is read against the same centre however many autosomes the card calls changed.
+  const chroms = (lost: number) => [...Array.from({ length: 22 }, (_, i) => ({ chrom: String(i + 1),
+    lrrShift: i < lost ? 0 : 0.73, aneuploidy: i < lost ? 'loss' : undefined })), { chrom: 'X', lrrShift: 1.02, lrrZ: 6.1 }]
+  assert.deepEqual(xLevel({ chroms: chroms(12), copyNull: { centre: 0 } }), xLevel({ chroms: chroms(0), copyNull: { centre: 0 } }))
   // A line with a Y never implies one Y.
   assert.ok(sexLine(callSexChromosomes({ ...diploid, xShift: -0.551, y: genotypedY(true) }))
     .endsWith('The number of Y is not read.'))

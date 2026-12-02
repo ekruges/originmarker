@@ -30,7 +30,7 @@
  */
 import { CHIP, onChip } from './platform.ts'
 import { intensityDetects, median } from './intensityNull.ts'
-import { CALL_COLLAPSE, COPY_SHIFT_FLOOR, isAutosome } from './parentage.ts'
+import { CALL_COLLAPSE, COPY_SHIFT_FLOOR } from './parentage.ts'
 import { REST_MIN_MARKERS } from './partLost.ts'
 import type { Sex } from './ingest.ts'
 import type { SexMaterial } from './sexMaterial.ts'
@@ -103,43 +103,28 @@ export interface SexChromosomeInput {
   /** chrX's p and q arm medians from the same centre as xShift, null where an arm carries fewer
    *  than REST_MIN_MARKERS; unset where the arms are not known (off GRCh37). */
   xArms?: { p: number | null; q: number | null }
-  /** The centre of the autosomes the card leaves unchanged, from the centre chrY's tally is read
-   *  against: chrY is read against it as chrX is. */
-  centreOffset?: number
   /** False where the whole-X shift rests on one arm (xPieceOf): the whole X is read as not moved. */
   xWhole?: false
 }
 
-type ChromLevel = {
-  chrom: string; lrrShift: number; lrrZ?: number
-  aneuploidy?: string; lostParent?: string; alleleGain?: { verdict: string }
-}
+type ChromLevel = { chrom: string; lrrShift: number; lrrZ?: number }
 
 /**
- * chrX's level and its arms', read against the centre of the autosomes the card leaves unchanged:
- * not called lost or gained as a whole. A centre that changed chromosomes help set moves with them
- * (twelve lost chromosomes read an untouched XX as three X). In a cell staged haploid a
- * chromosome missing one parent is that genome's normal state, not a change, so it stays in.
+ * chrX's level, z and arms, all against the centre the whole-chromosome test reads the autosomes
+ * against (copyNull), whatever the card calls on them: a centre taken only from the autosomes left
+ * unchanged drops with the chromosomes of a chaotic cell that carry almost no signal.
  */
-export function xAgainstUnchanged(o: {
+export function xLevel(o: {
   chroms: readonly ChromLevel[]
-  copyNull?: { centre: number; scale: number }
-  haploid: boolean
-  x?: ChromLevel
+  copyNull?: { centre: number }
   xArm?: { p: number[]; q: number[] }
-}): Pick<SexChromosomeInput, 'xShift' | 'xZ' | 'xArms' | 'centreOffset'> {
-  const kept = o.chroms.filter((c) => isAutosome(c.chrom) && !c.aneuploidy
-    && c.alleleGain?.verdict !== 'gain' && c.alleleGain?.verdict !== 'imbalance' && (o.haploid || !c.lostParent))
-    .map((c) => c.lrrShift).filter(Number.isFinite)
+}): Pick<SexChromosomeInput, 'xShift' | 'xZ' | 'xArms'> {
+  const x = o.chroms.find((c) => c.chrom === 'X' || c.chrom === '23')
   const n = o.copyNull
-  const off = n && kept.length ? median(kept) : 0
-  const z = o.x?.lrrZ
-  const arm = (xs: number[]): number | null =>
-    (xs.length >= REST_MIN_MARKERS ? median(xs) - n!.centre - off : null)
+  const arm = (xs: number[]): number | null => (xs.length >= REST_MIN_MARKERS ? median(xs) - n!.centre : null)
   return {
-    xShift: (o.x?.lrrShift ?? NaN) - off,
-    xZ: z !== undefined && Number.isFinite(z) ? z - (n && n.scale > 0 ? off / n.scale : 0) : undefined,
-    centreOffset: off,
+    xShift: x?.lrrShift ?? NaN,
+    xZ: x && Number.isFinite(x.lrrZ) ? x.lrrZ : undefined,
     xArms: o.xArm && n ? { p: arm(o.xArm.p), q: arm(o.xArm.q) } : undefined,
   }
 }
@@ -182,8 +167,7 @@ export function yPresent(o: SexChromosomeInput): boolean | null {
 
 /** The Y reading, with the SexCall behind it where it came from one. */
 function yRead(o: SexChromosomeInput): { y: boolean | null; call?: SexCall } {
-  const off = o.centreOffset
-  const call = sexCall(off ? { ...o.y, yLrr: o.y.yLrr.map((v) => v - off) } : o.y)
+  const call = sexCall(o.y)
   const panelGenotypesY = o.chipGenotypesY === true || o.y.yCalled > 0 || o.y.yTotal < Y_CN_MIN_PROBES
   if (panelGenotypesY) return { y: call.yBearing, call }
   if (o.bulk === true && Number.isFinite(call.lrrShift) && Number.isFinite(o.xShift)) {
@@ -278,9 +262,9 @@ function byIntensity(input: SexChromosomeInput): SexChromosomeCall {
   if (!o.diploid && o.material?.haploid) {
     // One genome: one X at the autosomes' level, or none and a Y. Neither is a sex.
     const x = !Number.isFinite(o.xShift) ? `${xWhy}, so where chrX sits was not measured`
-      : o.xShift >= COPY_SHIFT_FLOOR ? `${level}, a copy step or more over them, which in one genome is two X`
-        : !detects ? `${level}, which in one genome is one X`
-          : `${level}, under them by more than a copy step, which in one genome is no X`
+      : !detects ? `${level}, which in one genome is one X`
+        : o.xShift < 0 ? `${level}, under them by more than a copy step, which in one genome is no X`
+          : `${level}, over them by more than a copy step, which is more than one X in one genome`
     const y = yClause(o.yBearing, o.yCall)
     return none(`${o.material.why}, and in one genome one sex chromosome is the normal complement and `
       + `says nothing of a sex. ${x}; ${y}`)
