@@ -9,6 +9,51 @@ whether to trust a panel from an older build deserves to know exactly what it go
 
 ---
 
+## 6.35.0 "Lyonization"
+
+**One X is not read as two.** With a parent loaded, a cell with one X and no Y printed "XX: chrX
+sits -0.31 log2 from this sample's autosomes, which is two copies". That branch took two X as its
+answer whenever the level was short of a copy step, and did not read the heterozygous calls on
+X, which the reading with no parent already did. X is now read the same way with a parent as
+without. Such a cell prints "not read: chrX reads one copy by its calls and chrY is absent", in
+every setup. It does not yet print 45,X: see what is open, below.
+
+**A piece of X is not a whole X.** A gain of Xp alone, 0 to 40 Mb, printed "47,XXX: an extra X"
+with a whole-chromosome row, because the median of X crossed the copy step. A whole X gain or
+loss is now called only where both arms carry it, each by the whole step. A piece is said as a
+piece: "a gain of a piece of X, not of the whole X".
+
+**The number of Y is not read, and the line says so.** A cell with two Y printed "XY". Before
+anything was built the Y level was measured on every XY record: 74.8% of all 107, and 92.0% of
+the 25 public ones, sit within 0.29 log2 of their median, where 95% was asked for a count to be
+built. So none is built, and a line with a Y now ends "The number of Y is not read."
+
+**Tried on the real arrays and not shipped.** Reading X against only the autosomes the card
+leaves unchanged repaired a built cell with 12 losses and broke a real one: a public cell with 13
+losses went from XX to "47,XXX", because in a chaotic cell the unchanged set includes chromosomes
+with almost no signal. Withdrawn. A change to how a cell's level is set (changed chromosomes set
+aside, and the two-copy group named by its alleles) found four built losses that are missed with
+no parent, and more built gains (46 to 48, and 94 to 102 held out, every named one right). On the
+real arrays it moved the counted calls of 33 of 853 records, 27 of them lab cells read with no
+parent, in both directions: whole losses gone on about twelve, new ones on about eight. It is not
+released until each of those is scored against the answer key.
+
+**Still open, stated as it is.** The X level is not centred on the array's own two-X level (two X
+read +0.29 on the public arrays, one X about -0.3), which is why one X prints "not read" and not
+45,X. Cells in which most chromosomes are changed: untouched chromosomes can read as lost or
+gained, and the untouched X as a third X. A present mother said to be absent under drop-in above
+5% or in a mixed sample: two measures were tried on real pairs and neither separates a true
+parent of a cell with heavy drop-out from an unrelated adult. A sibling's cell accepted as the
+father. A damaged parent file blamed on the sample. With a parent loaded no gain is counted in
+the headline, and with none a gain is counted on its intensity alone; the public cells hold too
+few gains to say which is right.
+
+**What was run.** The 853 real arrays: no call, count, segment, origin, sex or stage moves. 377
+sex lines gain the sentence about Y, and one XY line now gives its heterozygous calls as the
+reason where it gave the level. The 4,332 built events and the 30 suite files are identical. On
+the attacker's own built arrays, 48 cases in four setups each: the four sex-chromosome faults
+print as above, and the 148 control records keep their call, word, badge and X level.
+
 ## 6.34.0 "Nonpaternity"
 
 **A run that withholds every parent names none anywhere.** With the two parents' files swapped the

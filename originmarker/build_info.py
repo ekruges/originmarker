@@ -423,10 +423,15 @@ RELEASES: tuple[Release, ...] = (
             "parent's slot was read as labelled. Now a file that reads as one genome is refused "
             "as a parent, a rebuilt parent carries its sex, a run that withholds every parent "
             "names none anywhere, and twenty sentences that contradicted another say one thing."),
+    Release("Lyonization",
+            "The silencing of one X in a cell that has two. With a parent loaded, a cell "
+            "with one X and no Y read as XX, and a gain of a piece of X read as a whole extra X. "
+            "Now X is read the same way with a parent as without, a whole X change needs both "
+            "arms, and a line with a Y says that the number of Y is not read."),
 )
 
-VERSION = "6.34.0"
-CODENAME = "Nonpaternity"
+VERSION = "6.35.0"
+CODENAME = "Lyonization"
 
 BUILD = f'Build {VERSION} "{CODENAME}"'
 
