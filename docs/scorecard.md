@@ -91,7 +91,7 @@ scorecard you make here is the whole scorecard.
 ## Earlier scorecards
 
 `audit/validate/scorecards/` holds the scorecards of 5.54.0 to 6.4.0 (65 to 67 lines) and 6.29.0 to
-6.33.0 (87 lines). The data is the same. The extra lines are the gains also scored with the measured
+6.34.0 (87 lines). The data is the same. The extra lines are the gains also scored with the measured
 father alone (16 lines) and a count of built gains where a lost parent was named too (4 lines). A
 count of claims withheld by one gate has a line only when that gate withheld something, so the
 count of lines can move by one or two between versions. No scorecard was saved between 6.4.0 and

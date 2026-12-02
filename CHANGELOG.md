@@ -9,6 +9,56 @@ whether to trust a panel from an older build deserves to know exactly what it go
 
 ---
 
+## 6.34.0 "Nonpaternity"
+
+**A run that withholds every parent names none anywhere.** With the two parents' files swapped the
+card said "No parent is named", and then the whole-chromosome rows, the figure, the report table
+and the command line each named one. The step that withholds a parent was skipped for
+whole-chromosome rows. Where the card withholds parents, nothing names one now.
+
+**A file that reads as one genome is refused as a parent.** A pronucleus loaded as the father was
+accepted and used to name parents. A file the stage reads as haploid is now refused as a parent,
+and as a candidate father, with the cause. A parent rebuilt from pronuclei is the stated
+exception, and it is known by the banner its file carries. A parent rebuilt by a build older
+than the banner reads as haploid and is refused in the same words: rebuild it, and its file says
+what it is and records its sex.
+
+**A rebuilt parent carries its sex.** A mother rebuilt from her own cells and loaded as the father
+was used as labelled. A rebuilt parent now records the sex its products read and is held to the
+slot rule a measured parent is held to. One built before this, with no recorded sex, says so.
+
+**Twenty sentences that contradicted another sentence.** No call, count, segment, origin or
+number moved; each sentence is corrected where it is made, so two surfaces read from one place,
+and each has a check. Among them: a figure said "a copy gone" where the change list said the
+parents were unbalanced, and "both copies gone" where copy number was withheld; a limit said no
+window could clear the calling threshold beside scores over it; "No parent is named on any
+interval of this array" stood beside named parents (it is the dosage channel's statement and now
+says so); "the un-genotyped parent" was printed on runs with both parents genotyped; the methods
+text gave one rule for every printed segment where two scans with two rules made them; a note
+said a chromosome "is reported as gained" after its whole call had been withdrawn; and a
+haploid-staged card said "one genome" beside "with a second parent's copy".
+
+**Still open, stated as it is.** A sibling's cell, or another cell of the same embryo, loaded as
+the father is accepted and used to name parents. The stage reading cannot tell it from a parent:
+two true mothers in the test lists do not read as bulk DNA, and the sibling's cell does, so a rule
+to refuse every parent file that is not bulk was checked on the real parents first and dropped.
+Open from the same pass: the sex chromosome count with a parent loaded (a cell with one X and no
+Y reads XX, XYY reads XY, a gain of part of X reads as a whole X); cells in which most
+chromosomes are changed, where untouched chromosomes can read as lost or gained; the parent
+check above 5% drop-in and in mixed samples, where a present mother is said to be absent; and a
+damaged parent file blamed on the sample. A rule reading a long run with no heterozygous calls
+as a loss by its level was built, changed 0 of 49 built cases, and was dropped.
+
+**What was run.** The 853 real arrays: no call, count, segment or origin moves. On 835 only
+printed words and the new record of a parent's sex move. The other 18 are cells run against a
+father rebuilt in October by a build that wrote no banner; the new rule refused that file as
+haploid, as it must refuse a file that does not say what it is. The banner was added to that file
+with its calls unchanged, and the 18 rows, run again, match the released build in every call. The
+4,332 built events and the 30 suite files are identical. These faults were found by three
+attackers with the code open: 55 cases of wrong relatives, 97 built arrays read four ways, and
+about 1,650 printed numbers recomputed from the raw files of 20 public samples (all matched). Of
+the 40 faults they found this release closes 23, and one was not a fault.
+
 ## 6.33.0 "Nonsense Mutation"
 
 **A file cut short says so.** A sample file that stopped at chromosome 11 got a card reading "No

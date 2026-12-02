@@ -418,10 +418,15 @@ RELEASES: tuple[Release, ...] = (
             "used to read as a whole one. Now it says it is incomplete and names what is missing, "
             "one file loaded twice is one array, and a reading of the missing parent no longer "
             "counts the markers a parent's array did not call."),
+    Release("Nonpaternity",
+            "When the man named as the father is not the father. A file in the wrong "
+            "parent's slot was read as labelled. Now a file that reads as one genome is refused "
+            "as a parent, a rebuilt parent carries its sex, a run that withholds every parent "
+            "names none anywhere, and twenty sentences that contradicted another say one thing."),
 )
 
-VERSION = "6.33.0"
-CODENAME = "Nonsense Mutation"
+VERSION = "6.34.0"
+CODENAME = "Nonpaternity"
 
 BUILD = f'Build {VERSION} "{CODENAME}"'
 
