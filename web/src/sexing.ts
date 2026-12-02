@@ -29,7 +29,8 @@
  */
 import { CHIP, onChip } from './platform.ts'
 import type { ProbeRow } from './ingest.ts'
-import { isAutosome } from './parentage.ts'
+import { inPar, isAutosome } from './parentage.ts'
+import { armBoundary } from './wholeArms.ts'
 
 /** Y call rate, as a fraction of the array's own autosomal call rate. A whole Y genotypes about
  *  as well as an autosome does; the arrays that clear this reach 1.03 to 1.11. */
@@ -84,17 +85,24 @@ export interface SexTally {
   /** Sampled homozygous autosomal calls carrying an allele fraction, and those of them at a pole. */
   homBaf: number
   homBafPole: number
+  /** chrX log2R by GRCh37 arm, both assemblies' pseudoautosomal regions left out. */
+  xArm?: { p: number[]; q: number[] }
 }
 
 export const emptySex = (): SexTally => ({
   yCalled: 0, yTotal: 0, autoCalled: 0, autoTotal: 0, yLrr: [], autoLrr: [], seen: 0,
-  yBaf: 0, yBafPole: 0, homBaf: 0, homBafPole: 0,
+  yBaf: 0, yBafPole: 0, homBaf: 0, homBafPole: 0, xArm: { p: [], q: [] },
 })
 
 const atPole = (b: number): boolean => b < POLE || b > 1 - POLE
 
 /** Fed one row at a time, in the pass that reads the file anyway. */
 export function accumulateSex(r: ProbeRow, t: SexTally): void {
+  if ((r.chrom === 'X' || r.chrom === '23') && r.log2R !== null && t.xArm
+    && !inPar(r.pos, 'GRCh37') && !inPar(r.pos, 'GRCh38')) {
+    (r.pos < armBoundary('X')! ? t.xArm.p : t.xArm.q).push(r.log2R)
+    return
+  }
   if (r.chrom === 'Y') {
     t.yTotal += 1
     if (r.genotype !== 'NC') t.yCalled += 1

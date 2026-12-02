@@ -29,8 +29,9 @@
  * own channel.
  */
 import { CHIP, onChip } from './platform.ts'
-import { intensityDetects } from './intensityNull.ts'
+import { intensityDetects, median } from './intensityNull.ts'
 import { CALL_COLLAPSE, COPY_SHIFT_FLOOR } from './parentage.ts'
+import { REST_MIN_MARKERS } from './partLost.ts'
 import type { Sex } from './ingest.ts'
 import type { SexMaterial } from './sexMaterial.ts'
 import { sexCall, yAlleles, type SexCall, type SexTally } from './sexing.ts'
@@ -68,6 +69,9 @@ export interface SexChromosomeCall {
   yWhy?: string
   /** chrX calls under CALL_COLLAPSE of the genome's rate: no X template, whatever else is read. */
   xNone?: true
+  /** The one arm of chrX past the copy step where the other is not: a piece, and the whole X is
+   *  read as not moved. `other` is the other arm's shift. */
+  xPiece?: { arm: 'p' | 'q'; dir: 'gain' | 'loss'; shift: number; other: number }
 }
 
 export interface SexChromosomeInput {
@@ -96,6 +100,56 @@ export interface SexChromosomeInput {
    *  Y markers' allele fractions and intensity. Unset: whether the panel genotypes chrY is read from
    *  the file. */
   chipGenotypesY?: boolean
+  /** chrX's p and q arm medians from the same centre as xShift, null where an arm carries fewer
+   *  than REST_MIN_MARKERS; unset where the arms are not known (off GRCh37). */
+  xArms?: { p: number | null; q: number | null }
+  /** False where the whole-X shift rests on one arm (xPieceOf): the whole X is read as not moved. */
+  xWhole?: false
+}
+
+type ChromLevel = { chrom: string; lrrShift: number; lrrZ?: number }
+
+/**
+ * chrX's level, z and arms, all against the centre the whole-chromosome test reads the autosomes
+ * against (copyNull), whatever the card calls on them: a centre taken only from the autosomes left
+ * unchanged drops with the chromosomes of a chaotic cell that carry almost no signal.
+ */
+export function xLevel(o: {
+  chroms: readonly ChromLevel[]
+  copyNull?: { centre: number }
+  xArm?: { p: number[]; q: number[] }
+}): Pick<SexChromosomeInput, 'xShift' | 'xZ' | 'xArms'> {
+  const x = o.chroms.find((c) => c.chrom === 'X' || c.chrom === '23')
+  const n = o.copyNull
+  const arm = (xs: number[]): number | null => (xs.length >= REST_MIN_MARKERS ? median(xs) - n!.centre : null)
+  return {
+    xShift: x?.lrrShift ?? NaN,
+    xZ: x && Number.isFinite(x.lrrZ) ? x.lrrZ : undefined,
+    xArms: o.xArm && n ? { p: arm(o.xArm.p), q: arm(o.xArm.q) } : undefined,
+  }
+}
+
+/** The shift chrX's level is called a copy change at: past this array's noise and the copy step. */
+const xDetects = (o: SexChromosomeInput): boolean =>
+  (o.xZ === undefined || intensityDetects(o.xZ, true)) && Math.abs(o.xShift) >= COPY_SHIFT_FLOOR
+
+/**
+ * A whole X change is a claim about each arm, as the autosomes' whole call is (wholeArms.ts). With
+ * a parent loaded, on two genomes, where chrX's level is called a change, each arm is read at the
+ * bar the whole X is called at: an untouched XX (GSM4472410) reads +0.30 and +0.36 over its
+ * autosomes on its two arms, so half that bar is met by an arm that has not moved. Undefined where the whole call stands or is not
+ * asked; else the arm that alone carries it, if one does.
+ */
+function xPieceOf(o: SexChromosomeInput): { arm?: 'p' | 'q'; dir: 'gain' | 'loss'; shift: number; other: number } | undefined {
+  const a = o.xArms
+  if (o.twoInsideNoise || !o.diploid || a?.p == null || a.q == null || !xDetects(o)) return undefined
+  const s = Math.sign(o.xShift)
+  const cp = s * a.p >= COPY_SHIFT_FLOOR; const cq = s * a.q >= COPY_SHIFT_FLOOR
+  if (cp && cq) return undefined
+  const dir = s > 0 ? 'gain' : 'loss'
+  if (cp) return { arm: 'p', dir, shift: a.p, other: a.q }
+  if (cq) return { arm: 'q', dir, shift: a.q, other: a.p }
+  return { dir, shift: NaN, other: NaN }
 }
 
 /**
@@ -145,20 +199,24 @@ function yWithTwoX(call: SexCall | undefined): SexChromosomeCall {
 }
 
 /**
- * With no parent, on material shown to hold two copies, heterozygous calls on chrX are a second
- * reading of the X count: real on two genomes, which is the only material this is asked of. The
- * bands are callSex's. A reading is printed only where nothing measured contradicts it.
+ * On material shown to hold two copies, with a parent loaded or not, heterozygous calls on chrX are
+ * a second reading of the X count: real on two genomes, which is the only material this is asked
+ * of. The bands are callSex's: the female band is two X or more, the male band one X. A reading is
+ * printed only where nothing measured contradicts it, so one X by its calls is never printed as two
+ * by a level short of the copy step. With no parent the calls also stand where intensity does not.
  */
 export function callSexChromosomes(input: SexChromosomeInput): SexChromosomeCall {
-  const c = readSexChromosomes(input)
+  const piece = xPieceOf(input)
+  const c = readSexChromosomes(piece ? { ...input, xWhole: false } : input)
   const yWhy = yRead(input).call?.why
-  return c.yBearing === null && yWhy ? { ...c, yWhy } : c
+  const out = c.yBearing === null && yWhy ? { ...c, yWhy } : c
+  return piece?.arm ? { ...out, xPiece: { ...piece, arm: piece.arm } } : out
 }
 
 function readSexChromosomes(input: SexChromosomeInput): SexChromosomeCall {
   const c = byIntensity(input)
   const call = yRead(input).call
-  if (!input.hetSex || !input.twoInsideNoise || !input.diploid) return c
+  if (!input.hetSex || !input.diploid) return c
   const het = input.hetSex === 'female' ? 2 : input.hetSex === 'male' ? 1 : null
   if (het === null) return c
   const ratio = input.hetRatio == null ? '' : ` ${input.hetRatio.toFixed(2)}`
@@ -168,9 +226,10 @@ function readSexChromosomes(input: SexChromosomeInput): SexChromosomeCall {
   const no = (why: string): SexChromosomeCall => ({
     xCopies: null, yBearing: y, constitution: 'unresolved', aneuploid: false, why,
   })
-  if (c.xCopies !== null && c.xCopies !== het) {
+  if (c.xCopies !== null && (het === 1 ? c.xCopies !== 1 : c.xCopies === 1)) {
     return no(`the readings disagree: ${hetWhy}; by intensity, ${c.why}`)
   }
+  if (!input.twoInsideNoise) return c
   if (het === 2 && y === true) return yWithTwoX(call)
   if (c.constitution !== 'unresolved') return { ...c, why: `by intensity, ${c.why}; and ${hetWhy}` }
   if (het === 2) {
@@ -197,8 +256,7 @@ function byIntensity(input: SexChromosomeInput): SexChromosomeCall {
   const xWhy = o.xMissing ?? 'chromosome X carries no intensity on this file'
   // The same two gates the autosomes are held to: the shift is bigger than this array's own
   // noise, and it is big enough to be a chromosome.
-  const detects = (o.xZ === undefined || intensityDetects(o.xZ, true))
-    && Math.abs(o.xShift) >= COPY_SHIFT_FLOOR
+  const detects = xDetects(o)
   const level = `chrX sits ${o.xShift.toFixed(2)} log2 from this sample's autosomes`
   if (o.twoInsideNoise && o.material?.staged) return whatXAndYShow(o, level, detects)
   if (!o.diploid && o.material?.haploid) {
@@ -232,7 +290,7 @@ function byIntensity(input: SexChromosomeInput): SexChromosomeCall {
         + 'amplification and 47,XXY are not separable without a parent')
     }
   }
-  const xCopies = !detects ? 2 : o.xShift < 0 ? 1 : 3
+  const xCopies = !detects || o.xWhole === false ? 2 : o.xShift < 0 ? 1 : 3
 
   if (xCopies === 1) {
     if (o.yBearing === true) {
@@ -316,7 +374,7 @@ function byIntensity(input: SexChromosomeInput): SexChromosomeCall {
     aneuploid: o.yBearing === true,
     why: o.yBearing === true
       ? `${level}, which is two copies, and chrY is present as well`
-      : `${level}, which is two copies`,
+      : `${level}, ${o.xWhole === false ? 'moved by one arm only, so the whole X is' : 'which is'} two copies`,
   }
 }
 

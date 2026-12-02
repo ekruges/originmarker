@@ -24,16 +24,16 @@ import { CALL_COLLAPSE, COPY_SHIFT_GAIN_FLOOR } from './parentage.ts'
 import { callFraction, medianOf, REST_MIN_MARKERS, type CopyNull } from './partLost.ts'
 import type { Segment } from './segments.ts'
 
-/** GRCh37 p/q boundary per autosome: the end of the last p-arm centromere band, UCSC hg19 cytoBand
- *  (audit/ucsc-hg19-cytoband.tsv). A marker before it is on p, at or after it on q. */
+/** GRCh37 p/q boundary per autosome and chrX: the end of the last p-arm centromere band, UCSC hg19
+ *  cytoBand (audit/ucsc-hg19-cytoband.tsv). A marker before it is on p, at or after it on q. */
 export const P_ARM_END_GRCH37: Readonly<Record<string, number>> = {
   1: 125_000_000, 2: 93_300_000, 3: 91_000_000, 4: 50_400_000, 5: 48_400_000, 6: 61_000_000,
   7: 59_900_000, 8: 45_600_000, 9: 49_000_000, 10: 40_200_000, 11: 53_700_000, 12: 35_800_000,
   13: 17_900_000, 14: 17_600_000, 15: 19_000_000, 16: 36_600_000, 17: 24_000_000, 18: 17_200_000,
-  19: 26_500_000, 20: 27_500_000, 21: 13_200_000, 22: 14_700_000,
+  19: 26_500_000, 20: 27_500_000, 21: 13_200_000, 22: 14_700_000, X: 60_600_000,
 }
 
-/** The p/q boundary of `chrom` on GRCh37, or undefined off the 22 autosomes. The one arm source: the
+/** The p/q boundary of `chrom` on GRCh37, or undefined off the 22 autosomes and chrX. The one arm source: the
  *  whole-call rule and the overview's arm class both read it. */
 export const armBoundary = (chrom: string): number | undefined => P_ARM_END_GRCH37[chrom]
 

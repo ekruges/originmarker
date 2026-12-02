@@ -4,7 +4,9 @@
 // the CytoScan miscarriage series, whose karyotype is stated per sample. One X reads about -0.55
 // whether the sample is a male or a monosomy, which is the whole reason chrY has to be consulted.
 import assert from 'node:assert/strict'
-import { callSexChromosomes } from './sexChromosome.ts'
+import { callSexChromosomes, xLevel } from './sexChromosome.ts'
+import { shownSex } from './sexMaterial.ts'
+import { sexLine } from './pageSays.ts'
 import type { SexTally } from './sexing.ts'
 
 /** A chrY tally on a panel that genotypes chrY, which is what Axiom arrays do. */
@@ -158,6 +160,31 @@ const diploid = { diploid: true }
   // what a chip that never genotypes chrY needs (section 6).
   assert.equal(callSexChromosomes({ ...diploid, bulk: true, xShift: -0.551, y: intensityOnlyY(-0.464) })
     .constitution, 'XY')
+}
+
+// --- 9. WITH A PARENT, X IS READ AS WITH NONE, AND ARM BY ARM -------
+{
+  // One X by its calls and no Y, at a level short of the copy step: not two X.
+  const x0 = callSexChromosomes({ ...diploid, hetSex: 'male', hetRatio: 0.11, xShift: -0.31, xZ: -5.1,
+    y: genotypedY(false) })
+  assert.notEqual(x0.constitution, 'XX', x0.why)
+  assert.equal(shownSex('male', undefined, x0), 'not read: chrX reads one copy by its calls and chrY is absent')
+  // A gain on Xp alone moves the X median past the step; the whole X is two copies and the piece is said.
+  const xp = callSexChromosomes({ ...diploid, hetSex: 'female', hetRatio: 1.25, xShift: 0.48, xZ: 7.8,
+    xArms: { p: 0.73, q: 0.36 }, y: genotypedY(false) })
+  assert.equal(xp.constitution, 'XX', xp.why)
+  assert.equal(xp.xPiece?.arm, 'p')
+  assert.ok(sexLine(xp).includes('a gain of a piece of X, not of the whole X'), sexLine(xp))
+  // Both arms past the step: the whole X stands.
+  assert.equal(callSexChromosomes({ ...diploid, hetSex: 'female', xShift: 0.8, xZ: 9,
+    xArms: { p: 0.78, q: 0.82 }, y: genotypedY(false) }).constitution, '47,XXX')
+  // The level is read against the same centre however many autosomes the card calls changed.
+  const chroms = (lost: number) => [...Array.from({ length: 22 }, (_, i) => ({ chrom: String(i + 1),
+    lrrShift: i < lost ? 0 : 0.73, aneuploidy: i < lost ? 'loss' : undefined })), { chrom: 'X', lrrShift: 1.02, lrrZ: 6.1 }]
+  assert.deepEqual(xLevel({ chroms: chroms(12), copyNull: { centre: 0 } }), xLevel({ chroms: chroms(0), copyNull: { centre: 0 } }))
+  // A line with a Y never implies one Y.
+  assert.ok(sexLine(callSexChromosomes({ ...diploid, xShift: -0.551, y: genotypedY(true) }))
+    .endsWith('The number of Y is not read.'))
 }
 
 console.log('sexChromosome.check.ts OK: one X is a male or a monosomy, and chrY is what decides')
