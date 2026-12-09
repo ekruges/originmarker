@@ -106,6 +106,28 @@ against a manual call list cannot: the gate is applied to the median over the re
 median taken over a whole chromosome arm dilutes a focal event by the normal stretch beside it and
 settles the question in neither direction.
 
+## What this arm cannot be judged by: the built events of the gate
+
+READ THIS BEFORE READING A CLEAN GATE AS A VERDICT ON THE ARM. The built-event stage can measure
+what this arm costs. It is structurally incapable of showing what it gains, and a reader who takes
+an unchanged built stage for an inert arm has drawn the wrong conclusion.
+
+The reason is in how the events are built. In `audit/validate/known-answer.ts` a loss moves the
+markers of a window to a new log2R level AND moves the no-call rate with them, to the rate measured
+on real arrays at that level, which `noCallRatio` can raise further. A built loss therefore carries
+the no-call signature a real loss of that depth carries. That signature is exactly what
+`scanCopyNumber` nominates from, so the no-call arm reaches every built loss this arm would reach,
+gets there first, and this arm's reciprocal-overlap check against `already` then suppresses the
+duplicate.
+
+So the expected result on the built events is: no segment added, no segment removed, no answer
+moved. That outcome is evidence the dedup fires on real windows rather than evidence of an inert
+arm, and the double-report hazard it rules out is a real one, since a window this arm refines wider
+or narrower than the no-call arm's could fall under the 0.5 overlap and print the same event twice.
+
+The stage that can show a gain is the constructed intensity-only losses of 3.20, where the level
+moves and the calls stay. Nothing in this file predicts how much it will show.
+
 ## What would make me withdraw the arm
 
 Any one of these, and the arm comes out rather than being adjusted:
