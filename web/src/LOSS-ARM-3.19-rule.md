@@ -26,8 +26,8 @@ The mirror of `scanCopyGain`, in each part:
   cell's deviations by its own factor, so the cut has to come from the sample.
 - 0.30 is not a new number and is not fitted here. It is the complement of the only nomination
   constant this repository has measured (0.70, probed at 0.70, 0.80 and 0.90 against 26 hand-called
-  gains). No loss-side probe of 0.20, 0.30 and 0.40 was run, and none will be run to choose it:
-  picking a cut by what it recovers on the 43 is exactly the tuning rule 8 forbids. The complement
+  gains). No loss-side probe of the quantiles 0.20, 0.30 and 0.40 was run, and none will be run to
+  choose it: picking a cut by what it recovers on a manual call list is the tuning rule 8 forbids. The complement
   is inherited, stated here in advance, and left alone. It is honest to say that it is therefore
   inherited rather than measured on losses; the constructed-loss suite of 3.20 is what can measure
   it, and a cut changed on that suite's evidence would be a separate, pre-registered item.
@@ -90,12 +90,21 @@ magnitude of their event by the project's own standing decision: the gain piece 
 knowing it costs 9 stated gains, and refuses to be lowered because the dense-probe artefact class is
 what a lower bar admits.
 
-So the 18 of the 43 recorded at or below -0.40 are not reached by this arm. That -0.40 is
-`parentage.COPY_SHIFT_FLOOR`, the WHOLE-chromosome magnitude floor, which is paired with a
-calibrated z against the array's own noise. It is not the segmental gate, which is 2.5 times larger.
-A piece reading -0.40, or the -0.535 median of the 27 confirmed calls, does not clear -1.0 and will
-not be called here. What this arm fixes is nomination; nomination is not what stops those. Reaching
-them means moving the gate or giving the piece arm a second channel, and neither is in this item.
+So this arm fixes nomination and nothing else. A piece whose median over its REPORTED window has not
+fallen a whole copy is refused here exactly as the no-call arm refuses it, and the whole-chromosome
+arm asks less than this (`parentage.COPY_SHIFT_FLOOR`, 0.40, paired with a calibrated z against the
+array's own noise) because a whole chromosome is not a window probe density can manufacture.
+Reaching a shallower piece means moving the gate or giving the piece arm a second channel, and
+neither is in this item.
+
+HOW BIG THE DEFECT IS, IS NOT KNOWN AND IS NOT PREDICTED HERE. The defect itself is read off the
+code: the no-call channel is the only nominator, so a loss that keeps the array genotyping is never
+offered to the gate at any depth, whatever that depth turns out to be. Its SIZE is a separate
+question and no number in this file answers it. The instrument that can answer it is the constructed
+intensity-only losses of 3.20, built at known span and depth. A count taken from a reconciliation
+against a manual call list cannot: the gate is applied to the median over the refined window, so a
+median taken over a whole chromosome arm dilutes a focal event by the normal stretch beside it and
+settles the question in neither direction.
 
 ## What would make me withdraw the arm
 

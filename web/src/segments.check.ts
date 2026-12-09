@@ -32,7 +32,7 @@ import {
   type MarkerAbsence,
 } from './segments.ts'
 import { OTHER_MIN_SPAN_BP } from './otherParentLoss.ts'
-import { COPY_SHIFT_GAIN_FLOOR } from './parentage.ts'
+import { COPY_SHIFT_GAIN_FLOOR, COPY_SHIFT_FLOOR } from './parentage.ts'
 
 /** Markers on one chromosome, with absence planted over a given index range. */
 const chrom = (n: number, from = -1, to = -1, rate = 0.11, bg = 0.005): MarkerAbsence[] =>
@@ -476,10 +476,12 @@ console.log('segments.check (the gain span floor): ok')
   assert.ok(lost[0].spanBp > 10e6, 'and it spans what the window spans')
 
   // THE GATE IS UNTOUCHED, and this is what that costs. A piece at -0.9 is nominated exactly as the
-  // one above is and is refused, as is one at -0.40, which is the WHOLE-chromosome floor
-  // (parentage.COPY_SHIFT_FLOOR) and 2.5x short of this one. Nomination is not what stops those.
+  // one above is and is refused; so is one at the magnitude the WHOLE-chromosome arm calls at
+  // (parentage.COPY_SHIFT_FLOOR, 0.40, which it pairs with a calibrated z). Nomination is not what
+  // stops those, and no claim is made here about how many real losses sit under the gate.
   assert.deepEqual(run(-0.9), [], 'a piece under a whole lost copy is refused, as on the no-call arm')
-  assert.deepEqual(run(-0.40), [], 'and so is one at the whole-chromosome magnitude floor')
+  assert.deepEqual(run(-COPY_SHIFT_FLOOR), [],
+    'and so is one at the magnitude the whole-chromosome arm calls at')
   assert.equal(run(-SEGMENT_LRR_SHIFT - 0.05).length, 1, 'and one over the gate is called')
 
   // THE SIGN CANNOT COLLAPSE. A raised window is not a loss, whatever its tail does.

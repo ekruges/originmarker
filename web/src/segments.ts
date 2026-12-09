@@ -710,9 +710,12 @@ export function scanCopyGain(
  * gate asks that the window's MEDIAN fell by a whole copy. A region whose tail is fat because the
  * array is noisy there satisfies the first and fails the second.
  *
- * WHAT IT DOES NOT REACH, since the gate is unchanged: a piece reading -0.40, which is
- * `parentage.COPY_SHIFT_FLOOR` paired with a calibrated z for a WHOLE chromosome, is 2.5 times
- * short of this gate and is not called. Nomination is not what stops those.
+ * WHAT IT DOES NOT REACH, since the gate is unchanged: a piece whose median over its reported window
+ * has not fallen a whole copy, which this refuses exactly as the no-call arm does. The
+ * whole-chromosome arm asks less (`parentage.COPY_SHIFT_FLOOR`, with a calibrated z), because a
+ * whole chromosome is not a window probe density can manufacture. How much this arm adds is not
+ * predicted here: the defect is a property of the nominator, and its size is for the constructed
+ * intensity-only losses to measure.
  *
  * No allele-side test is asked. The gain arm's off-pole test separates a third copy from one
  * doubled homologue, a question the loss direction does not have; its analogue would be a
