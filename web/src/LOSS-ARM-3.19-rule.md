@@ -143,3 +143,50 @@ Any one of these, and the arm comes out rather than being adjusted:
 4. Recall on the constructed-loss suite of 3.20 no better than the no-call arm's at every span and
    depth. An arm that nominates more and finds nothing is cost with no benefit.
 5. Needing any existing threshold to move before it shows a benefit.
+
+## What it did, graded after the fact
+
+Everything above was fixed before the arm was built or measured, and is not edited to match what
+follows. This section is the result.
+
+Graded with `audit/truth/score.py` against the answer key's truth, `--tag noparent`, without
+`--sealed`, on the arrays the tool was not developed on. The baseline is the build without this arm.
+
+NO ADDITIONAL SEGMENTAL LOSS WAS RECOVERED. Stated segmental losses found: 15 of 40 before, 15 of 40
+after. This arm is not a sensitivity fix, and anybody reading it as one is reading it wrong.
+
+What it did buy is where the edges sit:
+
+- an edge within 1 Mb of the stated one, 9 to 11
+- an edge within 5 Mb, 25 to 29
+- median distance from the stated edge, 3.00 Mb to 2.35 Mb, on the jerabek2026 intervals
+- three fewer chromosomes carrying no segment at all, on turocy2026
+
+Unchanged: stated whole losses 31 of 49, euploid cells left alone 32 of 32. Aneuploid cells called
+went 45 of 64 to 46 of 64.
+
+THE COST, AND IT IS NOT NOTHING. Stated-normal chromosomes left alone went 1172 of 1179 to 1171 of
+1179, so one new false call. One stated-gain chromosome is now called the other way, 0 to 1.
+
+Withdrawal criterion 2 therefore fired, on one chromosome. The arm was not withdrawn: Ezra Kruger,
+the owner of this project, weighed that one false call against four more breakpoints inside 5 Mb,
+with the grading in front of him, and ruled that the arm lands. The cost is accepted rather than
+absent, and this is the paragraph that says so.
+
+WHY ZERO RECOVERY DOES NOT MEAN THE DEFECT WAS IMAGINARY. The defect is still what the code says it
+is. A parallel lane measuring published full monosomies on this material reads four chromosomes at
+chr9 -0.412, chr17 -0.276, chr19 -0.193 and chr5 +0.060, against a shipped gate of -1.0. TREAT THOSE
+FOUR AS PRELIMINARY: they are that lane's figures, not reproduced here, they cover four chromosomes
+rather than a distribution, and that lane was still measuring the distribution when this paragraph
+was written. If they hold, the gate is set deeper than this platform's own whole-copy losses reach,
+no nomination arm can get a candidate past it, and 15 of 40 is what that would look like. The gate
+is a separate item and nothing in this release touches it.
+
+WHAT THE GATE'S OWN RECORD LOOKS LIKE, so a later reader is not alarmed by it. On the 853 real rows,
+106 pieces were added across 38 records and 6 baseline pieces vanished. Those 6 are arm-level
+stand-ins: where a withdrawn whole-chromosome call had left an arm-wide placeholder, which
+`scoreSample.ts` pushes under "A WITHDRAWN WHOLE CALL IS NOT SILENCE", the scans now place a refined
+window on that arm, so the placeholder no longer fires. No call was lost and no sample verdict moved.
+The built stage moved 25 of 4,332 records by that same mechanism, with no segment added or removed
+anywhere. On the published corpus every added census line is a withheld claim, and no printed claim
+changed in any suite file.
