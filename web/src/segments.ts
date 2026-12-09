@@ -569,30 +569,38 @@ export const MIN_SEGMENT_SPAN_BP = 1_000_000
  */
 export const MIN_GAIN_SPAN_BP = 3_000_000
 
-/** A sample's intensity-high cut and the per-chromosome rates it produces, for `scanCopyGain`. */
+/** A sample's intensity cut and the per-chromosome rates it produces, for the two intensity arms. */
 export interface HighLrrProfile {
-  /** The log R above which a marker counts, taken from this sample's own autosomes. */
+  /** The log R a marker counts past, taken from this sample's own autosomes: above it for the gain
+   *  arm, below it for the loss arm. */
   cut: number
-  /** chromosome -> [markers with a log R, markers above the cut], for `externalNull`. */
+  /** chromosome -> [markers with a log R, markers past the cut], for `externalNull`. */
   byChrom: Map<string, [number, number]>
 }
 
 /**
- * The cut and the per-chromosome high rates, derived once per sample.
+ * The cut and the per-chromosome rates past it, derived once per sample.
  *
  * Both callers need the same numbers and neither should re-derive them: the cut is a property of
  * the whole autosome set, so computing it per chromosome would make each chromosome's null depend
  * on a different cut.
+ *
+ * `below` takes the tail at the other end, for `scanCopyLoss`: the quantile asked for is the cut
+ * and markers UNDER it are the ones counted. With no intensity to read nothing is counted in
+ * either direction, which is why the empty cut is the end of the range the comparison rejects.
  */
 export function highLrrProfile(
   byChrom: ReadonlyMap<string, readonly { log2R: number | null }[]>,
   quantile = GAIN_NOMINATION_QUANTILE,
+  below = false,
 ): HighLrrProfile {
   const all: number[] = []
   for (const ms of byChrom.values()) {
     for (const m of ms) if (m.log2R !== null) all.push(m.log2R)
   }
-  const cut = all.length ? kthNumber(all, Math.min(all.length - 1, Math.floor(quantile * all.length))) : Infinity
+  const cut = all.length
+    ? kthNumber(all, Math.min(all.length - 1, Math.floor(quantile * all.length)))
+    : (below ? -Infinity : Infinity)
   const rates = new Map<string, [number, number]>()
   for (const [c, ms] of byChrom) {
     let n = 0
@@ -600,7 +608,7 @@ export function highLrrProfile(
     for (const m of ms) {
       if (m.log2R === null) continue
       n += 1
-      if (m.log2R > cut) hi += 1
+      if (below ? m.log2R < cut : m.log2R > cut) hi += 1
     }
     rates.set(c, [n, hi])
   }
@@ -674,6 +682,75 @@ export function scanCopyGain(
       h.startBp, h.endBp, s.startBp, s.endBp) >= RECIPROCAL_OVERLAP)
     if (dup) continue
     out.push({ ...h, kind: 'copy-gain' })
+  }
+  return out
+}
+
+/**
+ * Segmental LOSSES, nominated on intensity instead of on the no-call indicator.
+ *
+ * THE SAME DEFECT THE GAIN ARM WAS BUILT FOR, in the other direction. `scanCopyNumber` nominates
+ * every candidate from the no-call channel and only then asks the intensity to agree, so a loss
+ * whose DNA is gone while the array keeps genotyping is never offered to the gate at any depth. The
+ * gain arm above records what that cost on gains; this is the loss side of it. Written as the
+ * mirror of `scanCopyGain` in every part, so neither arm is the other's special case:
+ *
+ *     nomination   markers under the cut            against markers over it
+ *     the cut      1 - GAIN_NOMINATION_QUANTILE     against GAIN_NOMINATION_QUANTILE
+ *     the gate     median delta <= -SEGMENT_LRR_SHIFT   against >= that times log2(3/2)
+ *     the span     MIN_SEGMENT_SPAN_BP              against MIN_GAIN_SPAN_BP
+ *
+ * THE CUT IS INHERITED AND NOT MEASURED HERE. 0.70 was probed on 26 hand-called gains; its
+ * complement has had no such probe on losses, and running one to choose it would be a cut fitted to
+ * the calls it recovers. So it is the complement, stated in advance, and left alone:
+ * `web/src/LOSS-ARM-3.19-rule.md`. Each direction flags about 30% of a sample's reference markers
+ * by construction, which is what makes the two nulls comparable.
+ *
+ * THE GATE STILL APPLIES AND IS NOT CIRCULAR. The flag fires on a heavy LOWER TAIL of log R; the
+ * gate asks that the window's MEDIAN fell by a whole copy. A region whose tail is fat because the
+ * array is noisy there satisfies the first and fails the second.
+ *
+ * WHAT IT DOES NOT REACH, since the gate is unchanged: a piece reading -0.40, which is
+ * `parentage.COPY_SHIFT_FLOOR` paired with a calibrated z for a WHOLE chromosome, is 2.5 times
+ * short of this gate and is not called. Nomination is not what stops those.
+ *
+ * No allele-side test is asked. The gain arm's off-pole test separates a third copy from one
+ * doubled homologue, a question the loss direction does not have; its analogue would be a
+ * homozygosity statistic, which is a build and not a bar.
+ *
+ * `already` are the segments the other arms raised. A window reciprocally overlapping one of them on
+ * the same chromosome is the same event seen twice and is dropped, not reported again.
+ */
+export function scanCopyLoss(
+  markers: readonly { chrom: string; pos: number; log2R: number | null }[],
+  nullLowRate: number,
+  genomeLrr: number,
+  profile: HighLrrProfile,
+  already: readonly Segment[] = [],
+  minMarkers = MIN_SEGMENT_MARKERS,
+  threshold = SEGMENT_LRT,
+  shift = SEGMENT_LRR_SHIFT,
+): Segment[] {
+  const ms = [...markers].sort((a, b) => a.pos - b.pos)
+  const hits = scanChromosome(
+    ms.map((m) => ({ chrom: m.chrom, pos: m.pos,
+      absent: m.log2R !== null && m.log2R < profile.cut })),
+    nullLowRate, minMarkers, threshold,
+  )
+  const out: Segment[] = []
+  for (const h of hits) {
+    const inside = ms.filter((m) => m.pos >= h.startBp && m.pos <= h.endBp && m.log2R !== null)
+      .map((m) => m.log2R as number)
+    if (!inside.length) continue
+    // THE SPAN TESTED IS THE ONE REPORTED, as on the no-call arm: refinement can narrow a window of
+    // several megabases to a tenth of one, and the claim is what has to clear the floor.
+    if (segmentCoords(h).spanBp < MIN_SEGMENT_SPAN_BP) continue
+    const delta = kthNumber(inside, inside.length >> 1) - genomeLrr
+    if (delta > -shift) continue
+    const dup = already.some((s) => s.chrom === h.chrom && reciprocalOverlap(
+      h.startBp, h.endBp, s.startBp, s.endBp) >= RECIPROCAL_OVERLAP)
+    if (dup) continue
+    out.push({ ...h, kind: 'copy-loss' })
   }
   return out
 }

@@ -23,8 +23,8 @@ import {
   type ParentageResult,
 } from './parentage.ts'
 import {
-  scanChromosome, scanCopyNumber, scanCopyGain, highLrrProfile, externalNull,
-  segmentCoords, type MarkerAbsence,
+  scanChromosome, scanCopyNumber, scanCopyGain, scanCopyLoss, highLrrProfile, externalNull,
+  segmentCoords, type MarkerAbsence, GAIN_NOMINATION_QUANTILE,
   type Segment, RECIPROCAL_OVERLAP, MIN_SEGMENT_SPAN_BP, canDetectLoss,
 } from './segments.ts'
 import { readLostChromosome, RESTATED_SHARE, type PartLost } from './partLost.ts'
@@ -1619,6 +1619,14 @@ export async function scoreSample(input: {
   // them. scanCopyGain proposes on intensity instead and reaches 25 of the 26, and 0 of 67 losses,
   // the second by construction since a lost copy cannot read intensity-high.
   const gainProfile = highLrrProfile(referenceCn)
+  // AND THE SAME FAULT ON THE LOSS SIDE, which the gain arm's own measurement implies: the no-call
+  // channel carries 0.0003 to 0.009 per-marker information about a copy change against 0.08 to 0.50
+  // for intensity, and that is a property of the channel and not of the direction. A loss whose DNA
+  // is gone while the array keeps genotyping was never offered to the gate either. scanCopyLoss
+  // nominates it on the complement of the gain arm's cut, 0.30 of this sample's own reference
+  // markers, and sends it through the gate and span floor the loss arm already had, unchanged:
+  // web/src/LOSS-ARM-3.19-rule.md.
+  const lossProfile = highLrrProfile(referenceCn, 1 - GAIN_NOMINATION_QUANTILE, true)
   // A chromosome above the majority and not reported as gained is not reported in pieces either.
   const unresolved = new Set(result.copyUnresolved ?? [])
   // THE COPY-NUMBER SCAN READS EVERY CHROMOSOME INTENSITY HAS NOT ALREADY CALLED WHOLE, whatever the
@@ -1658,12 +1666,18 @@ export async function scoreSample(input: {
     .filter(([c]) => !wholeByIntensity.has(c))
     .flatMap(([c, ms]) => {
       const byNoCall = scanCopyNumber(ms, externalNull(noCall, c), genomeLrr)
+      // `byNoCall` is passed so a region both channels see is reported once, not twice.
+      const byGain = unresolved.has(c) ? []
+        : scanCopyGain(ms, externalNull(gainProfile.byChrom, c), genomeLrr, gainProfile, byNoCall,
+          result.copyOffPole ?? NaN)
       return [
         ...byNoCall,
-        // `byNoCall` is passed so a region both channels see is reported once, not twice.
-        ...(unresolved.has(c) ? []
-          : scanCopyGain(ms, externalNull(gainProfile.byChrom, c), genomeLrr, gainProfile, byNoCall,
-            result.copyOffPole ?? NaN)),
+        ...byGain,
+        // The loss arm is not held back on an `unresolved` chromosome: that set is the chromosomes
+        // sitting ABOVE the majority whose gain was withdrawn (parentage.copyUnresolved), which is a
+        // gain-side doubt and says nothing about a piece reading a copy down.
+        ...scanCopyLoss(ms, externalNull(lossProfile.byChrom, c), genomeLrr, lossProfile,
+          [...byNoCall, ...byGain]),
       ]
     })]
   // A WITHDRAWN WHOLE CALL IS NOT SILENCE: where the scans place nothing of its kind on the arm that

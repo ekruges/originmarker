@@ -27,7 +27,8 @@ import {
   RECIPROCAL_OVERLAP,
   canDetectLoss,
   externalNull,
-  scanChromosome, scanCopyNumber, scanCopyGain, highLrrProfile, segmentCoords, MIN_GAIN_SPAN_BP,
+  scanChromosome, scanCopyNumber, scanCopyGain, scanCopyLoss, highLrrProfile, segmentCoords,
+  MIN_GAIN_SPAN_BP, GAIN_NOMINATION_QUANTILE,
   type MarkerAbsence,
 } from './segments.ts'
 import { OTHER_MIN_SPAN_BP } from './otherParentLoss.ts'
@@ -437,4 +438,111 @@ console.log('segments.check.ts: all assertions passed, including that every surf
 }
 
 console.log('segments.check (the gain span floor): ok')
+
+// --- THE INTENSITY-NOMINATED LOSS ARM ---------------------------------------------------------
+//
+// The fault it exists for, shown rather than asserted: a window whose intensity has fallen a whole
+// copy while the array keeps genotyping every marker. The no-call arm cannot nominate it, so no
+// depth of loss reaches the gate through that channel. See scanCopyLoss and
+// web/src/LOSS-ARM-3.19-rule.md, which was written before the arm.
+{
+  const N = 12_000
+  const FROM = 4_000
+  const TO = 7_000
+  /** One chromosome, every marker CALLED, carrying `delta` over the window. */
+  const markers = (delta: number, chromName = '2') =>
+    Array.from({ length: N }, (_, i) => {
+      const inSeg = i >= FROM && i <= TO
+      const jitter = ((i * 7919) % 11 - 5) / 200
+      return { chrom: chromName, pos: 1_000_000 + i * 5_000, called: true,
+        log2R: (inSeg ? delta : 0) + jitter }
+    })
+  const run = (delta: number, already: Parameters<typeof scanCopyLoss>[4] = []) => {
+    const ms = markers(delta)
+    const byChrom = new Map<string, typeof ms>([['2', ms]])
+    // Two quiet chromosomes, so the nomination null is not this chromosome's own rate.
+    for (const c of ['3', '4']) byChrom.set(c, markers(0, c))
+    const profile = highLrrProfile(byChrom, 1 - GAIN_NOMINATION_QUANTILE, true)
+    return scanCopyLoss(ms, externalNull(profile.byChrom, '2'), 0, profile, already)
+  }
+
+  // THE DEFECT. The no-call arm is offered nothing here, at any depth.
+  assert.deepEqual(scanCopyNumber(markers(-1.9), 0.005, 0), [],
+    'a loss that does not stop the array genotyping is invisible to the no-call channel')
+  // THE ARM. The same event, nominated on intensity and through the existing gate.
+  const lost = run(-1.9)
+  assert.equal(lost.length, 1, `one region: ${JSON.stringify(lost)}`)
+  assert.equal(lost[0].kind, 'copy-loss')
+  assert.ok(lost[0].spanBp > 10e6, 'and it spans what the window spans')
+
+  // THE GATE IS UNTOUCHED, and this is what that costs. A piece at -0.9 is nominated exactly as the
+  // one above is and is refused, as is one at -0.40, which is the WHOLE-chromosome floor
+  // (parentage.COPY_SHIFT_FLOOR) and 2.5x short of this one. Nomination is not what stops those.
+  assert.deepEqual(run(-0.9), [], 'a piece under a whole lost copy is refused, as on the no-call arm')
+  assert.deepEqual(run(-0.40), [], 'and so is one at the whole-chromosome magnitude floor')
+  assert.equal(run(-SEGMENT_LRR_SHIFT - 0.05).length, 1, 'and one over the gate is called')
+
+  // THE SIGN CANNOT COLLAPSE. A raised window is not a loss, whatever its tail does.
+  assert.deepEqual(run(1.9), [], 'a gain is never reported by the loss arm')
+  // A clean chromosome yields nothing.
+  assert.deepEqual(run(0), [])
+
+  // ONE REGION, ONE REPORT. A region the other arms already raised is the same event seen twice.
+  assert.deepEqual(run(-1.9, lost), [],
+    'a window reciprocally overlapping a segment already raised is dropped, not reported again')
+
+  // THE SPAN FLOOR IS THE LOSS ARM'S OWN 1 MB, applied to the REPORTED span. The same markers at 20
+  // bp spacing put all 12,000 of them inside 0.24 Mb, so no window the scan can build reaches the
+  // floor, and the identical event at the 5 kb spacing above IS called: what this pins is the span
+  // requirement, not that the event is unfindable.
+  //
+  // THE FLOOR HERE IS 1 MB AND NOT THE GAIN ARM'S 3 MB, so this arm does admit a 9x probe cluster
+  // spanning 1 to 3 Mb whose median has fallen a whole copy. That is the floor the loss arm already
+  // keeps (MIN_SEGMENT_SPAN_BP, measured on the 72 quiet arrays) and the no-call arm's exposure to
+  // it is the same; the gate is what holds those off, since a cluster's median is not -1.0.
+  const dense = (() => {
+    const ms = Array.from({ length: N }, (_, i) => {
+      const inSeg = i >= FROM && i <= TO
+      return { chrom: '2', pos: 1_000_000 + i * 20, called: true,
+        log2R: (inSeg ? -1.9 : 0) + ((i * 7919) % 11 - 5) / 200 }
+    })
+    assert.ok((ms[ms.length - 1].pos - ms[0].pos) < MIN_SEGMENT_SPAN_BP,
+      'the dense fixture must be shorter than the floor for this to test anything')
+    const byChrom = new Map<string, typeof ms>([['2', ms]])
+    for (const c of ['3', '4']) byChrom.set(c, markers(0, c))
+    const profile = highLrrProfile(byChrom, 1 - GAIN_NOMINATION_QUANTILE, true)
+    return scanCopyLoss(ms, externalNull(profile.byChrom, '2'), 0, profile)
+  })()
+  assert.deepEqual(dense, [], 'a window inside a probe cluster is not a segmental call')
+  // THE INVARIANT over every fixture here: nothing this arm reports claims less than the floor.
+  for (const delta of [-1.9, -0.9, -0.40, 0, 1.9]) {
+    for (const sg of run(delta)) {
+      assert.ok(segmentCoords(sg).spanBp >= MIN_SEGMENT_SPAN_BP,
+        `reported a ${segmentCoords(sg).spanBp} bp segment, under the ${MIN_SEGMENT_SPAN_BP} floor`)
+    }
+  }
+
+  // THE TWO CUTS ARE ONE CUT MIRRORED, which is what makes the two arms' nulls comparable and is
+  // the whole claim behind using the complement of a quantile measured on gains. On a distribution
+  // symmetric about zero the two directions must flag the same markers, so the cuts reflect and the
+  // counts are equal. Pinned as a property, because a cut taken at the wrong end still finds a deep
+  // loss and would pass every assertion above.
+  const sym = Array.from({ length: 20_100 }, (_, i) => ({
+    chrom: '5', pos: 1_000_000 + i * 5_000, log2R: ((i % 201) - 100) / 100,
+  }))
+  const symByChrom = new Map([['5', sym]])
+  const high = highLrrProfile(symByChrom, GAIN_NOMINATION_QUANTILE)
+  const low = highLrrProfile(symByChrom, 1 - GAIN_NOMINATION_QUANTILE, true)
+  assert.ok(Math.abs(low.cut + high.cut) < 1e-12,
+    `the loss cut is the gain cut reflected: ${low.cut} against ${high.cut}`)
+  assert.ok(low.cut < 0 && high.cut > 0, 'and they sit on opposite sides of this sample\'s centre')
+  assert.equal(low.byChrom.get('5')![1], high.byChrom.get('5')![1],
+    'and each flags the same share of a symmetric sample')
+  // With no intensity at all nothing is flagged in either direction, rather than everything.
+  const blind = new Map([['5', sym.map((m) => ({ ...m, log2R: null }))]])
+  assert.equal(highLrrProfile(blind, 1 - GAIN_NOMINATION_QUANTILE, true).byChrom.get('5')![1], 0)
+  assert.equal(highLrrProfile(blind).byChrom.get('5')![1], 0)
+}
+
+console.log('segments.check (the intensity-nominated loss arm): ok')
 console.log('segments.check (intensity gain arm): ok')
