@@ -428,10 +428,16 @@ RELEASES: tuple[Release, ...] = (
             "with one X and no Y read as XX, and a gain of a piece of X read as a whole extra X. "
             "Now X is read the same way with a parent as without, a whole X change needs both "
             "arms, and a line with a Y says that the number of Y is not read."),
+    Release("Resection",
+            "The trimming back of the DNA ends at a double-strand break, which fixes where "
+            "the exchange can start. A loss of part of a chromosome was nominated only where "
+            "the array stopped calling markers, so a loss the array genotyped across was never "
+            "offered to the magnitude test; it is now nominated on the intensity as well, and "
+            "the edges of the losses already called sit closer to where they are stated."),
 )
 
-VERSION = "6.35.0"
-CODENAME = "Lyonization"
+VERSION = "6.36.0"
+CODENAME = "Resection"
 
 BUILD = f'Build {VERSION} "{CODENAME}"'
 

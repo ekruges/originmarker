@@ -9,6 +9,45 @@ whether to trust a panel from an older build deserves to know exactly what it go
 
 ---
 
+## 6.36.0 "Resection"
+
+**A loss of part of a chromosome is found on its intensity, not only where the array stopped
+calling.** The scan that nominates a candidate piece read one channel: the markers the array failed
+to genotype. A real loss leaves that channel quiet wherever the array keeps calling across it, and
+such a piece was never offered to the magnitude test at any depth. The same fault was found and
+answered on the gain side; the loss side kept it until now. A second arm nominates on the intensity
+itself, from the markers under the 0.30 quantile of the sample's own reference chromosomes, and a
+candidate then has to clear the tests the loss arm already applied: a median fall of a whole copy,
+2,400 markers, and 1 Mb of reported span. Nothing was loosened to let it through, and a region both
+channels see is still reported once.
+
+**What that changes in a panel.** Edges move toward where they are stated. On the arrays this tool
+was not built on, an edge within 1 Mb of the stated one went from 9 to 11 and within 5 Mb from 25 to
+29, and the median distance from a stated edge fell from 3.00 Mb to 2.35 Mb. Three chromosomes that
+carried no segment at all now carry one. Where a whole-chromosome call had been withdrawn and an
+arm-wide stand-in stood in its place, the printed piece is now the window the scan found, so a claim
+that read as the whole of 10q may now read as a span inside it.
+
+**What it does not change.** No further loss of part of a chromosome is found: 15 of 40 stated
+segmental losses before, 15 of 40 after. Whole-chromosome losses, 31 of 49, and euploid cells left
+alone, 32 of 32, are untouched. A panel from 6.35.0 names the same pieces this build names; they are
+placed better.
+
+**What it costs.** One chromosome stated normal now carries a loss call, 1172 of 1179 left alone
+before against 1171 of 1179 after, and one chromosome stated as a gain is now called the other way.
+That cost was weighed against the edge placement and accepted rather than avoided. Anyone comparing
+a 6.35.0 panel against this one should expect a small number of pieces on chromosomes that were
+silent before, and should read a new piece on an otherwise normal chromosome with that in mind.
+
+**The scorecard command runs on a smaller machine.** `scripts/scorecard.sh` rebuilds the father from
+his eight pronuclei, which needs about 3.5 GB of V8 old space. Node sizes its default old space from
+the memory of the machine it is on, so on a smaller one that rebuild aborted near the heap limit and
+the scorecard could not be produced at all by the one command the script documents. It now asks for
+a 4 GB old space where the caller has set no `NODE_OPTIONS` of their own, and says so in its header.
+Anyone whose scorecard run died there was hitting the script and not their machine.
+
+---
+
 ## 6.35.0 "Lyonization"
 
 **One X is not read as two.** With a parent loaded, a cell with one X and no Y printed "XX: chrX

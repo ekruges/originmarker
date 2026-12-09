@@ -16,6 +16,10 @@
 #   OM_JOBS  jobs at once (default 2). A job holds up to about 3 GB, so allow 3 GB for each; the
 #            rebuild of the father, which runs alone, up to 3.5 GB.
 #   NODE     node 22 or later (default: node)
+#   NODE_OPTIONS  left as the caller set it. Where the caller sets none, the script asks for a
+#            4 GB V8 old space: the rebuild of the father needs about 3.5 GB of heap, and node
+#            sizes its default old space from the memory of the machine it is on, so on a
+#            smaller machine the rebuild aborts near the heap limit and no scorecard is made.
 #
 # The suite's jobs and their shards are fixed, so the outputs do not depend on OM_JOBS. Only public
 # data is read: the arrays and series matrix of GSE148488 (audit/validate/public-arrays.tsv), Table
@@ -30,6 +34,9 @@ mkdir -p "$1" "$2"
 DATA=$(cd "$1" && pwd); OUT=$(cd "$2" && pwd)
 case "$DATA$OUT" in *[[:space:]]*) echo "the data and out folders must have no spaces in their paths"; exit 2 ;; esac
 NODE=${NODE:-node}
+# A heap this script does not ask for is a heap node sizes from the host, which is why the
+# documented command failed on a smaller machine. A caller who has chosen a value keeps it.
+if [ -z "${NODE_OPTIONS:-}" ]; then export NODE_OPTIONS=--max-old-space-size=4096; fi
 JOBS=${OM_JOBS:-2}
 LIST=$ROOT/audit/validate/public-arrays.tsv
 VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$ROOT/originmarker/build_info.py")
