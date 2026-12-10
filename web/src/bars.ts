@@ -293,6 +293,8 @@ const SPECS: Spec[] = [
 /** Named numeric constants of the scoring code that decide nothing on their own, and why. */
 export const NOT_BARS: Readonly<Record<string, string>> = {
   'siteVerdict.ts:DENSITY_WINDOW_BP': 'the width of the window local marker density is measured over, not a bar on a result',
+  'clusterCentres.ts:MIN_CLUSTER_N': 'the cohort cells a cluster centre needs before the normalization stage reports it, applied where raw X and Y become the two channels and never to a scored result',
+  'clusterCentres.ts:MIN_SEPARATION': 'the smallest gap in theta the 50-bin centre statistic resolves, applied in that same derivation and never to a scored result',
   'abnormalities.ts:UPD_NO_STRETCH_RATE': 'a published rate printed beside a negative result',
   'abnormalities.ts:CLUSTERED_DROPOUT_DEPLETION': 'a measured artefact level that the copy-neutral depletion bar is set clear of',
   'abnormalities.ts:CLUSTERED_DROPOUT_RATE': 'the share of windows that artefact reaches, a measurement',
@@ -352,6 +354,9 @@ export const NOT_BARS: Readonly<Record<string, string>> = {
  * chip; a sparse chip reaches it on fewer chromosomes, and those are refused, which is right.
  */
 export const SAMPLE_SIZE: readonly string[] = [
+  // The cohort cells one genotype class needs before its centre is reported, which is a count
+  // a statistic reads and not a fact about a chip.
+  'clusterCentres.ts:MIN_CLUSTER_N',
   'sisterGain.ts:MIN_WINDOW_MARKERS', 'parentage.ts:CHROM_MIN_MARKERS',
   'parentage.ts:OFF_POLE_MIN_MARKERS', 'oneParentState.ts:MIN_SHARE_MARKERS',
   'oneParentOrigin.ts:REGION_MIN_MARKERS', 'obligateHet.ts:MIN_INFORMATIVE',
@@ -366,6 +371,9 @@ export const SAMPLE_SIZE: readonly string[] = [
 ]
 
 export const PHYSICS: readonly string[] = [
+  // Five bins of the stage's own 50-bin theta statistic, which is a property of that statistic
+  // and not of any chip: the same gap is the resolution limit on every array it reads.
+  'clusterCentres.ts:MIN_SEPARATION',
   'otherParentLoss.ts:EDGE_DROP',
   'siteVerdict.ts:CUT_EDGE_TOLERANCE_BP', 'siteVerdict.ts:DENSITY_WINDOW_BP',
   'sisterGain.ts:WINDOW_BP', 'sisterGain.ts:MIN_REFERENCE_CHROMS', 'sisterGain.ts:MIN_NULL_RUNS',

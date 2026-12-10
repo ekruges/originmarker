@@ -23,6 +23,7 @@
 
 import type { AB } from './informativity.ts'
 import { CHROM_LEN, GAPS, type Build } from './buildref.ts'
+import { type Provenance, provenanceSays } from './clusterCentres.ts'
 import { CALL_RATE_FLOOR, CHROM_MIN_MARKERS, HET_BAND_HI, HET_BAND_LO, isAutosome } from './parentage.ts'
 
 /** Call rate at or over which a sample's calls are usable without remark; under it, marginal. */
@@ -238,6 +239,16 @@ export interface SampleProfile {
    *  diploid genome, 1.0-7.8% across confirmed haploid meiotic products, above 30% for an array
    *  that has failed. NaN when the file carries no B-allele frequencies. */
   hetBand: number
+  /**
+   * Which cohort DERIVED this sample's two normalised channels, where they were derived.
+   *
+   * Absent on every file that carried its own log R ratio and B-allele frequency, which is most of
+   * them. Set only when the file carried raw X and Y alone and `clusterCentres` read the channels
+   * off a cohort's cluster centres, which is a different claim: the numbers are then a property of
+   * this sample AND of the arrays the centres were estimated from. A reader who cannot see that
+   * distinction cannot judge the channel, so it travels on the profile rather than in a log.
+   */
+  normalisedBy?: Provenance
 }
 
 const AUTOSOMES = new Set(Array.from({ length: 22 }, (_, i) => String(i + 1)))
@@ -456,6 +467,20 @@ export function gates(p: SampleProfile, inferred = false, role: 'parent' | 'samp
           : 'inside the 75-95% amplified usable band; the Axiom vendor gate of 97% would reject this '
             + 'sample, and that gate was established on unamplified bulk DNA',
   })
+
+  // WHERE THE TWO NORMALISED CHANNELS CAME FROM, raised only when they were DERIVED. A raw
+  // intensity matrix carries X and Y and no cluster centres, so its B-allele frequency and log R
+  // ratio are estimated against a cohort and depend on which arrays that cohort held. That is not
+  // a defect and it is not hidden: it is reported here so a reader never mistakes a derived channel
+  // for one the file measured. `report_only` because it is provenance and not a pass or a failure.
+  if (p.normalisedBy !== undefined) {
+    out.push({
+      name: 'normalised channels',
+      value: p.normalisedBy.arrays,
+      verdict: 'report_only',
+      detail: provenanceSays(p.normalisedBy),
+    })
+  }
 
   // The het-to-hom asymmetry key SNPs rest on is an approximation on amplified material, not a
   // theorem: erroneous heterozygous calls are common below 60% call rate.
