@@ -104,4 +104,49 @@ All five must pass. C1 under 50% stops the lane on its own.
 
 ## 5. Results
 
-To be filled in after the measurement, pass or fail, with the numbers.
+### C1 FAILS at 20.61% against a bar of 50%. The lane as written here is stopped.
+
+Measured on om-dev from the two files in the repository, joined on the Axiom probeset id, against
+all 492,625 autosomal markers of GSE93353:
+
+| | |
+|---|---|
+| panel probesets | 803,906 |
+| of those placed by the shipped Axiom map | 803,906, at 796,564 distinct positions |
+| GSE93353 autosomal markers | 492,625 |
+| placed by the position-keyed panel | **101,516 (20.61%)** |
+| of those, f outside [0.20, 0.80], the only class either arm reads | 70,374 |
+| of those, f inside [0.20, 0.80], never read | 31,142 |
+
+Section 3 says "if this is under 50% the route is abandoned", so it is, under this file.
+
+### The bar was the wrong quantity, and saying so after seeing the number cannot rescue it
+
+C1 was there to answer one question: do the two chips overlap enough to share a panel. It asked
+that as a **share of the foreign chip's markers**. The tool's own requirements are **absolute
+counts**, and they are committed constants, not judgements made today:
+
+- `MIN_FOUNDERS_CALLED: 100` — `web/src/platform.ts:219`
+- `MIN_SAME_HOM: 10_000` — `web/src/platform.ts:216`
+- `MIN_CARRY_MARKERS = 50` per chromosome — `web/src/parentGenome.ts:61`
+
+101,516 placed markers, 70,374 of them in the class the scorer reads, is about 3,200 per autosome
+against a floor of 50. So the question C1 existed to answer has the opposite answer to the bar C1
+set: the chips do overlap enough.
+
+**That realisation arrived after the measurement, so it does not pass this lane.** A bar recognised
+as wrong once its result is known is a bar being fitted, whatever the argument for it. The lane
+stops here with C1 recorded as failed, and the question is put again in
+`PANEL-BY-PLACE-2-2026-12-10-rule.md`, whose bar is read off the three committed constants above
+rather than off the 101,516.
+
+### Two things worth keeping from the measurement itself
+
+**The shipped Axiom map places every one of the panel's 803,906 probesets.** 796,564 distinct
+positions, so about 7,300 probesets share a position with another. A position-keyed panel therefore
+has to say what it does with a collision, which no bar in this file asked about and which the next
+file must.
+
+**31,142 of the 101,516 covered markers are ones the scorer never reads**, because their frequency
+sits in the middle where neither the signal class nor the control class takes them. Any coverage
+figure that counts them overstates what a panel delivers. The next file counts the usable class.
