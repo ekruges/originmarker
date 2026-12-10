@@ -122,4 +122,112 @@ All four must pass. E1 and E3 are the ones that can kill it.
 
 ## 5. Results
 
-To be filled in after the measurement, pass or fail, with the numbers.
+Measured 2026-12-10, on om-dev. E1 first, because it is the bar that can withdraw the rule.
+
+### E1. PASS. The proven chip did not move.
+
+`scripts/scorecard.sh` re-run end to end on the 136 GSE148488 arrays with the likelihood boundary
+in place, 30 jobs one at a time:
+
+```
+IDENTICAL to audit/validate/scorecards/6.37.0.json: 88 of 88 lines equal
+```
+
+No job was killed (`grep -ciE "Killed|out of memory"` on the run log returns 0) and all 30 job
+outputs are present. `gains-5.out` holds only the `DONE` sentinel: that shard draws no array where
+its siblings are 15 to 44 KB, which is the division the 6.37.0 run used too, and the 88 identical
+lines are what settles it either way.
+
+This is the result the rule predicted and the one that could have ended it. The uniparental material
+on this chip sits near the genotype error rate, far from h/2, so the likelihood ratio there is
+enormous and there is no call near the boundary to move. **The rule stands.**
+
+An earlier attempt at this run was invalid and is recorded as such rather than quietly redone: with
+`OM_JOBS=2` the box OOM-killed two `constructed-gains.ts` jobs, which corrupts an output instead of
+truncating it. It was discarded, not interpreted, and the job list was rebuilt before the serial
+re-run.
+
+### E2. PASS. 102 of 102 known-biparental arrays read biparental.
+
+GSE93353 batch 1, every placenta and cord of a normal pregnancy, scored against its own father with
+the mother loaded, on the native PsychArray panel built from all 104 cohort adults:
+
+| | |
+|---|---|
+| arrays scored | **102** |
+| read `biparental`, `diploid`, `bulk` | **102** |
+| read uniparental | **0** |
+| read unclear | **0** |
+
+The bar was at least 95% biparental and none uniparental. **100%, nothing refused, nothing
+uniparental.**
+
+Under the old boundary the expectation was about half of these, since the test asked a biparental
+sample to come in above its own mean. P030's placenta, the array that exposed the defect, sat
+0.54% below that mean and was called androgenetic.
+
+Two of the 102 were run separately and are included above. `e2.sh` loops over placentas, so the
+cords of P106 and P172, whose families have no placenta in batch 1, were never reached by it; they
+were scored afterwards by `e2-extra.sh` with the same command, the same panel and the same stated
+heterozygosity, and both read biparental and diploid. The gap was in the loop, not in the material,
+and is recorded here rather than left as a silent 100.
+
+### E3. PASS. Nothing on known uniparental material changed.
+
+`audit/cases.ts` run twice on the same raw files and the same machine: once at `988cf1a`, the last
+commit carrying the old `nonParentalRate > secondParentExpected` test, in a separate worktree, and
+once at `9b83681` with the likelihood comparison.
+
+| | before `988cf1a` | after `9b83681` |
+|---|---|---|
+| gynogenetic | 14 | 14 |
+| androgenetic | 7 | 7 |
+| biparental | 1 | 1 |
+| unclear | 4 | 4 |
+| correct | 21 | 21 |
+| rows changed | — | **0 of 26** |
+| uniparental calls lost | — | **0** |
+
+The material is 7 maternal pronuclei, 8 paternal pronuclei, 3 sperm donor replicates and 8 egg
+donor arrays, each labelled by the dissection rather than by this tool. **Not one call moved.**
+
+That is what the code predicted: 12 of the 15 pronuclei read `hetBand` between 0.016 and 0.078,
+below the 0.08 zygosity boundary, so they are `uniparental_homozygous` and never enter the branch
+this rule changed. The three that do enter it, at 0.18 to 0.27, read `unclear` before and `unclear`
+after. A rule that rescued the biparental cases by admitting everything would have turned those
+three biparental, and this is the bar that would have caught it.
+
+### E4. PASS. The margin is printed.
+
+Every diploid origin call now carries its own evidence line, measured here on P106's cord:
+
+```
+How the genome was separated: 43,208 of 492,548 called autosomal markers carry an allele this
+parent lacks, a rate of 8.77%. Two parents predict 8.86%, half this parent's own 17.71%
+heterozygosity; one parent predicts this chip's 2.00% genotype error rate. The count favours two
+parents by 13768.0 orders of magnitude, and ten to one either way is what this measure reports on.
+```
+
+Both hypotheses, both predictions, the observed rate and the margin, in the operator's output
+rather than in `notes` the command line never prints. The old call printed `androgenetic` and said
+nothing about having decided it by half a per cent.
+
+### Two things this measurement found that the rule is not about
+
+Both predate this lane, both are unchanged by it, and neither is fixed here.
+
+**GSM4774681, a paternal pronucleus, reads `biparental` in the audit harness in both builds.** It is
+androgenetic by dissection. The committed `audit/results.json`, generated by 2.2.1 in July, records
+`androgenetic` for it, so the call changed between then and 6.37.0, before this lane. The audit's
+own gate already excludes the row (`excludedBy: heterozygosity plausible, per chromosome`), and
+through the shipped command line the same array reads `uniparental_homozygous`, `haploid` and
+`originClass unclear`, so the product refuses it rather than asserting a class. The divergence is
+that `audit/cases.ts` builds its own tally and calls `classify` directly instead of running the
+product's ingest, which is the same criticism `audit/zygote-origin.ts` was written to answer.
+
+**`audit/zygote-origin.ts` reports success on nothing.** Run here, it found 0 pronuclei, because the
+manifest it reads needs `gsm,title,material,role,pronucleus` columns and the only
+`trio_manifest_full.csv` on this box has none of them. It then printed `resolved and scored: 0`,
+`CORRECT parent at genome level 0/0`, and `the foundational call names no wrong parent through the
+whole pipeline`. It guards a missing directory with `NOT RUN` but not an empty result, so the
+harness that exists to protect the foundational call passes loudest when it has measured nothing.

@@ -152,7 +152,8 @@ export function uniparentalOrigin(input: UniparentalInput): UniparentalCall | nu
   const margin = matchesLoaded ? HET_BAND_DIPLOID / hetBand : genomeRate / explainable
   const basis = matchesLoaded
     ? `${(hetBand * 100).toFixed(2)}% of calls in the heterozygous band against the `
-      + `${(HET_BAND_DIPLOID * 100).toFixed(0)}% a second parental contribution would produce, `
+      + `${(HET_BAND_DIPLOID * 100).toFixed(0)}% boundary a second parental contribution has `
+      + 'to clear, '
       + `${margin.toFixed(1)}x below it`
     : `absence of the loaded parent at ${margin.toFixed(1)}x the level dropout and error alone `
       + 'explain'
