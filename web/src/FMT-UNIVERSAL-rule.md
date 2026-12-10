@@ -197,3 +197,121 @@ or comes from a published count, never from a number read off the file first.
 3. A format recognised from a file name, a suffix or a caller's claim rather than from the bytes.
 4. Two files of one run silently disagreeing about which nucleotide is allele A, or about the
    build.
+
+## What it did, graded after the fact
+
+Everything above was fixed before a reader existed and is not edited to match what follows. This
+section is the result. Measured with `audit/formats-real.ts`, which takes the paths as arguments, so
+every number here is reproducible from the repository against the same public files.
+
+### Bar 1 and bar 6: nothing that already read moved
+
+- The 17 shipped Axiom example files: every row equal to `ingest.parseRow`, field for field.
+- The final report, wide table and variant call format tables of `reader.check.ts`: 400 rows each,
+  row for row, both with one sample and with two.
+- A real per-sample Axiom export of 825,656 markers, digest over every field of every row:
+  `10b0cce7fff8ee858a438a82883e5f192d212ed808dcae2d5528bb38d8e1d6f1` before the item and after it.
+- A real Illumina final report of 294,602 placed markers, same digest both sides:
+  `7da79d2aa92fdff8e9f094f76510b24427c1d424daa218856dc766640e03a279`, with the identical 3,961 rows
+  dropped under the identical name.
+
+### Bar 2: the calls matrix. MET
+
+A real Axiom genotype call matrix, 185 samples wide, placed by a marker map built from one
+per-sample export of the same chip.
+
+    format            calls matrix
+    refusal           185 samples, so the file is refused until one is chosen
+    rows              825,656, inside the chip's delivered band of 820,000 to 826,500
+    chromosomes       24
+    unreadable        0
+    log ratio         absent on every row, and the column named missing
+    allele fraction   absent on every row, and the column named missing
+    build             GRCh37, 0 illegal placements of 825,656 against 6,315 under GRCh38
+    dropped           11,071 markers the map does not hold, by name
+
+Before this item the same file read as nothing at all: no format recognised, no rows, and a refusal
+naming the columns a long table would have had.
+
+### Bar 3: the raw intensity matrix. MET
+
+A real published intensity file of 506 samples on a chip this tool profiles, placed by that chip's
+own published locus manifest.
+
+    format            raw intensity table
+    refusal           506 samples, so the file is refused until one is chosen
+    samples           506, which is half of the 1,012 columns after the marker column
+    rows              294,602, all 294,602 of the manifest's loci
+    chromosomes       25
+    raw A, raw B      finite on every one of the 294,602 rows
+    genotype          no-call on every row, because the file carries no calls, and not unreadable
+    log ratio         absent on every row, and the column named missing
+    allele fraction   absent on every row, and the column named missing
+    dropped           2,879 of the file's 297,481 markers are not in the manifest, by name
+
+### Bar 4: the summary matrix. MET
+
+A real published whole-genome array summary export, placed by the platform's own published table.
+
+    format            summary table with calls and raw intensities
+    samples           35, one per column group, with the ignored columns in each group ignored
+    rows              908,440
+    chromosomes       25
+    unreadable        0
+    raw A, raw B      finite on every one of the 908,440 rows
+    log ratio         absent on every row, and the column named missing
+    allele fraction   absent on every row, and the column named missing
+    build stated      the file's own comment line, read as GRCh37
+    build detected    GRCh37, 0 illegal placements of 908,333 against 3,049 under GRCh38
+    dropped           1,182 markers the platform table does not hold, by name
+
+The stated build and the detected build agree here, so there is no contradiction to report. The
+detected one is what the rows carry either way.
+
+### Bar 5: plink. MET on the text pair, and on the binary path by cross-check
+
+On tables this check writes itself: a binary trio and a text pair holding the same genotypes give
+the same rows, the variant naming one allele is dropped by name in both, a transposed binary file
+and a length fitting neither count are refused by name, and both normalised channels are named
+missing.
+
+On a real file: a published 1,457,897-marker text pair, read with 3 of its 1,397 individuals.
+
+    format            plink text genotypes
+    rows              940,948
+    chromosomes       24
+    log ratio         absent, and named missing
+    allele fraction   absent, and named missing
+    build             neither GRCh37 nor GRCh38: both place markers illegally
+    dropped           516,949 variants name one allele across the 3 individuals loaded, by name
+
+Two of those lines are the rule working rather than the reader failing. The build is right to be
+refused: that set is on build 36, and R4 says such a file is placed by a marker map or refused, not
+lifted. And the 516,949 is R3: with 3 individuals a third of a dense array's markers show one
+allele, which cannot be labelled consistently with another file that sees two, so they are dropped
+and counted. That count falls as individuals are added and is not a property of the format.
+
+NO REAL BINARY TRIO WAS TESTED, and the reason is worth stating. No public archive ships one for a
+human array, and this machine has no plink to make one from the text pair. The binary path is held
+by the cross-check against the text path instead, which is the stronger test of the one thing most
+likely to be wrong in it: the two forms encode the same calls in completely different ways, so a
+wrong bit order or a wrong reading of which allele a code is homozygous for makes them disagree.
+
+### What is still not covered, and why
+
+1. A B ALLELE FRACTION AND A LOG RATIO FROM RAW X AND Y. R5 above. Out of scope by rule, not by
+   effort: the cluster centres are not in the file, and estimated from a cohort the number a marker
+   gets depends on which other samples sat beside it. It is a measurement with its own
+   pre-registration.
+2. NUCLEOTIDE GENOTYPES IN A SINGLE-SAMPLE TABLE, which are still reported unreadable rather than
+   called, exactly as before. R3 cannot rescue them: one individual shows at most two alleles at a
+   heterozygote and one at a homozygote, so most markers of a one-sample file name one allele and
+   the labels could not be made to agree with the next file. The route that works is pooling across
+   a whole cohort, which the command line's Python side does and a drop box cannot.
+3. VENDOR BINARIES, the intensity file an array scanner writes and the genotype file a vendor's
+   caller writes from it. Reading either needs that chip's library files, which this project does
+   not have and should not need: what every archive publishes beside them is the text export, and
+   the text export is what is read here.
+4. A FILESET IN THE BROWSER. The page's model is one file per sample, and a plink set is two files
+   or three that are one sample, so a set is a command-line input. Teaching the page to group
+   dropped files is a page item.
