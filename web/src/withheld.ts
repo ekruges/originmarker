@@ -40,6 +40,7 @@ const GATE_SAYS: Record<string, string> = {
   'stage.unknown': 'the stage was not read',
   'copy-scan.chaotic-genome': 'the copy-number scan found the genome too disturbed',
   'other-parent.under-span': `under ${OTHER_MIN_SPAN_BP / 1e6} Mb, no second line`,
+  'parent-genome.none': 'the file in the parental slot is not this cell\'s parent',
 }
 
 const pct = percent
@@ -64,6 +65,11 @@ export const MEASURE_SAYS: Record<string, { label: string; fmt: (v: number) => s
   score: { label: 'scan score', fmt: (v) => `${num(v)} (log-likelihood ratio)` },
   markers: { label: 'markers', fmt: int },
   lrrZ: { label: 'intensity', fmt: (v) => `${num(v)} spreads from the cell's own level` },
+  // The parent check, per chromosome against the adult in the slot (parentGenome.ts).
+  chromosomesRead: { label: 'chromosomes read against that parent', fmt: int },
+  withoutThatGenome: { label: 'of them reading without that parent\'s genome', fmt: int },
+  withThatGenome: { label: 'of them carrying it', fmt: int },
+  parentGenomeD: { label: 'the parent check\'s difference, median over the chromosomes read', fmt: num },
 }
 
 const known = <T>(map: Record<string, T>, key: string, what: string): T => {

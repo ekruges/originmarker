@@ -3,7 +3,8 @@
  */
 import assert from 'node:assert/strict'
 import {
-  emptyCarryTally, addCarry, carryCall, parentGenome, RARE_MAX, RARE_MIN, PRESENT_MIN, ENRICHMENT_MIN,
+  emptyCarryTally, addCarry, carryCall, parentGenome, parentGenomeNotice, parentGenomeRefusal,
+  RARE_MAX, RARE_MIN, PRESENT_MIN, ENRICHMENT_MIN,
   type CarryCall, type CarryTally,
 } from './parentGenome.ts'
 
@@ -112,6 +113,55 @@ assert.notEqual(parentGenome(Array.from({ length: 22 }, () => tally('stranger', 
   const g = parentGenome(noisy)
   assert.ok(Number.isNaN(g.enrichment), 'too few heterozygous calls to read an enrichment')
   assert.equal(g.verdict, 'none')
+}
+
+// --- THE SLOT IS REFUSED ONLY WHERE THE SAMPLE'S OWN GENOME COUNT DECIDES IT -------------------
+//
+// A `none` verdict has three causes the alleles cannot separate, and `parentGenomeNotice` says so.
+// What separates them is the sample's own genome count: a cell holding TWO parental genomes is no
+// haploid product, and a cell that lost every chromosome of one parent would not read as holding
+// two. So `diploid` licenses the refusal and nothing else does. These are the cases, with the
+// reading of the array itself and never a declaration.
+{
+  const none = parentGenome(Array.from({ length: 22 }, () => tally('stranger', 0.1, 0.0)))
+  assert.equal(none.verdict, 'none', 'the fixture this section rests on')
+  assert.equal(none.present, 0)
+  assert.ok(none.absent >= 10)
+
+  // DECIDED. The cell holds two genomes and none of them is this adult's.
+  const r = parentGenomeRefusal(none, 'diploid', 'father')
+  assert.ok(r, 'a diploid cell carrying none of the loaded adult\'s genome refuses the slot')
+  // ONE SENTENCE THAT NAMES ALL THREE THINGS: what was handed over, what was expected, and the
+  // test that failed with its numbers. A refusal a biologist cannot act on is a bare error code.
+  assert.match(r!.headline, /^Refused as the father: /, 'it names the slot it refuses')
+  assert.match(r!.headline, /none of this file's genome is in this cell/, 'what was handed over')
+  assert.match(r!.headline, /this cell holds two parental genomes of its own/, 'what was expected')
+  assert.match(r!.headline, new RegExp(`${none.absent} of ${none.read} chromosomes read are without`),
+    'and the measurement the refusal was made on')
+  assert.match(r!.headline, /is not this cell's father\.$/)
+  assert.equal(r!.headline.split('. ').length - 1, 0, 'the headline is one sentence')
+  assert.ok(!r!.headline.includes('\u2014') && !r!.body.includes('\u2014'))
+  // It says what the run still does, so a reader is not left thinking the cell was thrown away.
+  assert.match(r!.body, /read as with no father loaded/)
+  assert.match(r!.body, /no row names a parent/)
+
+  // NOT DECIDED, AND EACH OF THESE KEEPS THE NOTICE INSTEAD. The haploid case is the one the tool
+  // cannot answer from one array at all: a maternal pronucleus against the true father and a
+  // paternal pronucleus against a stranger are the same measurement. See findParent.ts.
+  for (const p of ['haploid', 'unknown', 'not one genome'] as const) {
+    assert.equal(parentGenomeRefusal(none, p, 'father'), null, `${p} does not decide it`)
+    assert.ok(parentGenomeNotice(none, 'father'), `and ${p} keeps the notice`)
+  }
+
+  // A VERDICT THAT IS NOT `none` IS NEVER REFUSED, whatever the sample is: an adult whose genome IS
+  // in the cell, and one the cell is too thin to read either way, are not wrong files.
+  const carries = parentGenome(Array.from({ length: 22 }, () => tally('child', 0.1, 0.2)))
+  assert.equal(carries.verdict, 'carries')
+  assert.equal(parentGenomeRefusal(carries, 'diploid', 'father'), null)
+  const unshown = parentGenome(Array.from({ length: 22 }, () => tally('noise', 0.1, 0.2)))
+  assert.equal(unshown.verdict, 'unshown')
+  assert.equal(parentGenomeRefusal(unshown, 'diploid', 'mother'), null)
+  assert.equal(parentGenomeRefusal({ ...none, verdict: 'unread' }, 'diploid', 'father'), null)
 }
 
 console.log('parentGenome.check ok')

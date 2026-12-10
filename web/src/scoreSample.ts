@@ -83,7 +83,8 @@ import {
 } from './oneParentGain.ts'
 import { motherFromRun, routeGains, type RunMarker, type RouteChrom, type RunStatus } from './motherFromRun.ts'
 import {
-  emptyCarryTally, addCarry, parentGenome, parentGenomeSentence, parentGenomeNotice, UNREAD,
+  emptyCarryTally, addCarry, parentGenome, parentGenomeSentence, parentGenomeNotice,
+  parentGenomeRefusal, UNREAD,
   type CarryTally,
 } from './parentGenome.ts'
 import {
@@ -750,6 +751,31 @@ export async function scoreSample(input: {
   // BULK_SPREAD_MAX for the third condition, which classify checks itself.
   const bulkMaterial = stageAgreement.used.stage === 'bulk'
     && profile.callRate >= PANEL_ANCHOR_CALL_RATE
+  // A FILE THAT IS NOT THIS CELL'S PARENT IS REFUSED IN THE SLOT, and the cell is read as with no
+  // parent loaded rather than read against the wrong person. See parentGenome.parentGenomeRefusal
+  // for what makes the call decidable; what follows is only how the refusal is carried out.
+  //
+  // IT IS CARRIED OUT BY EMPTYING THE PARENT'S OWN TALLIES, not by a second no-parent path written
+  // here. `parentage.tallyRow` writes exactly three things from the parent's genotype, after its
+  // `parent === 'NC'` return: `byChrom`, `nonParental` and `nonParentalDen`. Emptying those and
+  // setting `noParent` leaves the tally identical to the one a run with an empty parental slot
+  // builds, so `classify` and every channel below take the no-parent branch they already have. The
+  // parent-free channels are untouched by construction, because `tallyRow` fills them before it
+  // looks at the parent at all.
+  //
+  // WHAT THIS STOPS, measured on a real trophectoderm cell against a real egg donor who is not its
+  // mother: the absence rate against the wrong woman read 3.82% against a noise ceiling of 1.62%,
+  // uniform across the genome at a coefficient of variation of 0.07, and the tool reported that as
+  // a candidate MIXED SAMPLE. A reader is told their embryo is contaminated when what is wrong is
+  // the file in the parental slot.
+  const patRefused = parentGenomeRefusal(patGenome, stageAgreement.inferred.ploidy,
+    soloRole === 'paternal' ? 'father' : 'mother')
+  if (patRefused) {
+    t.byChrom.clear()
+    t.nonParental = 0
+    t.nonParentalDen = 0
+    t.noParent = true
+  }
   // THE REFERENCE'S OWN FALSE ABSENCE GOES IN HERE. A reconstructed parent is homozygous at
   // markers where she is really heterozygous, and a haploid product of hers carries the other
   // allele at half of those, which reads as an opposite homozygote through no fault of the
@@ -773,16 +799,35 @@ export async function scoreSample(input: {
     result.limits.push(`Read as ${CHIP.NAME}. This tool is proven on one chip; on this one, ${CHIP.NOT_VALIDATED.length} `
       + `of its numbers and every accuracy figure are ${NOT_VALIDATED_TEXT}, and each bar printed says so.`)
   }
-  if (pat.absent) {
+  if (pat.absent || patRefused) {
     result.noParent = true
     result.limits = result.limits.filter((l) => !l.startsWith('No markers where the parent is homozygous'))
-    result.limits.push('No parental array is loaded. The stage, the sex chromosomes and copy number from '
-      + 'the call rate and the intensity are read; which parent a chromosome came from is not.')
+    // A refused slot had a file in it, so it is not told the slot was empty: its own sentence is
+    // pushed by the loop below, which names which file to replace.
+    if (!patRefused) {
+      result.limits.push('No parental array is loaded. The stage, the sex chromosomes and copy number from '
+        + 'the call rate and the intensity are read; which parent a chromosome came from is not.')
+    }
   }
   if (matGenome) result.parentGenomeOther = matGenome
   for (const [g, role] of [[patGenome, soloRole], [matGenome, soloRole === 'paternal' ? 'maternal' : 'paternal']] as const) {
     if (!g || g.verdict === 'carries' || g.verdict === 'unread') continue
     const who = role === 'paternal' ? 'father' : 'mother'
+    // THE SLOT IS REFUSED WHERE THE CELL'S OWN GENOME COUNT DECIDES IT, and carries a notice where
+    // it does not. The record is the point: a refusal kept only as prose is one the census that
+    // scores refusals against published truth cannot see.
+    const refused = parentGenomeRefusal(g, stageAgreement.inferred.ploidy, who)
+    if (refused) {
+      const said = `${refused.headline} ${refused.body}`
+      log('WARN', said)
+      result.limits.push(said)
+      result.parentGenomeNotices = [...result.parentGenomeNotices ?? [], refused]
+      result.refusals!.push({ claim: 'lostParent', gate: 'parent-genome.none',
+        cause: 'parent-genome-absent',
+        measured: { chromosomesRead: g.read, withoutThatGenome: g.absent,
+          withThatGenome: g.present, parentGenomeD: g.d } })
+      continue
+    }
     const said = parentGenomeSentence(g, who)
     log('WARN', said)
     result.limits.push(said)

@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { PHYSICAL_CAUSES, isPhysical } from './refusals.ts'
+import { CAUSE_SAYS, PHYSICAL_CAUSES, isPhysical } from './refusals.ts'
 
 const src = readFileSync(new URL('./scoreSample.ts', import.meta.url), 'utf8')
 
@@ -56,6 +56,45 @@ const src = readFileSync(new URL('./scoreSample.ts', import.meta.url), 'utf8')
 // 3. THE LIST IS CLOSED. Adding a cause is a decision about what counts as a physical failure,
 // and it should show up here as one, not slip in through a string.
 assert.deepEqual([...PHYSICAL_CAUSES], ['no-template', 'no-genotype-signal', 'second-genome',
-  'no-intensity-reference', 'parents-uninformative', 'parent-not-loaded', 'baf-displaced'])
+  'no-intensity-reference', 'parents-uninformative', 'parent-not-loaded', 'baf-displaced',
+  'parent-genome-absent'])
+
+// 4. EVERY CAUSE HAS THE WORDS A SURFACE PRINTS. A cause added to the list without an entry here
+// reaches a reader as an empty string, which is the bare code the records exist to replace.
+for (const c of PHYSICAL_CAUSES) {
+  assert.ok(CAUSE_SAYS[c] && CAUSE_SAYS[c].length > 10, `cause '${c}' has no sentence in CAUSE_SAYS`)
+}
+
+// 5. A REFUSED PARENTAL SLOT IS EMPTIED BEFORE THE CELL IS CLASSIFIED, NOT AFTER.
+//
+// This is an ordering, so it is pinned as one. `scoreSample` refuses the adult in a parental slot
+// whose genome is in none of a two-genome cell (parentGenome.parentGenomeRefusal) and carries the
+// refusal out by emptying the tallies that adult's genotypes filled, so every channel takes the
+// no-parent path it already has. If that emptying were to move BELOW the `classify` call, the
+// reading against the wrong person would already have been computed and printed: on a real
+// trophectoderm cell against a real egg donor who is not its mother, that reading was a 3.82%
+// absence rate against a 1.62% ceiling, uniform across the genome, reported as a candidate MIXED
+// SAMPLE. A reader would be told the embryo is contaminated when the wrong file is in the slot.
+{
+  const emptied = src.indexOf('const patRefused = parentGenomeRefusal(')
+  assert.ok(emptied > 0, 'the parental-slot refusal must exist where this check looks for it')
+  const classified = src.indexOf('const result = classify(')
+  assert.ok(classified > 0, 'the classify call must exist where this check looks for it')
+  assert.ok(emptied < classified,
+    'a refused parental slot is emptied BEFORE classify reads it, or the wrong reading is computed')
+  const block = src.slice(emptied, classified)
+  // Exactly the three fields `parentage.tallyRow` writes from the parent's genotype, and the flag
+  // that tells the prose a parent is not loaded. A field it writes before it looks at the parent is
+  // parent-free and must NOT be cleared: that is where the stage, the call rates and the intensity
+  // come from, and those readings stand whatever file was in the slot.
+  for (const field of ['t.byChrom.clear()', 't.nonParental = 0', 't.nonParentalDen = 0',
+    't.noParent = true']) {
+    assert.ok(block.includes(field), `the refusal must empty ${field}`)
+  }
+  for (const kept of ['callByChrom', 'lrrByChrom', 'bafByChrom', 'hetDevByChrom', 'yCalled']) {
+    assert.ok(!block.includes(kept),
+      `${kept} needs no parent and is not cleared by a refused parental slot`)
+  }
+}
 
 console.log('  ok   refusals.check.ts')

@@ -16,6 +16,7 @@
  * adult's. Measurements: audit/truth.
  */
 import { CHIP, onChip } from './platform.ts'
+import type { Ploidy } from './stage.ts'
 
 export interface CarryTally {
   /** Adult homozygous for a rare allele: the sample the same homozygote, heterozygous, the other. */
@@ -169,6 +170,60 @@ export function parentGenomeNotice(g: ParentGenome, who: string): { headline: st
 export function parentGenomeSentence(g: ParentGenome, who: string): string {
   const n = parentGenomeNotice(g, who)
   return n ? `${n.headline}: ${n.body}` : ''
+}
+
+/**
+ * Whether the adult in a parental slot is REFUSED in it, rather than only not shown to be a parent,
+ * and the sentence that says which file is the wrong one.
+ *
+ * WHY `none` ALONE WAS ONLY EVER A REMARK. `parentGenomeNotice` names three causes of a `none`
+ * verdict and says truly that the alleles cannot separate them: the other parent's pronucleus or
+ * polar body, a cell that lost every chromosome of this parent, and an adult who is not the parent
+ * at all. A tool cannot name the third while the other two are live, so the verdict printed a
+ * notice, withheld the parent-named rows, and went on.
+ *
+ * WHAT SEPARATES THEM IS THE SAMPLE'S OWN GENOME COUNT. A cell holding TWO parental genomes is not
+ * a haploid product of anybody, which removes the first cause; and a cell that had lost every
+ * chromosome of one parent would not read as holding two, which removes the second. On such a cell
+ * the three collapse to the third, and the file in the slot can be named as the wrong file.
+ *
+ * `ploidy` is the sample array's OWN reading (stage.StageCall.ploidy), never the operator's
+ * declaration: somebody who mislabelled the material must not thereby make the tool refuse a parent
+ * who is the right one. Only `diploid` licenses the refusal, so `haploid`, `unknown` and
+ * `not one genome` each leave the notice standing in its place.
+ *
+ * ON A SINGLE HAPLOID PRODUCT THIS CANNOT BE ANSWERED, and no arithmetic on the two files will put
+ * the answer there. A maternal pronucleus read against the true father and a paternal pronucleus
+ * read against a stranger are the same measurement: in both, none of the adult's rare homozygous
+ * alleles is in the array. The symmetric opposite-homozygote test cannot rescue it either, which is
+ * why `relatedness.RELATEDNESS_SEPARABLE_MATERIALS` restricts a relationship verdict to bulk: on
+ * amplified material dropout manufactures opposite homozygotes out of a real relative, so a true
+ * parent and a stranger read in overlapping ranges. The question is answerable one level up, over a
+ * RUN of products rather than one: see findParent.ts.
+ */
+export function parentGenomeRefusal(
+  g: ParentGenome, ploidy: Ploidy, who: string,
+): { key: string; headline: string; body: string } | null {
+  if (g.verdict !== 'none' || ploidy !== 'diploid') return null
+  return {
+    key: `${who}-not-a-parent`,
+    headline: `Refused as the ${who}: none of this file's genome is in this cell, and this cell holds `
+      + `two parental genomes of its own (${g.absent} of ${g.read} chromosomes read are without that `
+      + `genome and none carries it), so the file in the ${who}'s slot is not this cell's ${who}.`,
+    body: `A cell carrying two parental genomes is not a haploid product of anybody, and a cell that `
+      + `had lost every chromosome of one parent would not read as carrying two, so this is not the `
+      + `ambiguous reading a single pronucleus gives. The cell is read as with no ${who} loaded: the `
+      + `stage, the sex chromosomes and copy number from the call rate and the intensity are read as `
+      + `before, and no row names a parent. Load this cell's own ${who}.`,
+  }
+}
+
+/** The same in one sentence, for the run log and the limits. */
+export function parentGenomeRefusalSentence(
+  g: ParentGenome, ploidy: Ploidy, who: string,
+): string {
+  const r = parentGenomeRefusal(g, ploidy, who)
+  return r ? `${r.headline} ${r.body}` : ''
 }
 
 /** These constants follow the chip of the run: see platform.useChip. */
