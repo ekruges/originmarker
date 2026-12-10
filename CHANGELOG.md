@@ -9,6 +9,105 @@ whether to trust a panel from an older build deserves to know exactly what it go
 
 ---
 
+## 6.37.0 "Resolution"
+
+**Raw X and Y intensities become the two channels the scoring reads.** An archive that publishes
+only the two raw intensity values could be read as a table and scored on nothing: the B allele
+frequency and the log R ratio were absent, and every channel that needs them refused. The cluster
+centres those channels are derived from live in no file, so they are estimated from a cohort, and
+which cohort did the estimating is recorded with the result. On the 5,062-array products-of-
+conception series the centres are estimated from its 2,173 adult blood arrays alone, because the
+miscarriage tissue is roughly 60% abnormal and clustering on it would calibrate on the thing being
+detected. 79.25% of markers on the v1.0 platform and 73.39% on v2.1 resolve three clusters, and the
+log R ratio resolves on 99.998%. A marker whose clusters cannot be separated is reported unresolved
+and never given a value.
+
+Two things were measured rather than assumed. 98.16% of the known-diploid blood arrays read every
+autosome within 0.15 of zero. And in the miscarriage tissue the gains rank chromosomes 16, 22, 15,
+21, 13, 14 and 18, which is the published first-trimester trisomy spectrum, from centres estimated
+on adult blood carrying none of those trisomies.
+
+**A file that is not what it is said to be now fails loudly and says which test failed.** Given an
+unrelated adult in a parental slot the run used to finish and report a candidate mixed sample,
+telling a reader their embryo was contaminated on the strength of a comparison with the wrong
+person. It now refuses, naming that none of the file's genome is in the cell while the cell holds
+two parental genomes of its own. On four real embryo cells, each against its own egg donor and a
+stranger, four of four wrong files refuse and none of the four true mothers does; the statistic
+runs -0.108 to +0.272 on a true mother and -0.653 to -0.618 on a stranger. A file too small to read
+refuses with its own counts, where a real export cut to 5,000 markers was previously scored. With
+the founder panel missing the command line used to print a stage for a chip it could not identify
+and exit cleanly; it now exits 2.
+
+**One table of column roles reads every major SNP array text format.** The Illumina raw intensity
+matrix, the Affymetrix calls matrix, the Affymetrix summary and SNP 6.0 wide tables, the Affymetrix
+per-sample long export, and PLINK in both its binary and text forms all now read, through one
+detector rather than a reader each. A real 185-sample Affymetrix call matrix that produced format
+null and zero rows now reads 825,656 rows with no unreadable genotypes. A confidences file shares
+its header with a calls file and is refused by name, because nothing reads a per-call confidence
+and read as calls it would report every marker a no-call. A run whose arrays are not all one genome
+build refuses, as a run of mixed chips already did.
+
+**Where the allele channel carries no structure, the tool says so instead of reading it.** Whole-
+genome amplification can flatten the heterozygous cluster at 0.5 that this channel is read against,
+and the scoring went on reading it anyway, so which parent supplied an extra copy could be answered
+off a channel holding nothing. The shape of the allele fractions inside the band is now measured as
+the mean distance of the in-band readings from 0.5, and compared against the 0.175 a band with no
+structure in it sits at, which is arithmetic rather than a measurement and so has nothing to tune.
+Above it the channel is declined, the decline is printed with its own numbers, and the gain and loss
+rows that would have named a parent from the alleles name nobody and carry no confidence. Copy
+number from the intensity, and whose allele is absent from the genotype calls, do not use this
+channel and are unchanged.
+
+Of 12 bulk adult donor arrays none declines, at a median of 0.0345. Of 108 amplified embryo cells 5
+decline, and of 15 pronuclei 12 do: on that last material the in-band readings are pushed to the
+band's edges, so the channel is worse than uninformative there. Five real arrays were diffed as
+whole runs between the two heads and are byte-identical apart from the added line, a parental
+absence segment keeping its confidence of 0.7809253907553079 over 9,600 markers.
+
+**A named site gets a verdict, or the reason it cannot have one.** `om origin --site chr:pos` asks
+what the run can say about one position: whether a called edge is near enough to attribute, whether
+the change is elsewhere, or whether the array was blind there. The null, the rate a lost copy reads
+and the informative markers all come from where the chromosome-level blindness gate takes them, so
+the limit printed for a site and the gate deciding blindness cannot quote different numbers. A run
+with one parental array cannot measure that rate at all and says so rather than borrowing a
+published figure. On a real blastomere the scan needs 2,548 informative markers at chr1:100,000,000,
+about 15.1 Mb at the density there, and the same count at chr16:30,000,000 comes to about 12.6 Mb;
+both are above what the chip allows, so silence at either is reported as blindness and not as
+absence.
+
+**How good a rebuilt parent can get is now measured.** Over 638 chromosomes called in both arms a
+measured parent and a parent rebuilt from pronuclei agree on 633, and four of the five disagreements
+sit inside the method's own noise. Contamination falls from 0.092 at two pronuclei to 0.026 at
+eight, but the knee is at six and the eighth product is worth 0.009. What stays unrecoverable is
+dropout rather than marker density: of the positions below the depth bar, 131 had no product speak
+and 16,441 had all eight speak and say something impossible for a haploid cell. Three attempts to
+close the remaining gap were registered in advance and all three failed their own bars, and the
+reason generalises: the estimator is already invariant to per-marker confidence, so the error cannot
+be corrected from the products alone.
+
+**A plink set dropped on the page reads as one sample.** PLINK comes as three files or as two, and
+the page's drop box took one file to be one sample, so a set could only be read from the command
+line. Files sharing a stem with plink extensions are now grouped and handed to the fileset reader
+whole, and the sample carries the set's name. A set that is not whole is refused by naming the file
+it lacks, `sample.fam is missing`, instead of by saying the files are not a fileset. Which file is
+which is still read from the bytes: the names decide only what belongs together and what to call
+what is absent, and a file whose name ends in a plink extension but whose contents are an array
+export is read as that export.
+
+**Marker maps for both profiled chips now ship.** Three of the formats this tool reads carry marker
+identifiers and no position, so without a map every row of them is dropped by name, and neither
+chip's map was in the tree. A UK Biobank Axiom map of 845,487 markers and a HumanCytoSNP-12 v2.1 map
+of 294,602 are built by `tools/build_marker_map.py` from each vendor's published annotation, and
+each map's header records the source, its digest and the command that rebuilds it. No chain file is
+read at any point: the CytoSNP-12 map in use until now had its positions lifted through a UCSC
+chain, which is licensed for non-commercial use only and so cannot be sublicensed under this
+repository's licence. The maps are served as static files and fetched only when a dropped file's own
+format carries no position, so they add nothing to the page's JavaScript; a format that carries its
+own positions is never given one. A real 836,727-marker Affymetrix call matrix dropped on the page
+now places 836,725 of its markers and drops 2 by name, where before it produced no rows at all.
+
+---
+
 ## 6.36.0 "Resection"
 
 **A loss of part of a chromosome is found on its intensity, not only where the array stopped
@@ -45,28 +144,6 @@ the memory of the machine it is on, so on a smaller one that rebuild aborted nea
 the scorecard could not be produced at all by the one command the script documents. It now asks for
 a 4 GB old space where the caller has set no `NODE_OPTIONS` of their own, and says so in its header.
 Anyone whose scorecard run died there was hitting the script and not their machine.
-
-**A plink set dropped on the page reads as one sample.** PLINK comes as three files or as two, and
-the page's drop box took one file to be one sample, so a set could only be read from the command
-line. Files sharing a stem with plink extensions are now grouped and handed to the fileset reader
-whole, and the sample carries the set's name. A set that is not whole is refused by naming the file
-it lacks, `sample.fam is missing`, instead of by saying the files are not a fileset. Which file is
-which is still read from the bytes: the names decide only what belongs together and what to call
-what is absent, and a file whose name ends in a plink extension but whose contents are an array
-export is read as that export.
-
-**Marker maps for both profiled chips now ship.** Three of the formats this tool reads carry marker
-identifiers and no position, so without a map every row of them is dropped by name, and neither
-chip's map was in the tree. A UK Biobank Axiom map of 845,487 markers and a HumanCytoSNP-12 v2.1 map
-of 294,602 are built by `tools/build_marker_map.py` from each vendor's published annotation, and
-each map's header records the source, its digest and the command that rebuilds it. No chain file is
-read at any point: the CytoSNP-12 map in use until now had its positions lifted through a UCSC
-chain, which is licensed for non-commercial use only and so cannot be sublicensed under this
-repository's licence. The maps are served as static files and fetched only when a dropped file's own
-format carries no position, so they add nothing to the page's JavaScript; a format that carries its
-own positions is never given one. A real 836,727-marker Affymetrix call matrix dropped on the page
-now places 836,725 of its markers and drops 2 by name, where before it produced no rows at all.
-
 ---
 
 ## 6.35.0 "Lyonization"

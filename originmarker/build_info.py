@@ -423,6 +423,12 @@ RELEASES: tuple[Release, ...] = (
             "parent's slot was read as labelled. Now a file that reads as one genome is refused "
             "as a parent, a rebuilt parent carries its sex, a run that withholds every parent "
             "names none anywhere, and twenty sentences that contradicted another say one thing."),
+    Release("Resolution",
+            "The cutting of the joint molecule that decides which products a crossover "
+            "leaves behind. Raw X and Y intensities are resolved into the two channels the "
+            "scoring reads, a marker whose clusters cannot be separated is reported "
+            "unresolved rather than given a value, and a named site gets a verdict or the "
+            "reason it cannot have one."),
     Release("Lyonization",
             "The silencing of one X in a cell that has two. With a parent loaded, a cell "
             "with one X and no Y read as XX, and a gain of a piece of X read as a whole extra X. "
@@ -436,8 +442,8 @@ RELEASES: tuple[Release, ...] = (
             "the edges of the losses already called sit closer to where they are stated."),
 )
 
-VERSION = "6.36.0"
-CODENAME = "Resection"
+VERSION = "6.37.0"
+CODENAME = "Resolution"
 
 BUILD = f'Build {VERSION} "{CODENAME}"'
 

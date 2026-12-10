@@ -250,6 +250,7 @@ export interface SampleProfile {
    * distinction cannot judge the channel, so it travels on the profile rather than in a log.
    */
   normalisedBy?: Provenance
+  /**
    * SHAPE of the B-allele frequencies inside the band, which is whether the allele channel carries
    * any structure at all: the mean of |BAF - 0.5| over autosomal readings between MID_BAND_LO and
    * MID_BAND_HI. A third quantity again from `hetBand`, which is a MASS, and from `hetBafSd`, which
