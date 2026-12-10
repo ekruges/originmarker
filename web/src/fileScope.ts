@@ -10,15 +10,19 @@
  * Self-check:  node src/fileScope.check.ts
  */
 import type { BuildCall } from './ingest.ts'
-import { CHIP } from './platform.ts'
+import { CHIP, IN_FILE_SHARE } from './platform.ts'
 
 /**
  * A chromosome is in the file where the file holds at least this share of the markers the chip
  * carries on it (platform CHROM_MARKERS). One share for every chromosome, written before it was
  * run (joy-tables/dev/H-plan-item.md): an export holds every marker of a chromosome it holds and a
  * cut one holds part, so the bar is the midpoint, as platform.KNOWN_SHARE_MIN is.
+ *
+ * DEFINED IN platform.ts, beside the counts it is taken against, because the chip check applies the
+ * same share to refuse a file that reaches it on no chromosome at all (platform.notEnoughFile).
+ * Re-exported here under the name every reader of this module already uses.
  */
-export const IN_FILE_SHARE = 0.5
+export { IN_FILE_SHARE }
 
 const AUTOSOMES = Array.from({ length: 22 }, (_, i) => String(i + 1))
 
