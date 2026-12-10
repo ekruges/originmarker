@@ -71,13 +71,14 @@ const noBuild = { build: null, illegal: { GRCh37: 40, GRCh38: 20 }, tested: 5000
   const text = unreadableLines(lines, known)
   assert.match(text, /^Not scored: this file is not from the UK Biobank Axiom chip/)
   assert.match(text, /holds 0 of its 50 markers \(0\.0%\)/)
-  assert.match(text, /No chromosome column \(looked for chr\)/)
+  assert.match(text, /No chromosome column \(looked for chr, chromosome\)/)
   // The same layout with Axiom ids is not called another chip: its columns are named instead.
   const axiomIds = [finalReport, ...[...known].slice(0, 50).map((id) => `${id}\t0.9\tA\tB\t0.5\t0.1`)]
   assert.match(unreadableLines(axiomIds, known), /^Not scored: the reader could not find the columns it needs/)
   // No marker column at all: the columns are named.
-  assert.match(unreadableLines(['a,b,c', '1,2,3'], known), /No marker id column \(looked for probeset_id, snp name, name\)/)
-  assert.deepEqual(missingRequired('probeset_id,chr,position'), ['no genotype call column (looked for genotype)'])
+  assert.match(unreadableLines(['a,b,c', '1,2,3'], known), /No marker id column \(looked for probeset_id, snp name, name, /)
+  assert.match(missingRequired('probeset_id,chr,position')[0], /^no genotype call column \(looked for genotype, /)
+  assert.equal(missingRequired('probeset_id,chr,position').length, 1)
   // Illumina's marker column resolves where the other three are present.
   const named = headerMap('SNP Name\tchr\tposition\tgenotype\tLog R Ratio')!
   assert.equal(named.probeset_id, 0)

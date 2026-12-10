@@ -7,8 +7,8 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { headerMap, parseRow, type ProbeRow } from './ingest.ts'
-import { lineReader, manySamples, readLines, NOT_PLACED, PLACE_DIFFERS, type TableRow } from './reader.ts'
-import { AXIOM, CYTOSNP12_NAME, cytoSnp12, mixedChips, parseMarkerMap, recogniseRows } from './platform.ts'
+import { NO_PLACE, NOT_PLACED, PLACE_DIFFERS, buildLine, lineReader, manySamples, readLines, thetaR, type TableRow } from './reader.ts'
+import { AXIOM, CYTOSNP12_NAME, cytoSnp12, missingColumn, mixedBuilds, mixedChips, parseMarkerMap, recogniseRows } from './platform.ts'
 
 const dir = new URL('../public/examples/', import.meta.url).pathname
 
@@ -33,7 +33,7 @@ const dir = new URL('../public/examples/', import.meta.url).pathname
 }
 
 // ---------------------------------------------------------------- one table, four formats
-type Src = { id: string; chrom: string; pos: number; gt: 'AA' | 'AB' | 'BB' | 'NC'; baf: number | null; lrr: number | null; ref: string; alt: string }
+type Src = { id: string; chrom: string; pos: number; gt: 'AA' | 'AB' | 'BB' | 'NC'; baf: number | null; lrr: number | null; ref: string; alt: string; x: number; y: number }
 const SRC: Src[] = []
 const nts = ['A', 'C', 'G', 'T']
 for (let i = 0; i < 400; i += 1) {
@@ -44,6 +44,9 @@ for (let i = 0; i < 400; i += 1) {
     id: `rs${100000 + i}`, chrom, pos: 1_000_000 + 7919 * i, gt,
     baf: i % 37 === 0 ? null : Number(((i * 0.6180339) % 1).toFixed(4)),
     lrr: i % 41 === 0 ? null : Number((((i * 0.414) % 1) - 0.5).toFixed(4)), ref, alt,
+    // Raw intensities, which three of the formats below carry INSTEAD of the two normalised
+    // channels rather than as well as them.
+    x: 1000 + i, y: 4000 - 3 * i,
   })
 }
 const cell = (v: number | null) => (v === null ? '' : String(v))
@@ -148,4 +151,129 @@ for (const [format, write] of Object.entries(WRITE)) {
   assert.equal(mixedChips([{ role: 'cell', chip: AXIOM.NAME }, { role: 'father', chip: AXIOM.NAME }]), null)
   console.log('marker map: placed rows, named drops, the chip read from the map, a mixed run refused')
 }
+// --------------------------------- the formats carrying no normalised channel and no position
+//
+// Three published shapes, one reader: a whole-genome array summary export (calls, a confidence and
+// the two RAW allele signals), an intensity export (the two raw signals alone) and a matrix of
+// calls alone. None of them carries a B allele fraction or a log R ratio, and none of them carries
+// a position, so this section holds two things: the absences stay absences, and a row is placed by
+// a marker map or dropped by name rather than placed by guessing.
+const MAP_TEXT = ['# the chip map a run supplies', 'marker\tchrom\tpos\tgplChrom\tgplPos',
+  ...SRC.map((r) => `${r.id}\t${r.chrom}\t${r.pos}\t${r.chrom}\t${r.pos}`)].join('\n')
+const MARKERS = parseMarkerMap(MAP_TEXT)
+
+const WIDE: Record<string, (samples: string[]) => string[]> = {
+  // The ignored columns are written too: a forced call and a nucleotide call are columns these
+  // files really carry, and reading either would turn a failed measurement into a call or need a
+  // strand convention resolved. They must also not split one sample into two.
+  'summary-matrix': (samples) => [
+    '#GenomeWideSNP_6 annotation',
+    '#%genome-version-ucsc=hg19',
+    ['ID_REF', ...samples.flatMap((x) => [`${x} Call Codes`, `${x} Confidence`,
+      `${x} Forced Call Codes`, `${x} Signal A`, `${x} Signal B`,
+      `${x} Forward Strand Base Calls`])].join('\t'),
+    ...SRC.map((r) => [r.id, ...samples.flatMap(() => [r.gt, '0.004', r.gt === 'NC' ? 'AA' : r.gt,
+      String(r.x), String(r.y), 'TT'])].join('\t')),
+  ],
+  'intensity-matrix': (samples) => [
+    ['ID', ...samples.flatMap((x) => [`${x}.X Raw`, `${x}.Y Raw`])].join('\t'),
+    ...SRC.map((r) => [r.id, ...samples.flatMap(() => [String(r.x), String(r.y)])].join('\t')),
+  ],
+  'calls-matrix': (samples) => [
+    ['probeset_id', ...samples].join('\t'),
+    ...SRC.map((r) => [r.id, ...samples.map(() => r.gt)].join('\t')),
+  ],
+}
+
+for (const [format, write] of Object.entries(WIDE)) {
+  // With no map there is nowhere to put a row, and every one is dropped under that name.
+  const bare = readLines(write(['S1']))
+  assert.equal(bare.reader.format, format, `${format}: recognised from the header alone`)
+  assert.equal(bare.rows.length, 0, `${format}: nothing placed without a map`)
+  assert.equal(bare.reader.dropped[NO_PLACE], SRC.length, `${format}: every row dropped by name`)
+  assert.match(bare.reader.missing.join(' '), /placed only by the marker map/)
+
+  const { reader, rows } = readLines(write(['S1']), MARKERS)
+  assert.equal(reader.format, format)
+  assert.deepEqual(reader.samples, ['S1'], `${format}: one sample, not one per column of a group`)
+  assert.deepEqual(reader.dropped, {}, `${format}: nothing dropped once the map places it`)
+  assert.equal(rows.length, SRC.length, `${format}: one row per marker`)
+  rows.forEach((r: TableRow, i) => {
+    const src = SRC[i]
+    assert.equal(r.probesetId, src.id); assert.equal(r.chrom, src.chrom); assert.equal(r.pos, src.pos)
+    // THE ABSENCES. Neither normalised channel is carried by any of these formats, and neither is
+    // defaulted, zeroed or derived from the raw channel that is carried.
+    assert.equal(r.log2R, null, `${format} ${src.id}: no log ratio claimed`)
+    assert.equal(r.baf, null, `${format} ${src.id}: no allele fraction claimed`)
+    if (format === 'intensity-matrix') {
+      // No calls in the file, so every marker is a no-call and not an unreadable one.
+      assert.equal(r.genotype, 'NC'); assert.equal(r.unreadableGenotype, false)
+    } else {
+      assert.equal(r.genotype, src.gt, `${format} ${src.id}: genotype`)
+      assert.equal(r.unreadableGenotype, false)
+    }
+    if (format === 'calls-matrix') assert.equal(r.x, undefined, 'a calls matrix measures no intensity')
+    else { assert.equal(r.x, src.x, `${format} ${src.id}: raw A`); assert.equal(r.y, src.y) }
+  })
+  assert.deepEqual([...reader.missing], [missingColumn('log2r'), missingColumn('baf')],
+    `${format}: both normalised channels named as missing`)
+  // A second sample is named, never read as the first.
+  const two = readLines(write(['S1', 'S2']), MARKERS)
+  assert.deepEqual(two.reader.samples, ['S1', 'S2'])
+  assert.match(manySamples(two.reader) ?? '', /2 samples/)
+  assert.deepEqual(two.rows, rows, `${format}: with a second sample the first reads the same`)
+  console.log(`${format}: ${rows.length} rows, no channel invented, a second sample named`)
+}
+
+// --------------------------------- R1: a calls matrix and its confidences file are one header
+{
+  const code = { AA: '0', AB: '1', BB: '2', NC: '-1' }
+  const numeric = ['probeset_id\tS1', ...SRC.map((r) => `${r.id}\t${code[r.gt]}`)]
+  const n = readLines(numeric, MARKERS)
+  assert.equal(n.reader.format, 'calls-matrix')
+  assert.equal(n.reader.refusal, null)
+  assert.deepEqual(n.rows.map((r: TableRow) => r.genotype), SRC.map((r) => r.gt),
+    'the numeric call codes read as the same genotypes the letters do')
+
+  // The confidences file of the pair: the identical header, and read as calls it would report every
+  // marker a no-call, which reads as a failed array rather than as the wrong file.
+  const conf = ['probeset_id\tS1', ...SRC.map((r, i) => `${r.id}\t${(0.001 + (i % 900) / 1000).toFixed(3)}`)]
+  const c = readLines(conf, MARKERS)
+  assert.equal(c.reader.format, 'confidences-matrix')
+  assert.match(c.reader.refusal ?? '', /confidences, not of calls/)
+  assert.equal(c.rows.length, 0, 'a refused file yields no rows')
+  console.log('calls matrix: numeric codes read, the confidences file of the pair refused by name')
+}
+
+// --------------------------------- the build a file states for itself, and a run that mixes two
+{
+  assert.deepEqual(buildLine('#%genome-version-ucsc=hg19'), { text: 'hg19', build: 'GRCh37' })
+  assert.deepEqual(buildLine('#%genome-version-ncbi=GRCh37.1'), { text: 'GRCh37.1', build: 'GRCh37' })
+  assert.deepEqual(buildLine('##reference=GRCh38_full_analysis_set.fa'),
+    { text: 'GRCh38_full_analysis_set.fa', build: 'GRCh38' })
+  // An older assembly is RECORDED and not mapped onto either of the two this tool holds tables for.
+  assert.deepEqual(buildLine('#%genome-version-ucsc=hg18'), { text: 'hg18', build: null })
+  assert.equal(buildLine('#%sample name\tW2-1-1'), null, 'not every comment line states a build')
+  const stated = readLines(WIDE['summary-matrix'](['S1']), MARKERS).reader
+  assert.equal(stated.declared?.build, 'GRCh37', "the file's own statement is read off its comments")
+  // A run whose arrays are not all one build is refused, on the same terms as a run mixing chips.
+  assert.match(mixedBuilds([{ role: 'cell', build: 'GRCh37' }, { role: 'father', build: 'GRCh38' }]) ?? '',
+    /mixes two genome builds/)
+  assert.equal(mixedBuilds([{ role: 'cell', build: 'GRCh37' }, { role: 'father', build: 'GRCh37' }]), null)
+  console.log('build: stated by the file, decided by the positions, a mixed run refused')
+}
+
+// --------------------------------- the raw channel is reparametrised and never normalised
+{
+  const { theta, r } = thetaR(3, 4)
+  assert.equal(r, 7, 'the sum of the two raw channels')
+  assert.ok(Math.abs(theta - (2 / Math.PI) * Math.atan2(4, 3)) < 1e-12)
+  // Both poles and the middle, so it is clear this is an angle and not an allele fraction: a
+  // fraction would need the marker's three cluster centres, which no file carries.
+  assert.equal(thetaR(1, 0).theta, 0)
+  assert.equal(thetaR(0, 1).theta, 1)
+  assert.equal(thetaR(1, 1).theta, 0.5)
+  console.log('raw intensity: carried as the file wrote it, with no normalised channel derived')
+}
+
 console.log('reader.check: ok')
