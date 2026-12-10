@@ -25,6 +25,7 @@ import { mendelParent, runAlerts } from './defects.ts'
 import { buildReportPdf } from './syngamyPdf.ts'
 import { readFileSync } from 'node:fs'
 import { PANEL_HET_FLOOR } from './parentage.ts'
+import { NO_STRUCTURE_DEVIATION, alleleChannelText } from './alleleChannel.ts'
 
 /** A deterministic stream, so a failure is the code changing and never the draw changing. */
 function rng(seed: number): () => number {
@@ -1155,4 +1156,84 @@ console.log('scoreSample.check.ts: a refusal names the array when the array is w
     assert.equal(parentRoleRefusal(eggDonor, false, role), '', 'a bulk parent read as single-cell is not refused')
   }
   console.log('  a haploid file is refused as a parent, a rebuilt one and bulk parents are not')
+}
+
+
+// 3.22. A FLAT ALLELE CHANNEL IS DECLINED, AND NOTHING ELSE MOVES. Measured on real material and
+// recorded in web/src/HONEST-CHANNELS-2026-12-10-rule.md: 0 of 12 bulk adult donor arrays decline,
+// 5 of 108 amplified embryo cells and 58 of 166 of the manuscript's amplified cells do.
+//
+// Two halves, and the second is the one a real array cannot pin. First, every row that would name a
+// parent FROM THE SHARE carries the decline instead of a verdict. Second, the stage, the chromosome
+// table, the detected segments, the Mendelian channel and `lostParent` are IDENTICAL to the same run
+// on the same rows with a channel that carries structure, because none of them asks where a B allele
+// frequency sits. On the five real arrays that declined, the scorer had no gain or loss row to
+// replace, so what a reader saw there was the limit sentence alone; this fixture carries a trisomy, a
+// one-copy chromosome and a segment, so it exercises the row.
+//
+// The deviation is substituted into the profile rather than built into the rows: it is the one input
+// the gate reads, and a fixture rewritten to flatten its own band would also move the stage, which
+// is the thing under test.
+{
+  const withChannel = async (dev: number) => {
+    const pat = indexOf(parentRows)
+    const mat = indexOf(motherRows)
+    const acc = emptyCollected(pat, mat)
+    const byChrom = new Map(); const bafSums = emptyBafSums(); let first = ''
+    for (const row of sampleRows) {
+      if (!first) first = row.probesetId
+      accumulate(row, byChrom); accumulateBaf(row, bafSums); collectRow(row, pat, mat, acc)
+    }
+    const profile = finishProfile('sample', byChrom, bafSums, first)
+    const r = await scoreSample({
+      acc, profile: Number.isFinite(dev) ? { ...profile, bandDeviation: dev } : profile,
+      pat, mat, soloRole: 'paternal', sibs: [], sampleName: 'sample', log: () => {},
+    })
+    return { r, profile }
+  }
+  const { r: structured, profile } = await withChannel(NaN)
+  const { r: flat } = await withChannel(NO_STRUCTURE_DEVIATION)
+
+  assert.ok(profile.bandDeviation < NO_STRUCTURE_DEVIATION,
+    'the fixture\'s own band must carry structure, or the comparison run below is itself declined '
+    + `and both sides agree for the wrong reason. Got ${profile.bandDeviation}`)
+
+  const rows = (r: Awaited<ReturnType<typeof run>>) => [...(r.gains ?? []), ...(r.losses ?? [])]
+  assert.ok(rows(structured).some((g) => g.called),
+    'the fixture must name a parent from the share on at least one gain or loss, or the decline '
+    + `below replaces nothing. Got ${JSON.stringify(rows(structured).map((g) => g.origin))}`)
+
+  const said = alleleChannelText(NO_STRUCTURE_DEVIATION, profile.bandMarkers)
+  for (const g of rows(flat)) {
+    assert.equal(g.why, said, `${g.where} must carry the decline, not a reading. Got ${g.why}`)
+    assert.equal(g.called, false, `${g.where} is not a call`)
+    assert.equal(g.origin, 'unclear', `${g.where} names nobody`)
+    assert.equal(g.confidence, undefined,
+      `${g.where} carries no confidence: a declined channel measured nothing to be confident about`)
+  }
+  assert.equal(rows(flat).length, rows(structured).length,
+    'the same events are still reported; it is whose copy that is withheld, not the event')
+
+  assert.ok(flat.limits.includes(said), 'the decline is stated once in the limits a report prints')
+  assert.ok(!structured.limits.some((l) => l.startsWith('The allele channel is not used')),
+    'and is absent where the channel carries structure')
+  const refused = (flat.refusals ?? []).filter((x) => x.claim === 'alleleOrigin')
+  assert.equal(refused.length, 1, 'recorded once as a refusal the census can score')
+  assert.equal(refused[0].cause, 'allele-channel-flat')
+  assert.equal(refused[0].measured?.bandDeviation, NO_STRUCTURE_DEVIATION,
+    'carrying the figure it was declined on')
+
+  for (const [what, a, b] of [
+    ['the stage', flat.stage, structured.stage],
+    ['the chromosome table, allele gains and imbalances included', flat.chroms, structured.chroms],
+    ['the detected segments', flat.segments, structured.segments],
+    ['the Mendelian channel', flat.oneParent, structured.oneParent],
+    ['lostParent', flat.lostParent, structured.lostParent],
+    ['the sex-chromosome reading', flat.sexChrom, structured.sexChrom],
+  ] as [string, unknown, unknown][]) {
+    assert.deepEqual(a, b, `${what} does not read where a B allele frequency sits and must not move `
+      + 'when the allele channel is declined')
+  }
+  console.log('  a flat allele channel is declined in the row that would have named a parent, and '
+    + 'nothing reading the intensity or the genotype calls moves')
 }
