@@ -57,7 +57,7 @@ const src = readFileSync(new URL('./scoreSample.ts', import.meta.url), 'utf8')
 // and it should show up here as one, not slip in through a string.
 assert.deepEqual([...PHYSICAL_CAUSES], ['no-template', 'no-genotype-signal', 'second-genome',
   'no-intensity-reference', 'parents-uninformative', 'parent-not-loaded', 'baf-displaced',
-  'parent-genome-absent'])
+  'parent-genome-absent', 'allele-channel-flat'])
 
 // 4. EVERY CAUSE HAS THE WORDS A SURFACE PRINTS. A cause added to the list without an entry here
 // reaches a reader as an empty string, which is the bare code the records exist to replace.

@@ -24,6 +24,7 @@
 import type { AB } from './informativity.ts'
 import { CHROM_LEN, GAPS, type Build } from './buildref.ts'
 import { CALL_RATE_FLOOR, CHROM_MIN_MARKERS, HET_BAND_HI, HET_BAND_LO, isAutosome } from './parentage.ts'
+import { MID_BAND_HI, MID_BAND_LO } from './alleleChannel.ts'
 
 /** Call rate at or over which a sample's calls are usable without remark; under it, marginal. */
 export let CALL_RATE_USABLE = CHIP.CALL_RATE_USABLE
@@ -238,6 +239,17 @@ export interface SampleProfile {
    *  diploid genome, 1.0-7.8% across confirmed haploid meiotic products, above 30% for an array
    *  that has failed. NaN when the file carries no B-allele frequencies. */
   hetBand: number
+  /**
+   * SHAPE of the B-allele frequencies inside the band, which is whether the allele channel carries
+   * any structure at all: the mean of |BAF - 0.5| over autosomal readings between MID_BAND_LO and
+   * MID_BAND_HI. A third quantity again from `hetBand`, which is a MASS, and from `hetBafSd`, which
+   * is taken at heterozygous CALLS and so cannot be read where the calls are the thing in doubt.
+   * 0.04 to 0.06 on bulk DNA, 0.175 where the band holds nothing. See alleleChannel.ts. NaN where
+   * the file carries no B-allele frequencies.
+   */
+  bandDeviation: number
+  /** How many readings `bandDeviation` is the mean of. 0 where the file carries no BAF. */
+  bandMarkers: number
 }
 
 const AUTOSOMES = new Set(Array.from({ length: 22 }, (_, i) => String(i + 1)))
@@ -965,21 +977,35 @@ export interface BafSums {
   band: number; nBand: number
   /** Sum of squared BAF at heterozygous calls, which is all a running SD needs beyond `het`. */
   hetSq: number
+  /** Sum of |BAF - 0.5| over autosomal readings inside the band, and how many there were. Counted
+   *  over every marker carrying a BAF rather than only the called ones, for the reason `band` above
+   *  is: a dropped heterozygote still has a reading, and it is the reading the shape is about. */
+  bandDev: number; nBandDev: number
 }
 
 export const emptyBafSums = (): BafSums =>
-  ({ hom0: 0, n0: 0, hom2: 0, n2: 0, het: 0, nHet: 0, band: 0, nBand: 0, hetSq: 0 })
+  ({ hom0: 0, n0: 0, hom2: 0, n2: 0, het: 0, nHet: 0, band: 0, nBand: 0, hetSq: 0,
+    bandDev: 0, nBandDev: 0 })
 
 export function accumulateBaf(row: ProbeRow, s: BafSums): void {
   if (row.baf === null) return
   if (isAutosome(row.chrom)) {
     s.nBand += 1
     if (row.baf >= HET_BAND_LO && row.baf <= HET_BAND_HI) s.band += 1
+    if (row.baf >= MID_BAND_LO && row.baf <= MID_BAND_HI) {
+      s.nBandDev += 1
+      s.bandDev += Math.abs(row.baf - 0.5)
+    }
   }
   if (row.genotype === 'AA') { s.hom0 += row.baf; s.n0++ }
   else if (row.genotype === 'BB') { s.hom2 += row.baf; s.n2++ }
   else if (row.genotype === 'AB') { s.het += row.baf; s.hetSq += row.baf * row.baf; s.nHet++ }
 }
+
+/** Mean |BAF - 0.5| inside the band, from the sums collected in one pass. NaN where the file
+ *  carried no B-allele frequency inside it, which is not a flat channel but an absent one. */
+export const bandDeviation = (s: BafSums): number =>
+  (s.nBandDev ? s.bandDev / s.nBandDev : NaN)
 
 /** Running standard deviation of BAF at heterozygous calls, from the sums collected in one pass. */
 export const hetBafSd = (s: BafSums): number => (s.nHet > 1
@@ -1015,6 +1041,8 @@ export function finishProfile(
     build: buildVerdict(buildSums),
     hetBand: bafSums.nBand ? bafSums.band / bafSums.nBand : NaN,
     hetBafSd: hetBafSd(bafSums),
+    bandDeviation: bandDeviation(bafSums),
+    bandMarkers: bafSums.nBandDev,
   }
 }
 

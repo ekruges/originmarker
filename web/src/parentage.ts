@@ -29,6 +29,7 @@
  * is not. Do not restate the guarantee until there is a test behind it.
  */
 import { CHIP, onChip } from './platform.ts'
+import { MID_BAND_HI, MID_BAND_LO } from './alleleChannel.ts'
 import type { Refusal } from './refusals.ts'
 import type { ShareCall } from './oneParentState.ts'
 import { type ProbeRow } from './ingest.ts'
@@ -663,7 +664,9 @@ export interface Tally {
    *  `homInBand` cannot measure anything. See BAF_CLAMPED_FLOOR. */
   homPinned: number
   /** Per chromosome: [B-allele frequencies at an extreme, frequencies OFF the homozygous poles,
-   *  frequencies read]. The first is the mis-clustering check, BAF_EXTREME_FLOOR; the second is
+   *  frequencies read]. The first is the mis-clustering check, BAF_EXTREME_FLOOR, counted over
+   *  alleleChannel.MID_BAND_LO/HI because that module derives its own expectation from the window's
+   *  width and the two must not part company; the second is
    *  what says a raised chromosome carries two different alleles, GAIN_OFF_POLE_MIN. The two cuts
    *  differ (0.15/0.85 and 0.2/0.8) because they were measured apart and neither is re-derived
    *  from the other. */
@@ -743,7 +746,7 @@ export function tallyRow(parent: AB, row: ProbeRow, t: Tally): void {
     }
     const b = t.bafByChrom.get(row.chrom) ?? [0, 0, 0]
     b[2] += 1
-    if (row.baf < 0.15 || row.baf > 0.85) b[0] += 1
+    if (row.baf < MID_BAND_LO || row.baf > MID_BAND_HI) b[0] += 1
     if (row.baf >= OFF_POLE_LO && row.baf <= OFF_POLE_HI) b[1] += 1
     t.bafByChrom.set(row.chrom, b)
     if (row.genotype === 'AB') {

@@ -45,6 +45,7 @@ import { changeLogLines, classWord, listChroms, NOT_REPORTED_SAYS, notReportable
 import { callSiblingOrigin, hetRule, type AB as SibAB } from './siblingOrigin.ts'
 import { callOneParentOrigin, classesDisagree, readsOtherwise } from './oneParentOrigin.ts'
 import { callDosageOrigin, materialOf, originUnreachable } from './dosageOrigin.ts'
+import { alleleChannelFlat, alleleChannelText } from './alleleChannel.ts'
 import { uniparentalOrigin } from './uniparentalOrigin.ts'
 import { accumulateSex, emptySex, sexCall, type SexCall, type SexTally } from './sexing.ts'
 import type { InferredBanner } from './inferredArray.ts'
@@ -2319,12 +2320,48 @@ export async function scoreSample(input: {
   // the theoretical value is biased toward maternal by up to 0.077, which is enough to
   // invert a call outright.
   const centre = allDosage.length ? recentre(allDosage) : NaN
+  // 3.22. THE ALLELE CHANNEL IS DECLINED WHERE IT CARRIES NO STRUCTURE, and the decline is printed
+  // where the parent would have been named. See alleleChannel.ts for the measurement.
+  //
+  // WHY THIS CHANNEL AND NOT THE OTHERS THAT READ A B ALLELE FREQUENCY. `callGainOrigin`'s standard
+  // error is floored at `SHARE_MARGIN`, a fixed constant, and its own docstring says the floor is
+  // the whole story: the sampling term sits under it at every marker count this channel sees. So
+  // the array's own flatness never reaches the confidence it prints, and a structureless band
+  // produces a named parent at a modelled 0.92 on about one region in eleven. `dosageOrigin` floors
+  // on DRIFT_TAU plus the array's own self-referenced spread, which is why its array-level
+  // BAF-spread exclusion was measured as redundant and removed (it refused 852 of 877 arrays); the
+  // one-parent copy state divides by 1 - 2 x its own measured base, which goes to zero on a
+  // structureless array and returns NaN rather than a number. Neither is touched here.
+  const alleleChannelDeclined = alleleChannelFlat(profile.bandDeviation)
+  if (alleleChannelDeclined && mat && allDosage.length) {
+    const why = alleleChannelText(profile.bandDeviation, profile.bandMarkers)
+    result.limits.push(why)
+    log('WARN', why)
+    // RECORDED, not only said. A channel declined in prose is a channel the census that scores
+    // refusals against published truth cannot see.
+    result.refusals!.push({ claim: 'alleleOrigin', gate: 'allele-channel.flat',
+      cause: 'allele-channel-flat',
+      measured: { bandDeviation: profile.bandDeviation, bandMarkers: profile.bandMarkers } })
+  }
   // Background per chromosome, excluding the one being judged. A genome-wide rate is
   // lifted by the very events under test where several chromosomes carry one.
   const annotate = (
     where: string, kind: 'whole chromosome' | 'segment', chrom: string,
     from: number, to: number, event: 'gain' | 'loss' = 'gain',
   ) => {
+    // The decline is stated HERE, in the row where the parent would have been, because that is the
+    // row a reader reads. Returning 'unclear' with the share's own "inside the margin" sentence
+    // would report a channel that could not answer as a channel that answered no.
+    //
+    // ONLY ON THE PATH THAT READS THE SHARE. With one parent the fall-through below reads the
+    // heterozygous CALL rate against the cell's other chromosomes (`callHomologue`), which is a
+    // genotype reading and does not ask where a B allele frequency sits, so it stands.
+    if (alleleChannelDeclined && mat && allDosage.length) {
+      return {
+        where, kind, origin: 'unclear', called: false,
+        why: alleleChannelText(profile.bandDeviation, profile.bandMarkers),
+      }
+    }
     if (mat && allDosage.length) {
       const inside = (dosageByChrom.get(chrom) ?? [])
         .filter((d) => d.pos >= from && d.pos <= to)
