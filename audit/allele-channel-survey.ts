@@ -49,13 +49,13 @@ const q = (xs: number[], p: number): number => {
   return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : NaN
 }
 
-interface Row { label: string; id: string; dev: number; n: number }
+interface Row { label: string; id: string; dev: number; n: number; markers: number }
 const rows: Row[] = []
 
 const add = (label: string, id: string, path: string): void => {
   try {
     const m = measure(path)
-    rows.push({ label, id, dev: m.dev, n: m.n })
+    rows.push({ label, id, dev: m.dev, n: m.n, markers: m.markers })
   } catch (e) {
     console.log(`  unreadable, skipped: ${id} (${(e as Error).message})`)
   }
@@ -97,6 +97,17 @@ for (const spec of DIRS) {
     if (!/\.(probes|txt|tsv|probes\.txt)(\.gz)?$/.test(f)) continue
     add(label, f.replace(/\..*$/, ''), join(dir, f))
   }
+}
+
+// Per-array values, for a rule that has to JOIN this statistic to a claim the census scored.
+// The aggregates below cannot answer "did this array's channel decline AND did it call a gain".
+if (process.env.OM_ROWS) {
+  const { writeFileSync } = await import('node:fs')
+  writeFileSync(process.env.OM_ROWS,
+    'label\tgsm\tdeviation\treadings\tmarkers\tdeclined\n'
+    + rows.map((r) => [r.label, r.id, r.dev.toFixed(6), r.n, r.markers,
+      channel.alleleChannelFlat(r.dev) ? 'yes' : 'no'].join('\t')).join('\n') + '\n')
+  console.log(`per-array values written to ${process.env.OM_ROWS}`)
 }
 
 const groups = [...new Set(rows.map((r) => r.label))]

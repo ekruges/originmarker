@@ -91,4 +91,68 @@ is withdrawn or narrowed. The cut is not moved.
 
 ## 4. Results
 
-To be filled in after the measurement, pass or fail, with the numbers.
+Measured 2026-12-10 on om-dev, 106 arrays of GSE148488 through the shipped accumulator, joined to
+the `alleleGain` claims `audit/refusal-census.ts` had already scored against Table S3 in the
+6.37.0 suite. Nothing here was written before the numbers.
+
+**5 of 106 arrays are flat**, all of them amplified embryo cells. 0 of the bulk adult donor arrays
+and 0 of the pronuclei in this manifest. The distribution is continuous across the cut: arrays sit
+at 0.1714, 0.1719, 0.1721, 0.1726, 0.1739, 0.1744, 0.1745 below it and 0.1761, 0.1766, 0.1770,
+0.1777, 0.1788 above it. There is no gap at 0.175. The cut is the band's own arithmetic and is not
+available to move, so a continuous distribution is reported as found, not treated as a problem.
+
+| bar | asks | result | verdict |
+|---|---|---|---|
+| B1 | flat arrays whose one-parent scan sets an `alleleGain` | 3 | **pass**, not dead code |
+| B2 | confirmed against contradicted on flat arrays | 59 confirmed, 2 contradicted | **FAIL** |
+| B3 | bulk adult arrays newly declined | 0 of 12 | pass |
+| B4 | census shares not worse | not reached, B2 stops the change | n/a |
+| B5 | consistency of the flat set across arms | 3 arrays in all three arms | pass |
+
+**B2 fails, and the rule in section 1 is withdrawn.** Its own text says so: "if the confirmed ones
+outnumber the contradicted ones the rule in section 1 is wrong and is withdrawn." On the flat
+arrays, the one-parent scan produces 61 `none` verdicts, of which **59 are confirmed by Table S3
+and 2 are contradicted**, plus 5 `imbalance` readings that Table S3 cannot score. Not running the
+scan on a flat channel would delete 59 correct negatives to avoid 2 wrong ones. That is a worse
+tool, measured, not argued.
+
+### Two things in section 0 were wrong, and the measurement is what showed it
+
+**First: `&& mat` is not a defect.** Section 0 said the gate "protects the configuration that needs
+it least". That is wrong. The share-reading origin path only exists when a maternal array is
+loaded: with one parent `annotate` falls through to `callHomologue`, a heterozygous call rate
+against the cell's own chromosomes, which never asks where a reading sits inside the band. There is
+nothing in the one-parent origin row for a band statistic to protect. The condition is correct.
+
+**Second: the real scope gap is wider than one configuration, and it does not matter.**
+`scanAlleleGains` is ungated by the flat channel in **every** configuration, two parents included.
+The two-parent arm proves it: the scorecard records `allele-channel.flat: 3`, and the census still
+holds 66 `alleleGain` rows on those same 3 arrays, which is 3 arrays times 22 autosomes. The
+decline suppresses the origin row and never touched the gain verdict, in any configuration. B2 says
+that scope is right.
+
+**So the conclusion is no change to the tool, and the gate as shipped in 6.37.0 is correctly
+scoped.** The asymmetry between the arms is real and the reason I gave for it was wrong.
+
+### What this measurement also shows, and why it is not acted on here
+
+The same table prices a narrower rule: decline only the asserting verdicts (`gain`, `imbalance`) on
+a flat channel and leave `none` alone. On this corpus that removes 5 unscorable assertions in the
+one-parent arm and 3 in the two-parent arm, and loses 0 confirmed calls.
+
+That rule is not written, for one reason: **it was chosen by reading this results table.** Section
+3 permits narrowing, but a narrowing picked from the numbers is fitted to them, and 5 rows on 3
+arrays of one series is not a basis for a shipped gate. It belongs in the next pre-registration,
+measured on arrays that had no part in choosing it. The curated benchmark corpus is that: 26
+series, 13,579 arrays, 197 complete trios and 433 offspring arrays scoreable with two measured
+parents, none of it GSE148488.
+
+### Recorded, so it is not re-found
+
+- `audit/allele-channel-survey.ts` now takes `OM_ROWS=<path>` and dumps label, accession, deviation,
+  readings, markers and the decline per array. The aggregates it printed before could not answer
+  "did this array's channel decline AND did its scan assert something", which is the only question
+  that settles a gate's scope.
+- The 2 contradicted `none` verdicts on flat arrays are the tool missing a real allele gain on a
+  structureless channel. They are a miss, not a false call, and no gate on the channel fixes a
+  miss.
