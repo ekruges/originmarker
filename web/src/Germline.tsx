@@ -154,6 +154,7 @@ async function chipRefusal(file: File): Promise<string | null> {
     accumulateBuild(r, builds)
   })
   if (!reader.format) return unreadableRefusal(missingRequired(header), idCol ? ids : null)
+  if (reader.refusal) return reader.refusal
   const many = manySamples(reader)
   if (many) return many
   const call = recogniseChip(chip, buildVerdict(builds), [...reader.missing])

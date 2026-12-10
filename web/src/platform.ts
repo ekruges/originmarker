@@ -496,13 +496,23 @@ export const KNOWN_SHARE_MIN = 0.5
  *  refusal names exactly what was tried. The intensity and allele-fraction names also match after
  *  an export's per-sample prefix (`GSM123.Log R Ratio`). */
 export const COLUMN_NAMES: Record<string, readonly string[]> = {
-  probeset_id: ['probeset_id', 'snp name', 'name'],
-  chr: ['chr'],
-  position: ['position'],
-  genotype: ['genotype'],
-  log2r: ['log2r', 'normalized_intensity', 'lrr', 'log_r_ratio', 'logrratio', 'log r ratio'],
+  probeset_id: ['probeset_id', 'snp name', 'name', 'probe set id', 'probeset id', 'probe_set_id',
+    'probeset', 'id_ref', 'id'],
+  chr: ['chr', 'chromosome'],
+  position: ['position', 'physical position', 'mapinfo', 'pos'],
+  genotype: ['genotype', 'genotype call', 'call codes', 'gtype', 'call'],
+  log2r: ['log2r', 'normalized_intensity', 'lrr', 'log_r_ratio', 'logrratio', 'log r ratio',
+    'log2ratio', 'log2 ratio', 'weightedlog2ratio', 'weighted log2 ratio'],
   baf: ['baf', 'b_allele_freq', 'b allele freq', 'ballelefreq', 'b_allele_frequency', 'b allele frequency'],
 }
+
+/**
+ * EVERY NAME IS A SPELLING OF THE SAME COLUMN, NOT A NEW CHANNEL. The names added beyond the Axiom
+ * export's own are the spellings the other vendors write for a column already in this list, so the
+ * one reader reaches a per-sample Affymetrix summary export with no reader of its own. A name
+ * naming a DIFFERENT quantity is not an alias and is not here: an Affymetrix allele difference is
+ * not a B allele fraction, and a raw allele signal is not a log ratio, so neither is listed.
+ */
 
 /** Plain names for the reader, in refusals and log lines. */
 const COLUMN_LABEL: Record<string, string> = {
@@ -633,6 +643,23 @@ export function mixedChips(chips: readonly { role: string; chip: string }[]): st
   if (names.length < 2) return null
   return `Not scored: the run mixes two chips (${chips.map((c) => `${c.role} ${c.chip}`).join(', ')}). `
     + 'Parents and cells are matched marker by marker, so every array of a run must be one chip.'
+}
+
+/**
+ * The refusal for a run whose arrays are not all one build, or null.
+ *
+ * The same shape as the chip refusal above and for the same reason: positions are compared between
+ * the arrays of a run, so an array on another assembly puts every comparison a few hundred kilobases
+ * out without failing anything. NOTHING IS LIFTED FROM ONE BUILD TO ANOTHER ANYWHERE IN THIS
+ * PROJECT; see the licence note in buildref.ts for why no chain file is read. A file on an older
+ * assembly is placed by the marker map given with the run, or it is refused here.
+ */
+export function mixedBuilds(arrays: readonly { role: string; build: string }[]): string | null {
+  const names = [...new Set(arrays.map((a) => a.build))]
+  if (names.length < 2) return null
+  return `Not scored: the run mixes two genome builds (${arrays.map((a) => `${a.role} ${a.build}`).join(', ')}). `
+    + 'Positions are compared between the arrays of a run, so every array of a run must be on one '
+    + 'build. Nothing is lifted from one build to another here.'
 }
 
 /**

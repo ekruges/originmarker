@@ -288,6 +288,7 @@ async function profileFile(
     if (n % 100_000 === 0) { tick({ markers: n }); log('PARSE', `${int(n)} markers`) }
   }, (bytes) => tick({ bytes }))
   if (!reader.format) throw new Error(unreadableRefusal(missingRequired(firstHeader), idCol && known ? ids : null))
+  if (reader.refusal) throw new Error(reader.refusal)
   const many = manySamples(reader)
   if (many) throw new Error(many)
   tick({ markers: n })

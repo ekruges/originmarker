@@ -29,7 +29,7 @@
  *
  * Run any command with --help for its own flags, or --json for machine-readable output.
  */
-import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs'
+import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, openSync, readSync, closeSync } from 'node:fs'
 import { join, basename, dirname } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 
@@ -233,13 +233,41 @@ function readRows(path: string) {
  *  sample from the proven chip. */
 function readArray(path: string) {
   const raw = readFileSync(path)
-  const lines = (path.endsWith('.gz') ? gunzipSync(raw) : raw).toString('utf8').split('\n')
+  const bytes = path.endsWith('.gz') ? gunzipSync(raw) : raw
+  // A format that is more than one file is read as a set, from the files beside the one named.
+  if (reader.filesetPart(new Uint8Array(bytes))) return readFileset(path)
+  const lines = bytes.toString('utf8').split('\n')
   const { reader: rd, rows } = reader.readLines(lines, otherChip()?.markers)
   if (!rd.format) die(`${path}: ${platform.unreadableLines(lines, shippedKnown())}`)
+  if (rd.refusal) die(`${path}: ${rd.refusal}`)
   const many = reader.manySamples(rd)
   if (many) die(`${path}: ${many}`)
   provenChip(path, rows, rd.missing)
   return rows
+}
+
+/**
+ * A fileset, which is three files or two rather than one.
+ *
+ * The set is the files BESIDE the one named, and which of them belongs to it is read from each
+ * one's own bytes rather than from its name: only the head of each is sniffed, so a directory of
+ * whole arrays is not loaded to find out which files are a set.
+ */
+function readFileset(path: string) {
+  const parts: Uint8Array[] = []
+  for (const e of readdirSync(dirname(path)).sort()) {
+    const f = join(dirname(path), e)
+    if (!statSync(f).isFile()) continue
+    const fd = openSync(f, 'r')
+    const head = Buffer.alloc(8192)
+    const n = readSync(fd, head, 0, 8192, 0)
+    closeSync(fd)
+    if (reader.filesetPart(new Uint8Array(head.subarray(0, n)))) parts.push(new Uint8Array(readFileSync(f)))
+  }
+  const set = reader.readFileset(parts)
+  if (set.refusal) die(`${path}: ${set.refusal}`)
+  provenChip(path, set.rows, set.missing)
+  return set.rows
 }
 
 const idOf = (path: string) => basename(path).replace(/_\d+\.CEL\.probes$/, '')
@@ -288,6 +316,7 @@ function otherChip(): platform.OtherChip | null {
   })
 }
 const chipOf: { role: string; chip: string }[] = []
+const buildOf: { role: string; build: string }[] = []
 
 /**
  * The marker ids the proven chip is recognised by: those of the frequency panel `--panel` names,
@@ -316,6 +345,13 @@ function provenChip(path: string, rows: { probesetId: string; chrom: string; pos
   chipOf.push({ role: basename(path), chip: call.chip })
   const mixed = platform.mixedChips(chipOf)
   if (mixed) die(mixed)
+  // The build of each array of the run, refused as a mixture on the same terms as the chip.
+  const b = ingest.buildVerdict(builds as never).build
+  if (b) {
+    buildOf.push({ role: basename(path), build: b })
+    const twoBuilds = platform.mixedBuilds(buildOf)
+    if (twoBuilds) die(twoBuilds)
+  }
   if (call.profile !== platform.CHIP) { platform.useChip(call.profile); panelCache = undefined }
 }
 

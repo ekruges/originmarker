@@ -73,6 +73,12 @@ const REQUIRED = REQUIRED_COLUMNS
  */
 const ALIASES: Record<string, readonly string[]> = {
   probeset_id: COLUMN_NAMES.probeset_id,
+  // The three required columns resolve through their aliases as well. Without this the alias list
+  // was read for the marker id and the two signals only, so a file spelling its chromosome column
+  // `chromosome` had its header refused with every column present.
+  chr: COLUMN_NAMES.chr,
+  position: COLUMN_NAMES.position,
+  genotype: COLUMN_NAMES.genotype,
   log2r: COLUMN_NAMES.log2r,
   baf: COLUMN_NAMES.baf,
   copy_number: ['copy_number', 'copynumber', 'cn'],
@@ -89,7 +95,7 @@ const DELIMITERS = ['\t', ','] as const
  *
  * It is however a DETECTABLE convention, unlike the nucleotide one. See `verifyCoding`.
  */
-const CODE: Record<string, AB> = {
+export const CODE: Record<string, AB> = {
   // Axiom's "Numeric Call Codes" export.
   '0': 'AA', '1': 'AB', '2': 'BB', '-1': 'NC',
   // AB space, which is what most exports write and what this module works in. Missing until
