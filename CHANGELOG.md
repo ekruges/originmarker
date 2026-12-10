@@ -46,6 +46,27 @@ the scorecard could not be produced at all by the one command the script documen
 a 4 GB old space where the caller has set no `NODE_OPTIONS` of their own, and says so in its header.
 Anyone whose scorecard run died there was hitting the script and not their machine.
 
+**A plink set dropped on the page reads as one sample.** PLINK comes as three files or as two, and
+the page's drop box took one file to be one sample, so a set could only be read from the command
+line. Files sharing a stem with plink extensions are now grouped and handed to the fileset reader
+whole, and the sample carries the set's name. A set that is not whole is refused by naming the file
+it lacks, `sample.fam is missing`, instead of by saying the files are not a fileset. Which file is
+which is still read from the bytes: the names decide only what belongs together and what to call
+what is absent, and a file whose name ends in a plink extension but whose contents are an array
+export is read as that export.
+
+**Marker maps for both profiled chips now ship.** Three of the formats this tool reads carry marker
+identifiers and no position, so without a map every row of them is dropped by name, and neither
+chip's map was in the tree. A UK Biobank Axiom map of 845,487 markers and a HumanCytoSNP-12 v2.1 map
+of 294,602 are built by `tools/build_marker_map.py` from each vendor's published annotation, and
+each map's header records the source, its digest and the command that rebuilds it. No chain file is
+read at any point: the CytoSNP-12 map in use until now had its positions lifted through a UCSC
+chain, which is licensed for non-commercial use only and so cannot be sublicensed under this
+repository's licence. The maps are served as static files and fetched only when a dropped file's own
+format carries no position, so they add nothing to the page's JavaScript; a format that carries its
+own positions is never given one. A real 836,727-marker Affymetrix call matrix dropped on the page
+now places 836,725 of its markers and drops 2 by name, where before it produced no rows at all.
+
 ---
 
 ## 6.35.0 "Lyonization"

@@ -54,6 +54,7 @@ import { receiveHandoff, wantsHandoff } from './handoff'
 import { syngamyLogText } from './logfile'
 import { FeatureHeader, DropZone } from './FeatureHeader'
 import { eachLine } from './fileLines'
+import { asSamples } from './dropped'
 import { RunLog } from './RunLog'
 import { DefectCallout } from './DefectCallout'
 import { plotData, type PlotData } from './plotSeries'
@@ -402,11 +403,18 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
   }, [])
 
   const add = async (files: FileList | File[], roleFor?: (name: string) => Role | undefined) => {
+    // SEVERAL FILES MAY BE ONE SAMPLE, and one file may need a marker map before it holds a row at
+    // all. dropped.asSamples normalises what was dropped into the one shape this page reads, and
+    // names what it would not read, so nothing below has to know that a sample can arrive as a
+    // plink set or as a matrix carrying no positions. See web/src/dropped.ts.
+    const dropped = await asSamples([...files])
+    for (const n of dropped.notes) log('READ', n)
+    for (const r of dropped.refusals) log('WARN', r)
     // Built OUTSIDE the state updater. Populating a local array from inside one and then looping
     // over it reads an array React has not filled yet, and every chip sits on "profiling".
     const seen = new Set(entries.map((e) => e.id))
     const fresh: Entry[] = []
-    for (const f of [...files]) {
+    for (const f of dropped.files) {
       // A file given twice gets a chip of its own, so the run can say it is a copy: see fileScope.sameFiles.
       let id = `${f.name}:${f.size}`
       for (let k = 2; seen.has(id); k += 1) id = `${f.name}:${f.size}:${k}`

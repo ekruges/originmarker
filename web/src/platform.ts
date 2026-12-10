@@ -218,6 +218,10 @@ const AXIOM_FIELDS = {
   PANEL_DROPIN_INTERCEPT: 0.0424,
   MIN_FOUNDERS_CALLED: 100,
   FOUNDER_PANEL_PATH: 'panel/founders-gse186441.tsv.gz',
+  /** The chip's marker map, which is the only thing that can place a row of a format carrying
+   *  marker identifiers and no position. Fetched when such a file is dropped, never bundled: a
+   *  map of this chip is 30 MB of text. Null for a chip no map ships for. See dropped.ts. */
+  MARKER_MAP_PATH: 'chip/axiom-ukb-wcsg-na35-grch37.tsv.gz' as string | null,
   // read by untransmitted.ts
   TRISOMY_BAND_HALF_WIDTH: 0.12,
   F80_UNTRANSMITTED: {
@@ -426,12 +430,13 @@ const CYTOSNP12_FIELDS: ChipProfile = {
     ...b, minHet: STAGE_RUNGS[i], ...(b.stage === 'blastomere' ? { dropout: CYTOSNP12_MEASURED.DEFAULT_DROPOUT } : {}),
   })) as unknown as ChipProfile['STAGE_BOUNDS'],
   NAME: CYTOSNP12_NAME,
+  MARKER_MAP_PATH: 'chip/cytosnp12-v2-1-grch37.tsv.gz',
   // Not counted on this chip: its counts need its marker map, which the tool does not ship, so every
   // file of it says completeness is not checked (fileScope.UNCHECKED).
   CHROM_MARKERS: null,
   NOT_VALIDATED: [
     ...Object.keys(AXIOM_FIELDS).filter((k) => !(k in CYTOSNP12_MEASURED)
-      && !['PANEL_ID_MAP', 'NAME', 'NOT_VALIDATED', 'FOUNDER_PANEL_PATH', 'CHROM_MARKERS'].includes(k)),
+      && !['PANEL_ID_MAP', 'NAME', 'NOT_VALIDATED', 'FOUNDER_PANEL_PATH', 'MARKER_MAP_PATH', 'CHROM_MARKERS'].includes(k)),
     // measured as the highest bulk adult, with no two-genome material to set a ceiling above it
     'MAX_DIPLOID_HET',
   ],
