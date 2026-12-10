@@ -225,6 +225,7 @@ const SPECS: Spec[] = [
   ['partLost.ts', 'REST_MIN_MARKERS', 'Fewest markers a chromosome, or its rest, needs before it is read as lost whole.', undefined, 'markers'],
   // platform.ts
   ['platform.ts', 'KNOWN_SHARE_MIN', 'Share of a file\'s autosomal markers the founder panel must hold for the file to be read as the proven chip.'],
+  ['platform.ts', 'IN_FILE_SHARE', 'Share of a chromosome\'s own markers a file must hold before that chromosome is read; a file reaching it on none is not read at all.'],
   // refine.ts
   ['refine.ts', 'LR_DROP', 'Drop in the likelihood ratio that bounds an edge interval.'],
   ['refine.ts', 'MIN_INTERVAL_MARKERS', 'Narrowest edge interval, in markers.', undefined, 'markers'],
@@ -364,7 +365,8 @@ export const PHYSICS: readonly string[] = [
   'otherParentLoss.ts:EDGE_DROP',
   'sisterGain.ts:WINDOW_BP', 'sisterGain.ts:MIN_REFERENCE_CHROMS', 'sisterGain.ts:MIN_NULL_RUNS',
   'sisterGain.ts:MIN_INTERVAL_WINDOWS', 'sisterGain.ts:MAX_RUN_WINDOWS', 'sisterGain.ts:SISTER_Z',
-  'platform.ts:KNOWN_SHARE_MIN', 'originPosterior.ts:BAND_F_MIN', 'originPosterior.ts:BAND_A_MIN',
+  'platform.ts:KNOWN_SHARE_MIN', 'platform.ts:IN_FILE_SHARE',
+  'originPosterior.ts:BAND_F_MIN', 'originPosterior.ts:BAND_A_MIN',
   'originPosterior.ts:BAND_B_MIN', 'originPosterior.ts:BAND_C_MIN',
   'originPosterior.ts:VETO_MAX_F', 'originPosterior.ts:VETO_DIRECTION_Z',
   'originPosterior.ts:MAX_CLASS_PRIOR', 'dosageOrigin.ts:WINDOW_LO', 'dosageOrigin.ts:WINDOW_HI',

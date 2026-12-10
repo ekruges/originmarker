@@ -25,6 +25,7 @@ const ingest = await import(`${W}ingest.ts`)
 const score = await import(`${W}scoreSample.ts`)
 const defects = await import(`${W}defects.ts`)
 const panelKeys = await import(`${W}answerKeys.ts`)
+const platform = await import(`${W}platform.ts`) as typeof import('../web/src/platform.ts')
 
 // ---------------------------------------------------------------- a synthetic array
 //
@@ -34,10 +35,22 @@ const panelKeys = await import(`${W}answerKeys.ts`)
 // answer has to come from the genome-level zygosity call, inherited by every event.
 
 const CHROMS = Array.from({ length: 22 }, (_, i) => String(i + 1))
-// A chromosome needs 200 informative markers to be reported at all, and on a lost one only the
-// surviving quarter of calls are informative, so the per-chromosome count has to clear that floor
-// AFTER the collapse rather than before it.
-const PER_CHROM = 2400
+/**
+ * Markers per chromosome.
+ *
+ * A chromosome needs 200 informative markers to be reported at all, and on a lost one only the
+ * surviving quarter of calls are informative, so the per-chromosome count has to clear that floor
+ * AFTER the collapse rather than before it. 2,400 did that, and it is no longer the binding floor.
+ *
+ * THE BINDING FLOOR IS NOW HOW MUCH FILE THIS IS. `platform.notEnoughFile` refuses a file holding
+ * under half the markers the chip carries on EVERY one of its chromosomes, because such a file is
+ * read against no chromosome at all and before that gate existed it was scored in silence. At 2,400
+ * each, every chromosome of this fixture sat under that bar and both surfaces refused the whole
+ * thing. Half of the chip's SMALLEST autosome is the cheapest count that clears it, and it is read
+ * off the chip here rather than written as a number, so the fixture cannot drift away from the gate.
+ */
+const PER_CHROM = Math.ceil(platform.IN_FILE_SHARE
+  * Math.min(...CHROMS.map((c) => platform.CHIP.CHROM_MARKERS![c])))
 const LOST = new Set(['13', '19'])
 // Marker ids the shipped founder panel holds, so the command line reads these files as the proven
 // chip (web/src/platform.ts). Both surfaces score them without the panel.
@@ -441,7 +454,9 @@ const cliComparable = (a: ReturnType<typeof cliAnswer>) => ({
   const findParent = await import(`${W}findParent.ts`)
   const answerKeys = await import(`${W}answerKeys.ts`)
   const r = rng(20261116)
-  const N = 5000
+  // Markers per chromosome, the same count and for the same reason as PER_CHROM: a file holding
+  // under half of every chromosome the chip carries is not enough file to read (notEnoughFile).
+  const N = PER_CHROM
   const ids: [string, string, number][] = CHROMS.flatMap((c) => Array.from({ length: N }, (_, i) =>
     [c, `AX-f${c}-${i}`, 100_000 + i * 40_000] as [string, string, number]))
   // Rare alleles across the parent check's range of founder frequencies, on either allele.

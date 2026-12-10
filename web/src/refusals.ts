@@ -33,6 +33,11 @@ export const PHYSICAL_CAUSES = [
   /** Drop-in moved the B allele frequencies, so where they band no longer says how many copies
    *  there are: two haploid pronuclei of GSE148488 read their band as diploid at drop-in of 0.30. */
   'baf-displaced',
+  /** The adult loaded in a parental slot carries a genome this array does not hold, in a cell that
+   *  holds two parental genomes of its own: the file in that slot is not this cell's parent. Kept
+   *  apart from `parent-not-loaded` because a parent WAS supplied, and the census has to be able to
+   *  count a wrong file separately from a missing one. See parentGenome.parentGenomeRefusal. */
+  'parent-genome-absent',
 ] as const
 
 export type PhysicalCause = (typeof PHYSICAL_CAUSES)[number]
@@ -53,6 +58,7 @@ export const CAUSE_SAYS: Record<Exclude<Cause, 'none'>, string> = {
   'parents-uninformative': 'the parents offer too few informative markers here',
   'parent-not-loaded': 'it needs a parent array that was not loaded',
   'baf-displaced': 'drop-in moved the allele fractions',
+  'parent-genome-absent': 'the loaded parent\'s genome is not in this array',
   proxy: 'a gate that stands in for a physical cause',
 }
 

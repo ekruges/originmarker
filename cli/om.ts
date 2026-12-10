@@ -337,7 +337,14 @@ function shippedKnown(): Map<string, number> | null {
 /** Every array read here is refused, with the page's words, unless it is from the proven chip. */
 function provenChip(path: string, rows: { probesetId: string; chrom: string; pos: number }[], missing: readonly string[]): void {
   const known = shippedKnown()
-  if (!known) { process.stderr.write(`${path}: the founder panel is not on disk, so the chip is not checked\n`); return }
+  // NO PANEL, NO READING, as on the page: see platform.PANEL_UNREADABLE for why the file is refused
+  // rather than scored with the chip unchecked. This surface used to write one line to stderr and
+  // read the file anyway. On a real Illumina HumanCytoSNP-12 array with the panel off the path it
+  // printed "stage haploid, 1 chromatid" and "0.0% heterozygous is below the 10.5% a diploid
+  // reaches at any stage, so this carries one genome", and exited 0: a biological claim about a
+  // file from a chip this tool is not proven on, read off a call rate that is itself the artefact
+  // of the wrong chip. The warning went to stderr and the claim went to stdout.
+  if (!known) die(`${path}: ${platform.PANEL_UNREADABLE}`)
   const builds = ingest.emptyBuildSums()
   for (const r of rows) ingest.accumulateBuild(r as never, builds as never)
   const call = platform.recogniseRows(rows, ingest.buildVerdict(builds as never), missing, known, otherChip() ?? undefined)

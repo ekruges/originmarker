@@ -143,7 +143,12 @@ for (const [format, write] of Object.entries(WRITE)) {
   const other = { markers, profile: cytoSnp12(new Map()) }
   const cyto = recogniseRows(rows.filter((x) => x.probesetId.startsWith('rs')), build, [], new Set(), other)
   assert.ok(cyto.proven && cyto.chip === CYTOSNP12_NAME && cyto.profile === other.profile)
-  const axiom = recogniseRows([{ probesetId: 'AX-1', chrom: '5' }], build, [], new Set(['AX-1']), other)
+  // A WHOLE CHROMOSOME, not one row. `recogniseChip` asks whether there is enough file as well as
+  // which chip it is from (platform.notEnoughFile), and one row is not enough of any chip.
+  const axiomRows = Array.from({ length: AXIOM.CHROM_MARKERS!['21'] },
+    (_, i) => ({ probesetId: `AX-${i}`, chrom: '21' }))
+  const axiom = recogniseRows(axiomRows, build, [],
+    new Set(axiomRows.map((r) => r.probesetId)), other)
   assert.ok(axiom.proven && axiom.profile === AXIOM)
   assert.ok(!recogniseRows(rows.filter((x) => x.probesetId.startsWith('rs')), build, [], new Set()).proven, 'with no map the chip is refused')
   // A run mixing two chips is refused with the cause.

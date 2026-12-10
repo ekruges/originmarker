@@ -13,6 +13,10 @@
  * audit/truth/unknown-chip-2026-11-16.txt for the measured shares and why the bar sits where it
  * does. A ratio of the rows present, so an export missing rows reads the same share as a whole one.
  *
+ * THE SHARE THEREFORE CANNOT SAY WHETHER THERE IS ENOUGH FILE, and for a long time nothing did: any
+ * subset of a real export was proven and scored, down to a single row. `notEnoughFile` is the second
+ * question, asked only of a file this chip would otherwise read. See REFUSE-LOUD-2026-12-09-rule.md.
+ *
  * The proven chip's profile (AXIOM below) holds every number of the scoring code that is a fact
  * about the chip; a second chip is proven by a profile of its own.
  */
@@ -546,18 +550,79 @@ export const norm = (c: string): string => c.trim().toLowerCase()
 export const matches = (cell: string, name: string): boolean =>
   cell === name || cell.endsWith(`.${name}`)
 
-export interface ChipTally { markers: number; known: number; mapped?: number }
-export const emptyChipTally = (): ChipTally => ({ markers: 0, known: 0 })
+export interface ChipTally {
+  markers: number; known: number; mapped?: number
+  /** Autosomal markers per chromosome. The panel share says WHICH chip a file is from and cannot
+   *  say whether there is enough of it: the share is taken over the rows present, so one row of a
+   *  real export reads the same share as the whole file. See `notEnoughFile`. */
+  byChrom: Map<string, number>
+}
+export const emptyChipTally = (): ChipTally => ({ markers: 0, known: 0, byChrom: new Map() })
 type Known = ReadonlySet<string> | ReadonlyMap<string, unknown>
+
+const AUTOSOME = /^([1-9]|1\d|2[0-2])$/
 
 /** Autosomes only: the panel holds the founders' autosomal markers, and none on X, Y or MT. */
 export function tallyChip(
   t: ChipTally, id: string, chrom: string, known: Known,
 ): void {
-  if (!/^([1-9]|1\d|2[0-2])$/.test(chrom)) return
+  if (!AUTOSOME.test(chrom)) return
   t.markers += 1
   if (known.has(id)) t.known += 1
+  t.byChrom.set(chrom, (t.byChrom.get(chrom) ?? 0) + 1)
 }
+
+/**
+ * The share of a chromosome's own markers a file must hold before that chromosome is read.
+ *
+ * One share for every chromosome, and the midpoint, as `KNOWN_SHARE_MIN` is: an export holds every
+ * marker of a chromosome it holds and a cut one holds part. It lives here beside `CHROM_MARKERS`,
+ * the counts it is taken against, and `fileScope.ts` reads it from here under its own name.
+ */
+export const IN_FILE_SHARE = 0.5
+
+/**
+ * Why a file read as this chip holds too little of it to be read at all, or null.
+ *
+ * THE HOLE THIS CLOSES. The panel share a file is proven on is taken over the rows PRESENT, and
+ * every autosomal marker of the proven chip is in the panel, so any subset of a real export reads
+ * 1.0000 and is proven, down to a single row. Only a file with NO autosomal row was refused, and
+ * `audit/truth/unknown-chip-2026-11-16.txt` recorded that in advance under "A TRUNCATED AXIOM
+ * EXPORT". Measured afterwards on a real export cut to its first 5,000 rows: proven, then staged
+ * trophectoderm at 24.37% heterozygosity where the same file whole reads 17.73%. The file was read,
+ * and read wrong, with nothing said.
+ *
+ * WHAT IS NOT REFUSED, and it is the larger half. A file cut short is scored on what it holds:
+ * `fileScope.notInFile` names the chromosomes it does not hold and the run leaves them out. That is
+ * the project's standing decision and nothing here touches it. Refused is only the file that holds
+ * enough of NO chromosome, where the scope sentence has nothing left to name and every reading
+ * would rest on no chromosome at all.
+ *
+ * Null where a chip's per-chromosome counts are not carried. `fileScope.UNCHECKED` already says of
+ * such a chip that completeness is not checked on it, and a question that cannot be put is not a
+ * refusal.
+ */
+export function notEnoughFile(
+  t: ChipTally, chrom: Readonly<Record<string, number>> | null,
+): string | null {
+  if (!chrom || t.markers === 0) return null
+  const autosomes = Object.keys(chrom).filter((c) => AUTOSOME.test(c))
+  if (!autosomes.length) return null
+  const share = (c: string) => (t.byChrom.get(c) ?? 0) / chrom[c]
+  if (autosomes.some((c) => share(c) >= IN_FILE_SHARE)) return null
+  const best = autosomes.reduce((a, c) => (share(c) > share(a) ? c : a), autosomes[0])
+  return `it holds ${int(t.markers)} markers on chromosomes 1 to 22, where this chip carries `
+    + `${int(autosomes.reduce((n, c) => n + chrom[c], 0))}, and on no chromosome does it hold the `
+    + `half of that chromosome's own markers a reading needs: its fullest is chromosome ${best}, `
+    + `with ${int(t.byChrom.get(best) ?? 0)} of ${int(chrom[best])}`
+}
+
+/** The sentence for a file that IS from the chip and has too little of it to read. */
+export const notEnoughText = (chip: string, cause: string): string =>
+  `Not scored: this file is from the ${chip} chip, but there is not enough of it to read. `
+  + `${cause[0].toUpperCase()}${cause.slice(1)}. A chromosome is read where the file holds at least `
+  + `half the markers the chip carries on it; a file cut short is otherwise scored on the `
+  + `chromosomes it does hold.`
 
 /** A second chip the run may be read as: its marker map and its profile. */
 export interface OtherChip { markers: MarkerMap; profile: ChipProfile }
@@ -575,10 +640,20 @@ const int = (x: number) => x.toLocaleString('en-US')
  */
 export function recogniseChip(t: ChipTally, build: BuildCall, missing: string[] = [], other?: OtherChip): ChipCall {
   const knownShare = t.markers ? t.known / t.markers : 0
-  if (t.markers > 0 && knownShare >= KNOWN_SHARE_MIN) return { proven: true, chip: PROVEN_CHIP, knownShare, profile: AXIOM }
-  // A chip given with its marker map is read when its map holds the file's markers and they are placed.
-  if (other && t.markers > 0 && (t.mapped ?? 0) / t.markers >= KNOWN_SHARE_MIN && build.build === 'GRCh37') {
-    return { proven: true, chip: other.profile.NAME, knownShare, profile: other.profile }
+  // WHICH CHIP FIRST, THEN WHETHER THERE IS ENOUGH OF IT. The two questions are asked in that order
+  // because a file from another chip is told that, which is the more useful fact, and only a file
+  // this tool would otherwise read is asked the second question at all.
+  const chip = t.markers > 0 && knownShare >= KNOWN_SHARE_MIN
+    ? { chip: PROVEN_CHIP, profile: AXIOM }
+    // A chip given with its marker map is read when its map holds the file's markers and they are placed.
+    : other && t.markers > 0 && (t.mapped ?? 0) / t.markers >= KNOWN_SHARE_MIN && build.build === 'GRCh37'
+      ? { chip: other.profile.NAME, profile: other.profile }
+      : null
+  if (chip) {
+    const short = notEnoughFile(t, chip.profile.CHROM_MARKERS)
+    return short
+      ? { proven: false, knownShare, causes: [short], text: notEnoughText(chip.chip, short) }
+      : { proven: true, ...chip, knownShare }
   }
   const causes = [
     t.markers
