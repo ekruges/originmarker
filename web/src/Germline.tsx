@@ -37,6 +37,7 @@ import { Stage, Summary, Why } from './InferredShell'
 import { int } from './fmt'
 import { FeatureHeader, DropZone } from './FeatureHeader'
 import { eachLine } from './fileLines'
+import { asSamples } from './dropped'
 import { RunLog, type LogLine } from './RunLog'
 import {
   GERMLINE_EXAMPLES, GERMLINE_CITATION, loadProductExample,
@@ -341,7 +342,13 @@ export function GermlinePage() {
     const next = [...products]
     const errs: string[] = []
     setState('reading')
-    for (const f of [...files]) {
+    // SEVERAL FILES MAY BE ONE SAMPLE, and one file may need a marker map before it holds a row at
+    // all: see web/src/dropped.ts. A refusal from there is a refusal of that sample, named, and it
+    // goes to the same place a refused product's does.
+    const dropped = await asSamples([...files])
+    for (const n of dropped.notes) log('READ', n)
+    for (const r of dropped.refusals) { errs.push(r); log('WARN', r) }
+    for (const f of dropped.files) {
       const id = `${f.name}:${f.size}`
       if (next.some((p) => p.id === id)) continue
       setBusyName(`${f.name}  ${mb(f.size)}`)
