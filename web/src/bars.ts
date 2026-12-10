@@ -12,6 +12,7 @@
  * sample. Bare numbers written inside a condition are not named and are out of reach here.
  */
 import * as abnormalities from './abnormalities.ts'
+import * as alleleChannel from './alleleChannel.ts'
 import * as answerKeys from './answerKeys.ts'
 import * as comparison from './comparison.ts'
 import * as dosageOrigin from './dosageOrigin.ts'
@@ -44,7 +45,8 @@ import * as timing from './timing.ts'
 import * as untransmitted from './untransmitted.ts'
 
 const MODULES: Record<string, Record<string, unknown>> = {
-  'abnormalities.ts': abnormalities, 'answerKeys.ts': answerKeys, 'comparison.ts': comparison,
+  'abnormalities.ts': abnormalities, 'alleleChannel.ts': alleleChannel,
+  'answerKeys.ts': answerKeys, 'comparison.ts': comparison,
   'dosageOrigin.ts': dosageOrigin, 'features.ts': features, 'gainOrigin.ts': gainOrigin,
   'informationRatio.ts': informationRatio, 'ingest.ts': ingest, 'intensityNull.ts': intensityNull,
   'motherFromRun.ts': motherFromRun, 'obligateHet.ts': obligateHet, 'oneParentOrigin.ts': oneParentOrigin,
@@ -208,6 +210,8 @@ const SPECS: Spec[] = [
   ['parentage.ts', 'UNIFORM_CV', 'Spread of the per-chromosome absence rate under which the difference is genome-wide.', P],
   ['parentage.ts', 'BAF_EXTREME_FLOOR', 'Share of a chromosome\'s allele fractions at an extreme needed before any verdict on it.'],
   ['parentage.ts', 'MOSAIC_Z', 'Standard deviations from the rest of the genome before a mosaic is reported.', undefined, 'SD'],
+  // alleleChannel.ts
+  ['alleleChannel.ts', 'NO_STRUCTURE_DEVIATION', 'Mean distance of the allele fractions inside the band from the heterozygous centre, at or over which the band holds no structure and the allele channel is not read.'],
   ['parentage.ts', 'CALL_COLLAPSE', 'Share of the genome\'s median call rate under which a chromosome is not there to genotype.'],
   ['parentage.ts', 'LRR_SHIFT', 'Intensity shift that gives a collapsed chromosome its direction where no null can be formed.', undefined, 'log2'],
   ['parentage.ts', 'COPY_SHIFT_FLOOR', 'Smallest intensity shift that can be a whole-chromosome loss, amplified material.', undefined, 'log2'],
@@ -329,6 +333,10 @@ export const NOT_BARS: Readonly<Record<string, string>> = {
   'otherParentLoss.ts:CHI2_MEDIAN': 'a mathematical constant',
   'parentage.ts:OFF_POLE_LO': 'the edge of the window an allele fraction is off the poles in',
   'parentage.ts:OFF_POLE_HI': 'the other edge of that window',
+  'alleleChannel.ts:MID_BAND_LO': 'the edge of the window an allele fraction is read inside; the bar is derived from its width',
+  'alleleChannel.ts:MID_BAND_HI': 'the other edge of that window',
+  'alleleChannel.ts:BULK_DEVIATION_LO': 'a measured level on unamplified DNA, quoted in the sentence and never compared against',
+  'alleleChannel.ts:BULK_DEVIATION_HI': 'the other end of that measured level',
   'otherParentLoss.ts:EDGE_DROP': 'the edge bound of the window scan, applied on this scan\'s scale',
   'refine.ts:REFINE_CALL_FLOOR': 'not read by the scoring: the call rate under which edge refinement was measured to miss the edge, read by the breakpoint audit to choose arrays',
   'refine.ts:SEARCH_RADIUS': 'how far a search looks',
@@ -376,6 +384,9 @@ export const PHYSICS: readonly string[] = [
   'clusterCentres.ts:MIN_SEPARATION',
   'otherParentLoss.ts:EDGE_DROP',
   'siteVerdict.ts:CUT_EDGE_TOLERANCE_BP', 'siteVerdict.ts:DENSITY_WINDOW_BP',
+  'alleleChannel.ts:MID_BAND_LO', 'alleleChannel.ts:MID_BAND_HI',
+  'alleleChannel.ts:NO_STRUCTURE_DEVIATION', 'alleleChannel.ts:BULK_DEVIATION_LO',
+  'alleleChannel.ts:BULK_DEVIATION_HI',
   'sisterGain.ts:WINDOW_BP', 'sisterGain.ts:MIN_REFERENCE_CHROMS', 'sisterGain.ts:MIN_NULL_RUNS',
   'sisterGain.ts:MIN_INTERVAL_WINDOWS', 'sisterGain.ts:MAX_RUN_WINDOWS', 'sisterGain.ts:SISTER_Z',
   'platform.ts:KNOWN_SHARE_MIN', 'platform.ts:IN_FILE_SHARE',

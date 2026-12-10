@@ -18,6 +18,7 @@ export const CLAIM_SAYS: Record<string, string> = {
   aneuploidyParent: 'the parent of a whole-chromosome change',
   mixed: 'a mixed signal on a chromosome',
   alleleGain: 'an extra copy read from the alleles',
+  alleleOrigin: 'which parent an extra or a missing copy came from, read from the alleles',
   segment: 'a segment',
   findings: 'a finding',
   triploidy: 'whether the cell carries three copies of its genome',
@@ -41,6 +42,8 @@ const GATE_SAYS: Record<string, string> = {
   'copy-scan.chaotic-genome': 'the copy-number scan found the genome too disturbed',
   'other-parent.under-span': `under ${OTHER_MIN_SPAN_BP / 1e6} Mb, no second line`,
   'parent-genome.none': 'the file in the parental slot is not this cell\'s parent',
+  'allele-channel.flat': 'the allele fractions inside the band sit as far from 0.5 as a band with '
+    + 'no structure in it does',
 }
 
 const pct = percent
@@ -70,6 +73,10 @@ export const MEASURE_SAYS: Record<string, { label: string; fmt: (v: number) => s
   withoutThatGenome: { label: 'of them reading without that parent\'s genome', fmt: int },
   withThatGenome: { label: 'of them carrying it', fmt: int },
   parentGenomeD: { label: 'the parent check\'s difference, median over the chromosomes read', fmt: num },
+  // The shape of the allele channel (alleleChannel.ts). Not a percentage: it is a distance on the
+  // B-allele-frequency scale, and printing it as one would invite comparison with the band's mass.
+  bandDeviation: { label: 'mean distance of the allele fractions inside the band from 0.5', fmt: num },
+  bandMarkers: { label: 'allele fractions inside the band', fmt: int },
 }
 
 const known = <T>(map: Record<string, T>, key: string, what: string): T => {

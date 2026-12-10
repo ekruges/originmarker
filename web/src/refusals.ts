@@ -38,6 +38,11 @@ export const PHYSICAL_CAUSES = [
    *  apart from `parent-not-loaded` because a parent WAS supplied, and the census has to be able to
    *  count a wrong file separately from a missing one. See parentGenome.parentGenomeRefusal. */
   'parent-genome-absent',
+  /** The B allele frequencies carry no cluster structure, so nothing can be read from where one
+   *  sits. Amplification smears the heterozygous cluster at 0.5 until the readings inside the band
+   *  are spread across it: the manuscript's single cells read a mean 0.176 from 0.5 inside the
+   *  band, where no structure at all reads 0.175 and bulk DNA 0.04 to 0.06. See alleleChannel.ts. */
+  'allele-channel-flat',
 ] as const
 
 export type PhysicalCause = (typeof PHYSICAL_CAUSES)[number]
@@ -59,6 +64,7 @@ export const CAUSE_SAYS: Record<Exclude<Cause, 'none'>, string> = {
   'parent-not-loaded': 'it needs a parent array that was not loaded',
   'baf-displaced': 'drop-in moved the allele fractions',
   'parent-genome-absent': 'the loaded parent\'s genome is not in this array',
+  'allele-channel-flat': 'the allele fractions carry no structure',
   proxy: 'a gate that stands in for a physical cause',
 }
 
@@ -67,6 +73,10 @@ export const CAUSE_SAYS: Record<Exclude<Cause, 'none'>, string> = {
 export type ClaimKind =
   | 'aneuploidy' | 'lostParent' | 'aneuploidyParent' | 'mixed' | 'alleleGain'
   | 'segment' | 'findings' | 'triploidy' | 'complex' | 'relatedness' | 'sample'
+  /** Which parent an extra or a missing copy came from, read from the allele share. Kept apart
+   *  from `aneuploidyParent`, which is the same question answered from the genotype calls: the two
+   *  channels fail for different reasons and the census has to count them apart. */
+  | 'alleleOrigin'
 
 export interface Refusal {
   claim: ClaimKind
