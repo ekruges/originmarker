@@ -177,10 +177,14 @@ export function verdictText(v: SiteVerdict): string {
     case 'below-limit':
       return 'no change was called here, and this array could not have resolved one: it would need '
         + `${v.markersNeeded === null ? 'more informative markers than any window holds' : `${v.markersNeeded} informative markers`}`
-        + `, about ${mb(v.limitBp)} at the marker density here. This is not evidence of absence.`
+        + `${v.limitBp === null ? '' : `, about ${mb(v.limitBp)} at the marker density here`}`
+        + '. This is not evidence of absence.'
     case 'none-detectable':
-      return `no change was called here, and this array could have resolved one down to about `
-        + `${mb(v.limitBp)}. Below that size this site is untested.`
+      return v.limitBp === null
+        ? 'no change was called here, and the size this array could have resolved cannot be '
+          + 'measured at this site, so what a negative covers here is unknown.'
+        : `no change was called here, and this array could have resolved one down to about `
+          + `${mb(v.limitBp)}. Below that size this site is untested.`
     case 'not-readable':
       return `this array was refused, so no question can be put to this site: ${v.reason}`
   }

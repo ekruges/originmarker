@@ -405,6 +405,8 @@ async function scoreWithParent(
   onLog: (tag: string, text: string) => void = () => {},
   /** The OTHER parent's array, when the caller has it. See `--other` on `om origin`. */
   other?: ReturnType<typeof loadParent>,
+  /** A site to report on. See `--site` on `om origin`. */
+  site?: { chrom: string; posBp: number },
 ) {
   const mat = other ? other.pat : null
   const acc = score.emptyCollected(parent.pat as never, mat as never, founderPanel() as never)
@@ -418,7 +420,7 @@ async function scoreWithParent(
   const profile = ingest.finishProfile(idOf(samplePath), byChrom as never, bafSums as never, first)
   const result = await score.scoreSample({
     acc, profile, pat: parent.pat, mat: mat as never, soloRole: role, sibs: [],
-    sampleName: idOf(samplePath), log: onLog, stageOpts: stageOpts(),
+    sampleName: idOf(samplePath), log: onLog, stageOpts: stageOpts(), site,
   })
   return { id: idOf(samplePath), refId: parent.id, otherId: other?.id, profile, result }
 }
@@ -511,8 +513,9 @@ const scoreArray = async (
   refPath: string, samplePath: string, role: 'paternal' | 'maternal',
   onLog?: (tag: string, text: string) => void,
   otherPath?: string,
+  site?: { chrom: string; posBp: number },
 ) => scoreWithParent(parentFor(refPath, role), samplePath, role, onLog,
-  otherPath ? parentFor(otherPath, role === 'paternal' ? 'maternal' : 'paternal') : undefined)
+  otherPath ? parentFor(otherPath, role === 'paternal' ? 'maternal' : 'paternal') : undefined, site)
 
 
 // ------------------------------------------------------------------ commands
@@ -645,6 +648,7 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
     const [refPath, samplePath] = args.positional
     if (!refPath || !samplePath) {
       die('usage: om origin <parent> <sample> [--other <array>] '
+        + '[--site chr:pos] '
         + '[--role paternal|maternal] [--json]')
     }
     const role = (args.flags.get('role') ?? 'paternal') as 'paternal' | 'maternal'
@@ -653,6 +657,17 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
     // The Mendelian channel is right 0.8539 about a loaded parent's OWN copy being absent and
     // 0.2890 about the other parent's, so with one array roughly half of all losses are answered
     // by the unreliable direction. With both, each array is asked only the question it can answer.
+    // A SITE TO REPORT ON, for the question an edited embryo actually poses: is this loss the
+    // one we made here, or somewhere else, or is the array blind at this position. The verdict
+    // comes from scoreSample, so it cannot disagree with the run that produced the segments.
+    const siteArg = args.flags.get('site')
+    const siteParts = siteArg ? siteArg.split(':') : []
+    if (siteArg && (siteParts.length !== 2 || !Number.isFinite(Number(siteParts[1])))) {
+      die('--site must be chr:pos, for example 7:55000000')
+    }
+    const site = siteArg
+      ? { chrom: siteParts[0].replace(/^chr/i, ''), posBp: Number(siteParts[1]) }
+      : undefined
     const otherPath = args.flags.get('other')
     if (otherPath && otherPath === refPath) die('--other must be the OTHER parent, not the same array')
 
@@ -661,7 +676,7 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
     const verbose = args.bools.has('verbose')
     const { id, refId, otherId, result } = await scoreArray(refPath, samplePath, role, (tag, text) => {
       if (verbose && !JSON_OUT) process.stderr.write(`  [${tag}] ${text}\n`)
-    }, otherPath)
+    }, otherPath, site)
 
     const st = result.stage as { stage: string, dropout: number, basis: string } | undefined
     const rows = originRows(result as never, role)
@@ -692,12 +707,17 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
       // prints the same either way, so a reader with only the answer cannot tell which measure
       // produced it. Same reason the alerts above are printed rather than computed and dropped.
       limits: (result as { limits?: string[] }).limits ?? [],
+      siteVerdict: result.siteVerdict,
       events: rows,
     }, () => {
       for (const a of alerts) {
         process.stdout.write(`\n!! ${a.headline}\n   ${a.body}\n`)
       }
       if (alerts.length) process.stdout.write('\n')
+      if (result.siteVerdict) {
+        process.stdout.write(`\n  site ${site!.chrom}:${site!.posBp}\n`)
+        process.stdout.write(`  ${result.siteVerdict}\n`)
+      }
       process.stdout.write(`${id} against ${refId} as the ${role} parent`
         + (otherId
           ? ` and ${otherId} as the ${role === 'paternal' ? 'maternal' : 'paternal'} one\n`

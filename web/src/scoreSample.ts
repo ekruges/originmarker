@@ -27,6 +27,7 @@ import {
   segmentCoords, type MarkerAbsence, GAIN_NOMINATION_QUANTILE,
   type Segment, RECIPROCAL_OVERLAP, MIN_SEGMENT_SPAN_BP, canDetectLoss,
 } from './segments.ts'
+import { siteVerdict as readSite, verdictText } from './siteVerdict.ts'
 import { readLostChromosome, RESTATED_SHARE, type PartLost } from './partLost.ts'
 import { armSegment, readArms, type ArmReading } from './wholeArms.ts'
 import {
@@ -692,6 +693,13 @@ export async function scoreSample(input: {
    *
    * The inference still runs and the disagreement is reported: see declaredStage.ts.
    */
+  /**
+   * A site to report on, as `--site chr:pos` supplies it.
+   *
+   * The verdict is a reading of the segments this run produces plus this chromosome's own absence
+   * null, so it is computed here, where both already exist, rather than re-derived by a caller.
+   */
+  site?: { chrom: string; posBp: number }
   declaredStage?: Stage
 }): Promise<ParentageResult> {
   const { acc, profile, pat, mat, soloRole, sibs, sampleName, log } = input
@@ -1984,6 +1992,44 @@ export async function scoreSample(input: {
     }
   }
   result.segments = segmentsWithheld ? [] : allSegments
+  // ITEM 3.21. What the run can say about one named site.
+  //
+  // THE NULL, THE RATE AND THE MARKERS ALL COME FROM WHERE THE CHROMOSOME-LEVEL BLINDNESS GATE
+  // TAKES THEM, below: the absence tallies of the loaded parents, the rate a true loss reads
+  // measured off those parents' own arrays, and the informative markers the window scan reads.
+  // Any other source would let the limit printed for a site and the gate that decides blindness
+  // quote different numbers for the same question, which is the drift this item exists to close.
+  //
+  // Three things are reported as unanswerable rather than answered: a withheld array, a
+  // chromosome this run did not measure, and a run with one parental array, where the rate a lost
+  // copy reads cannot be measured at all. Substituting a published rate from another cohort would
+  // state a limit this run has no evidence for.
+  if (input.site) {
+    const { chrom, posBp } = input.site
+    const rate = mat
+      ? Math.min(lossSignalRate(pat.gt, mat.gt), lossSignalRate(mat.gt, pat.gt))
+      : null
+    const worst = mat
+      ? Math.max(externalNull(t.byChrom, chrom), externalNull(matAbsenceTally, chrom))
+      : externalNull(t.byChrom, chrom)
+    const ms = absenceByChrom.get(chrom) ?? []
+    result.siteVerdict = verdictText(readSite({
+      chrom,
+      posBp,
+      segments: result.segments,
+      notReadable: segmentsWithheld
+        ? stageCause
+        : !measured.has(chrom)
+          ? `chromosome ${chrom} was not measured in this run, so no question can be put to this site`
+          : rate === null
+            ? 'the rate a lost copy reads cannot be measured from one parental array, so no '
+              + 'detection limit can be stated for this site'
+            : undefined,
+      nullRate: worst,
+      eventRate: rate ?? 0,
+      informativePos: ms.map((mk) => mk.pos),
+    }))
+  }
   // A WINDOW CALLED BY BOTH RUNS NAMES NO PARENT. The two runs read different marker sets, so
   // the same region can clear the threshold in both, and that is not an event: one lost copy
   // takes one parent's alleles with it. Both depleted over one window is either a region missing

@@ -962,6 +962,11 @@ export interface ParentageResult {
   parentScope?: string
   /** Where along a chromosome the parental genome is missing, rather than whether. Populated by
    *  the caller, which is the only place marker positions are in hand; see `segments.ts`. */
+  /**
+   * What the run can say about one named site, as `siteVerdict` reads it. Set only when the
+   * operator names a site: a verdict about no particular place is not a finding.
+   */
+  siteVerdict?: string
   segments: Segment[]
   /** One entry per gain found, whole-chromosome or segmental. Empty when there are no gains,
    *  which is not the same as gains with no origin: those appear here saying so. */

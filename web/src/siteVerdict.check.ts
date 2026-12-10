@@ -114,10 +114,23 @@ const refined = (chrom: string, startBp: number, endBp: number): Segment =>
   const b = (v2 as { limitBp: number | null }).limitBp!
   assert.ok(b > a * 1.8 && b < a * 2.2, `halving density must roughly double the limit: ${a} -> ${b}`)
 
-  // No positions means no megabase claim, and the marker count still stands.
+  // NO POSITIONS MEANS NO MEGABASE CLAIM. This assertion previously required the sentence to
+  // contain 'not measurable here', which was the null limit formatted as though it were a
+  // measurement and then printed inside a claim about megabases: on a real array the sentence came
+  // out as "about not measurable here at the marker density here". The property to hold is that a
+  // limit which could not be computed is never dressed as a size, so the test is the absence of a
+  // size, not the presence of a particular phrase.
   const nod = siteVerdict({ ...base, segments: [] })
   assert.equal((nod as { limitBp: number | null }).limitBp, null)
-  assert.ok(verdictText(nod).includes('not measurable here'))
+  const nodText = verdictText(nod)
+  assert.ok(!nodText.includes('Mb'), `a null limit must claim no size: ${nodText}`)
+  assert.ok(nodText.includes('unknown'), `a null limit must say what is unknown: ${nodText}`)
+  // And the sentence for a below-limit site with no density still reports the marker count it
+  // could not convert, rather than dropping the only number it does have.
+  const blindNoPos = siteVerdict({ ...base, nullRate: 0.028, eventRate: 0.1096, segments: [] })
+  const blindText = verdictText(blindNoPos)
+  assert.ok(!blindText.includes('Mb'), `no density, no size: ${blindText}`)
+  assert.ok(blindText.includes('not evidence of absence'), blindText)
 }
 
 // --- every verdict says something -------------------------------------------------------------

@@ -34,6 +34,7 @@ import * as refine from './refine.ts'
 import * as relatedness from './relatedness.ts'
 import * as scoreSample from './scoreSample.ts'
 import * as segments from './segments.ts'
+import * as siteVerdict from './siteVerdict.ts'
 import * as sexChromosome from './sexChromosome.ts'
 import * as sexing from './sexing.ts'
 import * as siblingOrigin from './siblingOrigin.ts'
@@ -50,7 +51,7 @@ const MODULES: Record<string, Record<string, unknown>> = {
   'oneParentState.ts': oneParentState, 'originPosterior.ts': originPosterior,
   'otherParentLoss.ts': otherParentLoss, 'parentGenome.ts': parentGenome, 'parentage.ts': parentage,
   'partLost.ts': partLost, 'platform.ts': platform, 'refine.ts': refine, 'relatedness.ts': relatedness,
-  'scoreSample.ts': scoreSample, 'segments.ts': segments, 'sexChromosome.ts': sexChromosome,
+  'scoreSample.ts': scoreSample, 'segments.ts': segments, 'siteVerdict.ts': siteVerdict, 'sexChromosome.ts': sexChromosome,
   'sexing.ts': sexing, 'siblingOrigin.ts': siblingOrigin, 'sisterGain.ts': sisterGain, 'stage.ts': stage, 'timing.ts': timing,
   'untransmitted.ts': untransmitted,
 }
@@ -285,10 +286,13 @@ const SPECS: Spec[] = [
   // untransmitted.ts
   ['untransmitted.ts', 'TRISOMY_BAND_HALF_WIDTH', 'Half-width around a trisomy band centre.', P],
   ['untransmitted.ts', 'MIN_MARKERS_MECHANISM', 'Fewest markers before the mechanism of an extra copy is read.', P, 'markers'],
+  // siteVerdict.ts
+  ['siteVerdict.ts', 'CUT_EDGE_TOLERANCE_BP', 'How near a segment edge must fall to a named site before the segment is attributed to it.', undefined, 'bp'],
 ]
 
 /** Named numeric constants of the scoring code that decide nothing on their own, and why. */
 export const NOT_BARS: Readonly<Record<string, string>> = {
+  'siteVerdict.ts:DENSITY_WINDOW_BP': 'the width of the window local marker density is measured over, not a bar on a result',
   'abnormalities.ts:UPD_NO_STRETCH_RATE': 'a published rate printed beside a negative result',
   'abnormalities.ts:CLUSTERED_DROPOUT_DEPLETION': 'a measured artefact level that the copy-neutral depletion bar is set clear of',
   'abnormalities.ts:CLUSTERED_DROPOUT_RATE': 'the share of windows that artefact reaches, a measurement',
@@ -363,6 +367,7 @@ export const SAMPLE_SIZE: readonly string[] = [
 
 export const PHYSICS: readonly string[] = [
   'otherParentLoss.ts:EDGE_DROP',
+  'siteVerdict.ts:CUT_EDGE_TOLERANCE_BP', 'siteVerdict.ts:DENSITY_WINDOW_BP',
   'sisterGain.ts:WINDOW_BP', 'sisterGain.ts:MIN_REFERENCE_CHROMS', 'sisterGain.ts:MIN_NULL_RUNS',
   'sisterGain.ts:MIN_INTERVAL_WINDOWS', 'sisterGain.ts:MAX_RUN_WINDOWS', 'sisterGain.ts:SISTER_Z',
   'platform.ts:KNOWN_SHARE_MIN', 'platform.ts:IN_FILE_SHARE',
