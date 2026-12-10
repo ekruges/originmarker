@@ -1413,17 +1413,89 @@ export function classify(
     originClass = present ? onlyLoaded
       : verdict === 'no_parental_contribution' ? onlyOther : 'unclear'
   } else if (zygosity === 'diploid' && present) {
+    /**
+     * A BOUNDARY BETWEEN TWO HYPOTHESES BELONGS BETWEEN THEM, NOT ON ONE OF THEM.
+     *
+     * This test used to read `nonParentalRate > secondParentExpected`, which calls a sample
+     * biparental only where it comes in ABOVE ITS OWN EXPECTATION under that very hypothesis. A
+     * true biparental conceptus therefore failed about half the time, on nothing but which side of
+     * its mean it landed. secondParentSignal is not the problem and is untouched: h/2 is derived
+     * from allele frequencies with nothing fitted, and it is exactly what a biparental conceptus
+     * produces.
+     *
+     * Measured on GSE93353 P030, a normal pregnancy: the father's autosomal heterozygosity is
+     * 0.178890, so the expectation is 0.089445, and the placenta's observed rate is 0.088965. The
+     * class printed was ANDROGENETIC, decided by 0.54%. At the 18,948 markers where the parents are
+     * opposite homozygotes, where a biparental child must be heterozygous and nothing else, that
+     * placenta is heterozygous at 18,927 of them. The cord reads 18,928 of 18,949.
+     *
+     * No accuracy figure could have caught it. The uniparental material in the validation set is
+     * dissected pronuclei and single cells, whose non-parental rate sits near the genotyping error
+     * rate, nowhere near h/2. A normal biparental BULK conceptus sits exactly on the old boundary,
+     * because that boundary was its mean, and the validation set holds no such material.
+     *
+     * So both hypotheses are stated and the count says which it favours, by binomial
+     * log-likelihood, which has no free constant:
+     *   biparental            a second parent contributes wherever this one is homozygous, h/2
+     *   one parent's genome   no second parent, so only a miscall can do it, CHIP.GENOTYPE_ERROR
+     * The 10:1 factor is the one convention here and it is stated in
+     * web/src/BIPARENTAL-BOUNDARY-2026-12-10-rule.md before any of this was measured.
+     *
+     * WHERE THE GENOTYPE ERROR RATE IS ZERO THE COMPARISON CANNOT BE MADE. A rate of zero assigns
+     * probability zero to any non-parental allele at all, so the ratio is infinite on one
+     * observation and says nothing. That is withheld rather than resolved.
+     */
+    const pOne = CHIP.GENOTYPE_ERROR
+    const n = t.nonParentalDen
+    const k = t.nonParental
+    const logLik = (q: number): number => k * Math.log(q) + (n - k) * Math.log(1 - q)
+    const comparable = Number.isFinite(secondParentExpected) && secondParentExpected > 0
+      && secondParentExpected < 1 && pOne > 0 && pOne < secondParentExpected && n > 0
+    const favoursBiparental = comparable ? logLik(secondParentExpected) - logLik(pOne) : NaN
     if (!Number.isFinite(secondParentExpected)) originClass = 'unclear'
-    else if (nonParentalRate > secondParentExpected) originClass = 'biparental'
-    else {
+    else if (!comparable) {
+      originClass = 'unclear'
+      limits.push(
+        `Carrying ${pct(nonParentalRate)} alleles the parent lacks, against the `
+        + `${pct(secondParentExpected)} a second parent would contribute. Separating a two-parent `
+        + 'genome from a one-parent one needs a rate for the one-parent case too, which is this '
+        + `chip's genotype error rate, and that is ${pOne === 0 ? 'measured as zero on this chip'
+          : 'not usable here'}. A rate of zero makes any single allele the parent lacks infinitely `
+        + 'unlikely under one parent, which decides the class on one marker, so the class is not '
+        + 'reported. Whether this parent contributed at all is unaffected: that is Mendelian.',
+      )
+    } else if (favoursBiparental >= Math.LN10) originClass = 'biparental'
+    else if (favoursBiparental <= -Math.LN10) {
       originClass = onlyLoaded
       notes.push(
         `Diploid but carrying ${pct(nonParentalRate)} alleles the parent lacks, below the `
         + `${pct(secondParentExpected)} a second parent would contribute. Consistent with a `
         + 'parent-only genome that is heterozygous rather than duplicated, meaning '
-        + `${role === 'paternal' ? 'two sperm' : 'two eggs'}. `
-        + 'This axis separates by about 1.6x against thirty-fold for absence, so treat a '
-        + 'near-boundary call as provisional.',
+        + `${role === 'paternal' ? 'two sperm' : 'two eggs'}.`,
+      )
+    } else {
+      originClass = 'unclear'
+      limits.push(
+        `Carrying ${pct(nonParentalRate)} alleles the parent lacks. A second parent would `
+        + `contribute ${pct(secondParentExpected)} and a ${role === 'paternal' ? 'two-sperm'
+          : 'two-egg'} genome ${pct(pOne)}, and this count does not favour either by the ten to one `
+        + 'this measure reports on, so the genome is not separated into two parents or one. '
+        + 'Whether this parent contributed at all is unaffected: that is Mendelian and does not '
+        + 'rest on this rate.',
+      )
+    }
+    // THE MARGIN IS PRINTED WHATEVER THE CLASS. The old hedge went to `notes`, which the CLI's
+    // origin output does not print, so an operator reading `androgenetic` could not learn it was
+    // decided by half a per cent. Bar E4 of the rule file.
+    if (comparable) {
+      limits.push(
+        `How the genome was separated: ${k.toLocaleString("en-US")} of ${n.toLocaleString("en-US")} called autosomal markers carry an `
+        + `allele this parent lacks, a rate of ${pct(nonParentalRate)}. Two parents predict `
+        + `${pct(secondParentExpected)}, half this parent's own ${pct(2 * secondParentExpected)} `
+        + `heterozygosity; one parent predicts this chip's ${pct(pOne)} genotype error rate. The `
+        + `count favours ${favoursBiparental >= 0 ? 'two parents' : 'one'} by `
+        + `${Math.abs(favoursBiparental / Math.LN10).toFixed(1)} orders of magnitude, and ten to `
+        + 'one either way is what this measure reports on.',
       )
     }
   } else if (verdict === 'no_parental_contribution') {

@@ -91,10 +91,16 @@ A known-answer set exists on both sides of this boundary, which is why this is m
   scorecard's 88 lines with identical values. The uniparental material there sits near the error
   rate, so the likelihood ratio should be enormous and the call unchanged. **If the scorecard moves,
   this rule is wrong and is withdrawn.**
-- **E2. Known biparental conceptuses read biparental.** The 109 GSE93353 quads are normal
-  pregnancies: 218 known-biparental arrays, placenta and cord. At least **95%** must read
+- **E2. Known biparental conceptuses read biparental.** The GSE93353 quads are normal
+  pregnancies, so every placenta and cord is a known-biparental array. At least **95%** must read
   biparental and **none** may read uniparental; the rest may read unclear. Under the shipped code
   the expected share is about half, so this bar separates the two rules by a wide margin.
+
+  **Correction, same day, before the measurement ran: I had written "the 109 quads, 218 arrays".**
+  109 is the whole series. Batch 1, the one split into per-sample files, holds 52 fathers, 52
+  mothers, 50 placentas and 52 cords, so **50 complete quads and 102 known-biparental arrays**.
+  Batch 2 holds the rest and is not split yet. The bar is a share, so it is unchanged; only my
+  count of the set was wrong, and the figure in section 1 of the file it came from stands.
 - **E3. Known uniparental material still reads uniparental.** Every GSE148488 pronucleus that reads
   uniparental today still does. A rule that rescues the biparental cases by admitting everything is
   no better than the one it replaces, and this is the bar that says so.
