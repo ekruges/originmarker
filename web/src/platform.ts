@@ -13,6 +13,10 @@
  * audit/truth/unknown-chip-2026-11-16.txt for the measured shares and why the bar sits where it
  * does. A ratio of the rows present, so an export missing rows reads the same share as a whole one.
  *
+ * THE SHARE THEREFORE CANNOT SAY WHETHER THERE IS ENOUGH FILE, and for a long time nothing did: any
+ * subset of a real export was proven and scored, down to a single row. `notEnoughFile` is the second
+ * question, asked only of a file this chip would otherwise read. See REFUSE-LOUD-2026-12-09-rule.md.
+ *
  * The proven chip's profile (AXIOM below) holds every number of the scoring code that is a fact
  * about the chip; a second chip is proven by a profile of its own.
  */

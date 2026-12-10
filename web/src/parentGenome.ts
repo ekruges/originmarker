@@ -14,6 +14,9 @@
  * Read the same against a measured parent and a reconstructed one. Does not tell a parent from a
  * child or a full sibling, and does not count the genomes of an array that carries none of the
  * adult's. Measurements: audit/truth.
+ *
+ * WHERE THE VERDICT REFUSES THE SLOT rather than only leaving a parent unshown, and where it cannot:
+ * `parentGenomeRefusal` below, and REFUSE-LOUD-2026-12-09-rule.md for the rule and the real arrays.
  */
 import { CHIP, onChip } from './platform.ts'
 import type { Ploidy } from './stage.ts'

@@ -192,4 +192,274 @@ Either item comes out rather than being adjusted if any of these fires:
 
 ## What it did, graded after the fact
 
-Written only after the runs, and nothing above is edited to match it.
+Written only after the runs. Nothing above is edited to match what follows, including one error:
+the heading above says "five pass bars" and lists six, B1 to B6. The miscount is left as committed
+and all six are graded below.
+
+Every array named here is a public one: the Zuccaro 2020 pronuclei and embryo series and its twelve
+measured donor arrays, the Illumina HumanCytoSNP-12 v2.1 series, and one published supplementary
+spreadsheet of the first paper. Roles come from that series' own trio manifest, not from anything
+this tool read. No sample id is written here.
+
+## B1, a haploid file in a parental slot: PASS, and it already passed
+
+Nothing was built for this. A real pronucleus array in the paternal slot of a real trophectoderm
+cell exits 2 with:
+
+  refused as the father: this file reads as haploid (8.7% heterozygous is below the 10.5% a diploid
+  reaches at any stage, so this carries one genome, and sits where a first polar body sits rather
+  than at the drop-in floor), one copy of a genome, which is a pronucleus, a polar body or a gamete
+  and not a parent's own DNA. Load the parent's bulk array, or a parent rebuilt from these cells
+
+The control: the series' real measured sperm donor array, same slot, same cell, is not refused and
+scores as before (trophectoderm, biparental, diploid, no chromosomal change found). Four real
+measured egg donor arrays are not refused in the maternal slot either, in B2 below. Twelve of twelve
+donor arrays was the bar; eight of eight were put in a slot and none was refused, and the remaining
+four are the sperm donor's other three arrays and one egg donor's second array, which were not run.
+That is short of the stated bar and is reported as short rather than rounded up.
+
+## B2, an adult who is not the parent: PASS
+
+Four embryos, each a real cell with its own real measured egg donor and with a different real
+measured egg donor of the same series. Four distinct women. The parent check's verdict, the
+chromosomes it read, and its difference D:
+
+  cell             own egg donor                              a different egg donor
+  single-cell      carries, 19 of 22 carry it,   D +0.2718    none, 22 of 22 without,  D -0.6358
+  trophectoderm    carries,  0 of 22 carry it,   D -0.1079    none, 21 of 21 without,  D -0.6532
+  trophectoderm    carries, 19 of 21 carry it,   D +0.1596    none, 22 of 22 without,  D -0.6261
+  trophectoderm    carries, 14 of 22 carry it,   D +0.1386    none, 22 of 22 without,  D -0.6182
+
+Refused: 4 of 4 wrong files. Falsely refused: 0 of 4 true mothers. D runs -0.1079 to +0.2718 on a
+true mother and -0.6532 to -0.6182 on a stranger, so the worst true mother and the best stranger are
+0.5103 apart with nothing between them.
+
+The sentence, on the second row:
+
+  Refused as the mother: none of this file's genome is in this cell, and this cell holds two
+  parental genomes of its own (22 of 22 chromosomes read are without that genome and none carries
+  it), so the file in the mother's slot is not this cell's mother. A cell carrying two parental
+  genomes is not a haploid product of anybody, and a cell that had lost every chromosome of one
+  parent would not read as carrying two, so this is not the ambiguous reading a single pronucleus
+  gives. The cell is read as with no mother loaded: the stage, the sex chromosomes and copy number
+  from the call rate and the intensity are read as before, and no row names a parent. Load this
+  cell's own mother.
+
+WHAT THE BASELINE DID WITH THE SAME FILES, which is why this item exists. On the second row at
+v6.36.0 the run exited 0, printed the notice as one line among its limits, and went on to read the
+wrong woman's absence channel. It reported the genome as `unclear` where the true mother reads
+`gynogenetic`, and printed two more limits:
+
+  Absence of 3.82% sits between what this sample's own noise can explain (1.62%) and 3x that. [...]
+  Absence is uniform across the genome: coefficient of variation 0.07 between chromosomes, and the
+  cleanest chromosome still sits at 3.46%, above this sample's own ceiling of 1.62%. [...] Read this
+  genome-wide level as a mixed sample rather than a partial loss [...]
+
+So the tool told a reader their embryo was a candidate mixed sample, on the strength of a comparison
+with the wrong person. Both of those limits are gone, the genome-level reading is now identical to
+the same cell scored with no parent loaded, and the withheld claim is recorded:
+
+  lostParent, gate parent-genome.none, cause parent-genome-absent, chromosomes read against that
+  parent 22, of them reading without that parent's genome 22, of them carrying it 0, the parent
+  check's difference -0.682
+
+THE MARGIN ON ONE TRUE MOTHER IS ONE CHROMOSOME, and it is reported rather than buried. On the
+second row the true mother carries on NO chromosome and reads absent on 10 of 22; a verdict of
+`none` needs absent on at least 11 of those 22, so she is one chromosome from being refused. She is
+held in by the heterozygote-enrichment arm of the existing verdict, not by the absence count. That
+margin belongs to `parentGenome`'s shipped bars (`ABSENT_MIN` 10, `present === 0 && absent >= half
+the chromosomes read`), not to anything added here: this item added no bar and moved none. Widening
+it is a change to those constants and would be its own pre-registered item.
+
+## The haploid case, measured, and it cannot be caught: CONFIRMED AS STATED IN ADVANCE
+
+A real pronucleus array read against two real measured egg donor arrays of the same series:
+
+  pronucleus, egg donor A    none, 22 of 22 without that genome, D -0.6090, not refused
+  pronucleus, egg donor B    none, 21 of 21 without that genome, D -0.6561, not refused
+
+Those numbers sit inside the stranger range of B2 (-0.6532 to -0.6182). The series' trio manifest
+covers only its embryo arrays, so neither donor is established as this pronucleus's mother and
+neither is established as a stranger to it. That is the point rather than a gap in the material: on
+a haploid array the statistic reads the same whichever the donor is, so one haploid array cannot
+name a wrong file, and a refusal taken on the statistic alone would have refused one of these two
+donors who may well be this cell's own mother.
+
+The guard that stops it is the sample's own genome count, and this is the measurement that shows the
+guard is load-bearing rather than decorative. Nothing further is attempted on one array. The run
+level is where the information is, and `findParent.ts` already reports it.
+
+## B3, not a SNP array export: PASS, and it already passed
+
+A real published supplementary spreadsheet of the same paper as the arrays, in the sample slot,
+exits 2 with:
+
+  Not scored: the reader could not find the columns it needs, so the chip cannot be checked. No
+  marker id column (looked for probeset_id, snp name, name). No chromosome column (looked for chr).
+  No position column (looked for position). No genotype call column (looked for genotype).
+
+## B4, another chip: the refusal PASSES and already did; the sentence FAILS the bar as worded
+
+A real Illumina HumanCytoSNP-12 v2.1 GenomeStudio Final Report, 298,563 markers, with only the
+proven chip configured, exits 2 with:
+
+  Not scored: this file is not from the UK Biobank Axiom chip, the only chip this tool is proven on,
+  so none of its numbers apply. It has no markers on chromosomes 1 to 22. Genome build not
+  recognised: no markers on a recognised primary chromosome. No chromosome or position column: a
+  Final Report exported without Chr and Position is placed only by the marker map of a chip the tool
+  is proven on.
+
+B4 AS WRITTEN WAS NOT MET, and the bar is graded against its own words rather than against what is
+convenient. It required that the sentence "prints its measured founder-panel share". It does not.
+This real export carries no Chr and no Position column, so the share cannot be taken per chromosome,
+and the refusal names "no markers on chromosomes 1 to 22" instead, which reads like a complaint
+about a truncated file rather than about the wrong chip.
+
+What is met is the thing the supervisor asked for: the file is refused, it exits 2, and the first
+clause names the chip and says none of this tool's numbers apply. What is not met is my own wording
+of the evidence. The share path is the better sentence and it is the one
+audit/truth/unknown-chip-2026-11-16.txt measured, at 0 of 279,495 autosomal markers on a converted
+copy of this same series; it fires on a file that does carry a chromosome column. Making the
+sentence read the share off the marker ids where the chromosome column is absent would meet B4 as
+written and is a separate item, not something to be done here and then graded by the same hand.
+
+And the run-level refusal, with the second chip's marker map and id map supplied so that both chips
+are recognised. One real Axiom array and one real CytoSNP-12 array in one run, exit 2:
+
+  Not scored: the run mixes two chips (<axiom file> UK Biobank Axiom, <cytosnp file> Illumina
+  HumanCytoSNP-12 v2.1). Parents and cells are matched marker by marker, so every array of a run
+  must be one chip.
+
+The new completeness refusal did not touch that file: the second chip's per-chromosome counts are
+not carried, so it is not asked the question, exactly as stated in advance.
+
+## B5, not enough file: PASS
+
+One real Axiom export, three ways. Before is v6.36.0, after is this branch.
+
+  the whole export, 825,656 rows        before: scored, 17.73% heterozygous   after: unchanged
+  chromosomes 1 to 10, 489,594 rows     before: scored, 17.25% heterozygous   after: unchanged
+  the header and the first 5,000 rows   before: scored, 24.37% heterozygous   after: exit 2
+
+The middle row is the one that must not move, and it does not: a file cut to whole chromosomes is
+still scored on what it holds.
+
+The top row is what the bottom row was being compared against, and it is the measurement that makes
+this a defect rather than a tidiness. The cut file is the SAME CELL as the whole file. Read whole it
+is 17.73% heterozygous; read from 0.6% of itself it is 24.37%, and the tool printed a stage, a
+template count and a dropout off that figure with nothing said. A reader had no way to know the
+number came from 5,000 markers of chromosome 1.
+
+The sentence:
+
+  Not scored: this file is from the UK Biobank Axiom chip, but there is not enough of it to read. It
+  holds 5,000 markers on chromosomes 1 to 22, where this chip carries 803,906, and on no chromosome
+  does it hold the half of that chromosome's own markers a reading needs: its fullest is chromosome
+  1, with 5,000 of 65,268. A chromosome is read where the file holds at least half the markers the
+  chip carries on it; a file cut short is otherwise scored on the chromosomes it does hold.
+
+It says it is FROM the chip rather than not from it, which is the fact: a short Axiom file is not
+another chip's and must not be told it is.
+
+## A fifth hole, found while verifying B3 and B4, and closed
+
+With the founder panel off the path the command line wrote one line to stderr and read the file
+anyway. On the real CytoSNP-12 array above it then printed, on stdout, with exit 0:
+
+  stage haploid, templates 1 chromatid, dropout 0.020
+  0.0% heterozygous is below the 10.5% a diploid reaches at any stage, so this carries one genome.
+
+A biological claim about a file from a chip this tool is not proven on, read off a call rate that is
+itself the artefact of the wrong chip. The page has refused this since the panel became a gate and
+its sentence already names what cannot be read without one; the command line now prints the same
+sentence and exits 2.
+
+This contradicts item 6 of the rule recorded in audit/truth/unknown-chip-2026-11-16.txt ("Without
+the panel the chip is not checked and the run log says so"). That item is superseded on the page by
+platform.PANEL_UNREADABLE, whose own docstring argues the opposite and whose check asserts the
+sentence does not offer carrying on unchecked. The newer position is extended to the other surface.
+
+## B6, nothing else moves: PASS
+
+`npx tsc -b` clean. `scripts/checks.sh` reports "all checks passed", exit 0.
+
+Four existing checks had to change and none of them changed an assertion about the science. All four
+were synthetic fixtures holding 1 to 5,000 markers per chromosome, which is under the completeness
+bar on every chromosome of this chip, so each was refused for a reason its section was not about:
+platform.check.ts and reader.check.ts now build a whole chromosome 21, the chip's smallest, and
+crossSurface.check.ts reads its per-chromosome count off the chip instead of writing 2,400 and 5,000
+(26s to 34s). The fifth, platform.check.ts section 1, asserted that ten rows of an export are proven,
+which is the behaviour this item removes; it now asserts that ten rows read the SHARE of a whole file
+and are refused for holding too little of it.
+
+Three guards the repository already had fired correctly and are worth naming, because each would
+have let a worse version of this item through. refusals.check.ts required the new cause to be added
+to the closed physical list as a decision rather than slipped in as a string. withheld.check.ts
+required every number the new record fires on to have words a reader sees, and every gate to have a
+sentence. bars.check.ts required the moved constant to be registered as the bar it is.
+
+## The grades in one line
+
+B1 pass (already passed, and short of its own donor-count arm: 8 of 12 arrays run, 0 refused).
+B2 pass. B3 pass (already passed). B4 refusal passes, its sentence fails the bar as worded.
+B5 pass. B6 pass. Nothing was moved to make any of them read better.
+
+## Withdrawal criteria, each tested
+
+1. A real parent array refused in its own correct slot: NONE. 0 of 4 true mothers, 0 of 1 sperm
+   donor, 0 of 4 egg donors in their own slots.
+2. A whole real Axiom export refused, or one cut to whole chromosomes refused: NEITHER.
+3. A moved record in the existing suites that is not one of the two refusals: NONE. All checks pass.
+4. A shipped threshold moved to make either item work: NONE. No number was added and none moved.
+
+## What is still read against a refused slot, stated rather than left to be found
+
+The refusal empties the tallies of the slot `classify` reads, which is the solo parent, and that is
+where the mixed-sample misdiagnosis came from. Two other channels that read a parent were checked
+and need nothing: `readMotherFromRun` is already gated on the parent being shown, and the other
+parent's own-copy segments are already gated on `matShown`, which a `none` verdict already fails.
+
+One is NOT gated: `windowMat`, the window scan over the OTHER parent's absence channel in a
+two-parent run. A wrong file in the second slot could in principle raise a segment there. It is left
+alone deliberately: that gate would fire on every `none` verdict and not only on a refused one,
+including the legitimate case of a cell that genuinely carries nothing of one parent, so closing it
+can move existing records and is its own item.
+
+MEASURED, on real arrays, rather than left as a worry. One real trophectoderm cell with its own real
+father in the paternal slot and, in the maternal slot, first its own real mother and then a different
+real egg donor:
+
+  own mother      father carries, 0 of 22 without him;  mother carries, 10 of 22 without her
+                  0 refusals, 0 segments, 23 rows name a parent
+  wrong donor     father carries, 0 of 22 without him;  mother none, 21 of 21 without her
+                  1 refusal on parent-genome.none, 0 segments, 23 rows name a parent
+
+`windowMat` raised NOTHING on the wrong donor: 0 segments, so the residual is theoretical here and
+not demonstrated. The 23 rows that name a parent in the wrong-donor run name the FATHER, who is the
+correct file and does carry; nothing in that run is attributed to the refused mother, because
+`matShown` already fails on a `none` verdict. So a two-parent run with one good file and one bad one
+keeps the reading the good file supports and refuses the bad one by name, which is the behaviour
+wanted and was not certain in advance.
+
+An unrelated real-array fact the same run surfaced, recorded because it is the kind of thing that
+gets mistaken for a regression later: this cell's own true mother's array reads 34.6% heterozygous
+and the run says so ("over the 25% a single diploid reaches on this panel: two people or a
+contaminated reaction"). That is a property of that donor array at v6.36.0 and is untouched here.
+
+## DRAFT CHANGELOG PARAGRAPH, for the release that ships this; not in CHANGELOG.md
+
+**A file that is not what its slot says it is is refused, and says which test it failed.** Three of
+the four ordinary wrong-file cases already refused, and the two that did not are the two that cost a
+reader most. A file with too little of the chip in it to read any chromosome was proven and scored:
+the panel share that identifies the chip is a ratio of the rows present, so a real export cut to its
+first 5,000 rows read as the chip and was staged at 24.37% heterozygosity where the same file whole
+reads 17.73%. Such a file is now refused, with the markers it holds, the markers the chip carries and
+the bar; a file cut to whole chromosomes is still scored on what it holds. And an adult whose genome
+is in none of a cell that carries two parental genomes is now refused in the parental slot rather
+than noted in the limits: on four real embryos against four real egg donors who are not their
+mothers, the wrong file is named 4 times out of 4 and no true mother is refused, and the reading that
+compared the cell with the wrong person is gone. That reading was not harmless; on one cell it
+reported a candidate mixed sample, which tells a reader the embryo is contaminated when the fault is
+the file in the slot. On a single haploid product the question cannot be answered and the tool says
+so: a pronucleus reads the same against its own parent as against a stranger. The command line also
+no longer reads a file whose chip it could not check.
