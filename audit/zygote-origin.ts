@@ -37,10 +37,33 @@ import { join } from 'node:path'
 const W = new URL('../web/src/', import.meta.url).pathname
 const ingest = await import(`${W}ingest.ts`)
 const score = await import(`${W}scoreSample.ts`)
+const answerKeys = await import(`${W}answerKeys.ts`)
+const platform = await import(`${W}platform.ts`)
+
+/**
+ * THE PANEL THE PRODUCT LOADS, because a harness that measures the foundational call has to
+ * measure the configuration the foundational call runs in. cli/om.ts reads this file off web/public
+ * by default and the browser fetches the same one. Scoring without a panel is a real mode,
+ * `--no-panel`, kept for what the tool did before panels existed; it is not the default, and every
+ * figure this file printed before this was measured in it.
+ */
+const PANEL_PATH = join(new URL('../web/public/', import.meta.url).pathname,
+  platform.CHIP.FOUNDER_PANEL_PATH)
+const PANEL = existsSync(PANEL_PATH)
+  ? answerKeys.panelThrough(
+    answerKeys.parsePanel((PANEL_PATH.endsWith('.gz')
+      ? gunzipSync(readFileSync(PANEL_PATH)) : readFileSync(PANEL_PATH)).toString('utf8')),
+    platform.CHIP.PANEL_ID_MAP)
+  : null
 
 const DIR = process.env.OM_TRIOS
 if (!DIR || !existsSync(DIR)) {
   console.log('zygote-origin: OM_TRIOS is not set to a readable directory. NOT RUN.')
+  process.exit(0)
+}
+if (!PANEL) {
+  console.log(`zygote-origin: no founder panel at ${PANEL_PATH}, so this would measure a `
+    + 'configuration the product does not run. NOT RUN.')
   process.exit(0)
 }
 
@@ -174,7 +197,7 @@ for (const p of pronuclei) {
     ['own', res.id, ownRole], ['other', otherId, otherRole],
   ] as [string, string, 'paternal' | 'maternal'][]) {
     const pat = parentOf(pid)
-    const acc = score.emptyCollected(pat as never, null)
+    const acc = score.emptyCollected(pat as never, null, PANEL as never)
     const byChrom = new Map(); const bafSums = ingest.emptyBafSums(); let first = ''
     for (const r of rowsFromText(textOf(p.gsm))()) {
       if (!first) first = r.probesetId
