@@ -239,6 +239,204 @@ incomplete set's refusal naming the missing file by name is read there, not only
 
 ## What it did, graded after the fact
 
-Written after the bars above were committed. This section records results and does not edit a bar.
+Written after the bars above were committed, which is commit 8943fa5. Not one bar above is edited
+here. TWO BARS FAILED, M5 in part and M6 outright, and both failures are recorded as failures.
 
-(to be filled in by the measurement)
+### The two maps, as built
+
+Both by `tools/build_marker_map.py`, which is committed beside them, from the sources their own
+headers name.
+
+    UK Biobank Axiom          Illumina HumanCytoSNP-12 v2.1
+    source   GPL28377's published annotation,  the vendor's v2.1 locus manifest,
+             Axiom_UKB_WCSG.na35               HumanCytoSNP-12v2-1_L
+    bytes    185,452,563                       125,420,079
+    sha256   49ee07c8...76720d8                1783cacc...5d0c5f6b
+    markers  845,487                           294,602
+    placed   845,485                           294,602
+    unplaced 2                                 0
+    text     29,839,614 bytes                  9,853,327 bytes
+    gzipped  7,540,955 bytes                   2,863,462 bytes
+
+The CytoSNP manifest states its own `Loci Count` as 294,602 and the map holds 294,602, which is the
+source agreeing with the count written from it.
+
+### M1 provenance. MET
+
+Each map's header carries the source and its URL, the source's byte length and sha256, the columns
+read, the source's own build declarations quoted, the counts written, placed, unplaced and
+disagreeing, the date, and the command that rebuilds it.
+
+### M2 no chain file. MET, and it replaced the map that did read one
+
+Neither source is a chain file and neither map's positions were lifted. The CytoSNP-12 map the
+project had been running with is not shipped: its own header says its places were lifted through
+the UCSC hg18ToHg19 chain, which is the licence problem A2 describes. The shipped one is built from
+the vendor manifest's own GRCh37 columns.
+
+### M3 the build, from illegal placements. MET for both
+
+                     markers tested   illegal GRCh37   illegal GRCh38
+    Axiom            845,131          0 (0.0000%)      6,395 (0.7567%)
+    CytoSNP-12       293,874          0 (0.0000%)      1,690 (0.5751%)
+
+The bar was GRCh37 illegal at most 0.1%, and GRCh38 illegal at least ten times that or at least
+1,000 where it is zero. Both maps are GRCh37 by a margin of thousands of markers.
+
+### M4 the places agree with an independent source. MET
+
+A real per-sample Axiom export of 825,656 markers, GSM5651087 of GSE186407, streamed through
+`reader.lineReader(map)`:
+
+    digest with no map     fe1cc63cd6e99bd1a0d08a64131b00ba5e319bc684556eb680e68626ed604b25
+    digest with the map    fe1cc63cd6e99bd1a0d08a64131b00ba5e319bc684556eb680e68626ed604b25
+    rows dropped under PLACE_DIFFERS   0 of 825,656
+
+Every marker the export carries, the map places exactly where the export itself places it, on a
+file the annotation had no part in producing. The same test on the 17 shipped example arrays, which
+come from four GEO series: every one of the 17 digests identical with the map and without it. That
+is also bar 1 of FMT-UNIVERSAL-rule.md, which this item had to leave standing.
+
+### M5 a real position-less export is placed. The intensity matrix MET. The calls matrix MET on every clause but one, which FAILED
+
+The Affymetrix calls matrix, GSE186441's real 185-sample genotype call matrix, through the shipped
+Axiom map:
+
+    format            matrix of genotype calls, one column per sample
+    refusal           185 samples, so the file is refused until one is chosen
+    rows placed       836,725
+    dropped by name   2, no GRCh37 position in the chip's marker map
+    accounted for     836,725 + 2 = 836,727, which is the file's 836,728 lines less its header
+    chromosomes       25, all of 1 to 22, X, Y and MT
+    unreadable        0
+    log ratio         absent on every row, and the column named missing
+    allele fraction   absent on every row, and the column named missing
+    build             GRCh37, 0 illegal placements of 836,371 against 6,341 under GRCh38
+
+FAILED: the bar required the placed row count to fall in the chip's delivered band of 820,000 to
+826,500, and 836,725 is above it. THE BAR IS NOT MOVED. What it caught is worth stating, because it
+is a fault in the bar rather than in the map: that band was measured on PER-SAMPLE Axiom exports,
+which deliver 825,656 markers, and this is a call matrix, which carries 836,727. A map built from
+one per-sample export, which is what the conversion layer's own measurement used, places 825,656 of
+them and drops the other 11,071 by name; a map built from the chip's whole published annotation
+places them. So the bar rejects the more complete of the two answers, because it applied an export's
+band to a matrix. It is recorded as failed and the band is left where it was.
+
+The Illumina raw intensity matrix, GSE39332's real 506-sample intensity file, through the shipped
+CytoSNP-12 map:
+
+    format            per-sample raw intensity table
+    refusal           506 samples, so the file is refused until one is chosen
+    rows placed       294,602, which is all 294,602 of the manifest's loci
+    dropped by name   2,879 of the file's 297,481 markers are not in the manifest
+    chromosomes       25
+    raw A, raw B      finite on every one of the 294,602 rows
+    genotype          no-call on every row, and not unreadable
+    log ratio         absent on every row, and the column named missing
+    allele fraction   absent on every row, and the column named missing
+    build             GRCh37, 0 illegal placements of 293,874 against 1,690 under GRCh38
+
+Bars were at least 250,000 loci placed and at least 20 chromosomes. MET. The 2,879 dropped is the
+same count the conversion layer's own measurement reported from a map built separately, which is
+two routes to the manifest agreeing on which of the file's markers it does not hold.
+
+### M6 the bundle. FAILED on both clauses
+
+    JavaScript emitted at integrate-637      1,518,410 bytes   (gzip 495.62 kB)
+    JavaScript emitted after this item       1,528,728 bytes   (gzip 499.53 kB)
+    growth                                   +10,318 bytes, +0.68%   (gzip +3.91 kB)
+
+The bar was growth under 5 kB. It is 10,318 bytes, so the bar is NOT MET. Measured with the two call
+sites added and `dropped.ts` left unimported, which tree-shakes it out whole, the build emits
+1,518,773 bytes: 363 bytes are the call sites and the other 9,955 are that module, nearly all of it
+the refusal and run-log strings. Nothing was cut to get under the bar, because shortening a refusal
+to pass a size bar is exactly the tuning this project does not do.
+
+The second clause, no chunk over 500 kB, was already failed before this item: the build emits ONE
+chunk of 1,518 kB and Vite already warns on it at integrate-637. The clause should not have been
+written as a bar for an item that neither causes nor fixes it.
+
+WHAT THE BAR WAS WRITTEN TO TEST IS ESTABLISHED ANYWAY, and it is the part that mattered: the two
+maps are 1,140,089 markers, 39.7 MB of text and 10,404,417 bytes gzipped, and they contribute ZERO
+bytes to any JavaScript chunk. A search of the built JavaScript for a marker identifier of either
+map finds none. Both are served from `dist/chip/` as static files, fetched only when a dropped file's own
+format carries no position, which is the same way the 5.4 MB founder panel has always been loaded.
+
+### M7 an absence stays an absence. MET
+
+The two markers the Axiom annotation leaves unplaced are in the map as unplaced, and the real calls
+matrix drops them under `reader.NOT_PLACED`, by name, in the run log. Nothing was placed at a guess.
+
+### F1 to F5, the drop box. MET
+
+Held by `web/src/dropped.check.ts`, which runs in `scripts/checks.sh`:
+
+- F1: a complete binary trio becomes ONE sample, named `cohort.bed+bim+fam`.
+- F2: every one of the six incomplete shapes names the absent file by stem and extension, and the
+  refusal also says what a whole set is.
+- F3: a file named `x.bim` holding an Axiom export header is not grouped, is not converted, and is
+  passed through as the same `File` object with its format read as `axiom`.
+- F4: the rows the page reads back equal `readFileset`'s rows, field for field, on a digest over
+  every field but the two part B4 names. ONE THING B4 DID NOT SAY AND SHOULD HAVE: an absent field
+  and a null field are one absence, and the digest treats them as one. A plink row spells "no raw
+  intensity" as `x: null` and a converted table spells it as no column at all, which reads back as
+  `x` undefined. Both say the source carried no raw intensity, which is what downstream reads. A
+  null is never treated as equal to a number.
+- F5: a set holding three samples is refused with `reader.manySamples`'s own words, and nothing is
+  read from it.
+
+### F6 seen in the browser. MET
+
+Run in the headless rig in container 258, against the BUILT page served over HTTP, not against a
+development server and not against the code. Three drops, each in its own browser context.
+
+An incomplete set, `cohort.bed` and `cohort.bim`, is one line and no chip:
+
+    [WARN] Not scored: cohort.fam is missing. A plink binary set is cohort.bed, cohort.bim and
+           cohort.fam, and a set is read whole or not at all.
+
+The whole set, built from the real GSM5651087 export so the calls are a real array's, is one chip:
+
+    [READ]  cohort.bed+bim+fam: plink binary genotypes, 3 files read as one sample, 825,656 markers
+    [PARSE] 825,656 markers, 24 chromosomes
+    [CALL]  call rate over all markers 80.6%, het 15.3%, BAF spread at het calls n/a, GRCh37
+
+One card, named `cohort.bed+bim+fam`, reading 825,656 markers, 81%, female. The export those files
+were made from has 160,185 no-calls of 825,656, which is a call rate of 80.60%, and 101,838
+heterozygotes among 665,471 called, which is 15.30%. So the set read on the page to the same calls
+as the export it was built from, at full scale, through the round trip.
+
+A real position-less file, one sample cut out of GSE186441's call matrix, is placed by the map the
+page fetched itself:
+
+    [READ]  one-sample-calls.txt: matrix of genotype calls, one column per sample, placed through
+            the UK Biobank Axiom marker map: 836,725 markers placed; 2 dropped by name: no GRCh37
+            position in the chip's marker map
+    [PARSE] 836,725 markers, 25 chromosomes
+    [CALL]  call rate over all markers 99.6%, het 16.4%, BAF spread at het calls n/a, GRCh37
+
+Before this item the same file dropped on the same page produced no rows at all.
+
+### What is still not covered, and why
+
+1. THE PAGE GIVES A MAP ONLY TO THE THREE POSITION-LESS FORMATS. Part A4: a format that places
+   itself can only lose rows to a map, never gain them, and bar 1 of FMT-UNIVERSAL-rule.md forbids
+   that. M4 shows this particular map would not have moved a row on the files measured, which is
+   evidence and not a licence: a user's export on another annotation release is the case M4 cannot
+   see, and withholding the map there costs nothing.
+2. THE CYTOSNP-12 MAP SHIPS BUT THE PAGE CANNOT REACH IT. The page never selects that chip's
+   profile, which needs a panel identifier map given per run, so the map is reachable from the
+   command line only. Shipping it still removes the chain file from the route and completes the
+   pair; putting that chip on the page is a separate item.
+3. NO MAP FOR ANY OTHER CHIP, and in particular none for the whole-genome array the summary matrix
+   comes from. That file was placed in the conversion layer's own measurement by the platform's
+   published table, which is a third source and a third map, and nothing here builds it.
+4. NO GRCh38 MAP. R4 of FMT-UNIVERSAL-rule.md stands: a file on another assembly is placed by a map
+   of that assembly or refused, never lifted.
+5. A PLINK SET IS HELD WHOLE IN MEMORY. `reader.readFileset` reads the binary genotype file by
+   offset and cannot take a stream, so the page holds every byte of the set and then every row of
+   it. 825,656 markers is comfortable in the rig; a set of several million would need the
+   conversion to stream, which is a change to `plink.ts` and not to this module.
+6. A CONVERTED SAMPLE READS BACK AS THE WIDE TABLE. The `[PARSE] header resolved` line therefore
+   names that shape rather than the format the person dropped, and the `[READ]` line above it names
+   what was really dropped. The record is complete across the two lines and confusing in one.
