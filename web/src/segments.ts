@@ -185,15 +185,28 @@ export let SEGMENT_GAIN_SHIFT = SEGMENT_LRR_SHIFT * GAIN_SHIFT_FRACTION
  * 0.1145. They are not missed for want of markers, of which they have six times the minimum. They
  * are missed because the bar rose past what the event can clear.
  */
+/**
+ * The per-marker information an absence rate of `eventRate` carries against a null of `nullRate`,
+ * in nats. Null when the pair cannot describe an event at all.
+ *
+ * Exported because the detection limit printed per site (siteVerdict.ts) is this same test read
+ * backwards for the marker count. Two copies of this formula would be two places for the gate and
+ * the limit it reports to drift apart.
+ */
+export const segmentKl = (nullRate: number, eventRate: number): number | null => {
+  if (!(nullRate > 0) || !(eventRate > nullRate) || eventRate >= 1) return null
+  return eventRate * Math.log(eventRate / nullRate)
+    + (1 - eventRate) * Math.log((1 - eventRate) / (1 - nullRate))
+}
+
 export const canDetectLoss = (
   nullRate: number,
   eventRate: number,
   markers = MIN_SEGMENT_MARKERS,
   threshold = SEGMENT_LRT,
 ): boolean => {
-  if (!(nullRate > 0) || !(eventRate > nullRate) || eventRate >= 1) return false
-  const kl = eventRate * Math.log(eventRate / nullRate)
-    + (1 - eventRate) * Math.log((1 - eventRate) / (1 - nullRate))
+  const kl = segmentKl(nullRate, eventRate)
+  if (kl === null) return false
   return markers * kl >= threshold
 }
 
