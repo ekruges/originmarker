@@ -41,7 +41,7 @@
  * of coordinates and one pair of numbers (pageSays.surfaceProblems), one line per row on stderr.
  *
  * Run: node --experimental-strip-types audit/truth/run.ts <list.tsv> <shard> <shards> <out.jsonl>
- *        [--marker-map <file> --id-map <file>]
+ *        [--marker-map <file> [--id-map <file>]]
  */
 import { readFileSync, appendFileSync, existsSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
@@ -79,8 +79,8 @@ const [listFile, shard, shards, out] = [process.argv[2], Number(process.argv[3])
 // `--marker-map F --id-map F`: a second chip's two input files (score-array.useMaps).
 const flag = (n: string) => { const i = process.argv.indexOf(n); return i > 5 ? process.argv[i + 1] : undefined }
 if (flag('--marker-map') || flag('--id-map')) {
-  if (!flag('--marker-map') || !flag('--id-map')) throw new Error('--marker-map and --id-map are given together')
-  useMaps(flag('--marker-map')!, flag('--id-map')!)
+  if (!flag('--marker-map')) throw new Error('--id-map needs --marker-map')
+  useMaps(flag('--marker-map')!, flag('--id-map'))
 }
 const done = new Set<string>()
 if (existsSync(out)) {

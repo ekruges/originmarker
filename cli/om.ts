@@ -309,9 +309,13 @@ function founderPanel(): Map<string, 'AA' | 'BB'> | null {
 }
 
 /**
- * A second chip, given as two input files: `--marker-map F` (its markers placed on GRCh37) and
- * `--id-map F` (its markers joined to the founder panel). Neither is shipped. With both, a file
- * whose markers the map holds is read as that chip; with neither, nothing changes.
+ * A second chip, given as `--marker-map F`: its markers placed on GRCh37. The map is not shipped.
+ * A file whose markers the map holds is read as that chip; with no map, nothing changes.
+ *
+ * `--id-map F` is the older route to a panel and still works: with one, the chip reads the PROVEN
+ * chip's panel re-keyed by the map. Without one, `--chip cytosnp12` reads that chip's own founder
+ * panel, which does ship, by that chip's own marker ids; any other chip has no panel of its own
+ * and a laboratory supplies one with `--panel`.
  *
  * WHICH chip has to be said, because the two input files place markers and say nothing about a
  * chip's biology. `--chip cytosnp12` reads the file with the constants measured on the 8 parents
@@ -331,6 +335,9 @@ function otherChip(): platform.OtherChip | null {
   // also the only route measured to deliver the markers parentGenome.addCarry reads: joining the
   // shipped panel by position placed 66,194 markers and only 347 where a parent is homozygous for
   // the minor allele, against the 50 per autosome MIN_CARRY_MARKERS asks.
+  // CytoSNP-12 v2.1 now ships such a panel, on its own ids, from 841 GSE39332 adult blood arrays,
+  // so `--chip cytosnp12` needs neither an id map nor `--panel`: all 22 autosomes reach
+  // MIN_CARRY_MARKERS on it, the lowest at 68, where the position-joined route reached it on none.
   // A CHIP WITH NO MEASURED BULK HETEROZYGOSITY IS REFUSED, not scored with a caveat.
   //
   // Three separate readings compare an array's heterozygosity against what a bulk diploid reaches
@@ -1237,8 +1244,14 @@ Common flags
   --role paternal|maternal     which parent the loaded array is
   --region chr6:39302-294904   score one interval instead of the detected ones
   --out FILE            write the result, or the reconstructed array, to a file
-  --marker-map F --id-map F    read a second chip: its marker map on GRCh37 and its id map
-                        to the founder panel (Illumina HumanCytoSNP-12 v2.1)
+  --marker-map F        read a second chip: its markers placed on GRCh37
+  --chip cytosnp12      read it as an Illumina HumanCytoSNP-12 v2.1, the chip whose constants
+                        are measured and whose own founder panel ships
+  --bulk-heterozygosity S   for any other chip: the share of a bulk diploid's called genotypes
+                        that are heterozygous ON THAT CHIP. One of these two is required,
+                        because every reading of how many genomes an array holds needs it
+  --id-map F            read the proven chip's panel re-keyed to that chip, instead of a
+                        panel of the chip's own
 
 \`om constants\` lists the tool's named constants with their values and marks the few a flag can
 set. The browser tool at originmarker.app offers no knobs, on purpose. Those flags are the knobs.
