@@ -8,12 +8,15 @@
 import assert from 'node:assert'
 import {
   siteVerdict, markersNeededForLoss, localDensity, verdictText,
-  CUT_EDGE_TOLERANCE_BP,
+  CUT_EDGE_TOLERANCE_BP, type Nomination,
 } from './siteVerdict.ts'
 import { canDetectLoss, segmentKl, MIN_SEGMENT_MARKERS, SEGMENT_LRT, type Segment } from './segments.ts'
 
 const EVENT = 0.1153
-const base = { chrom: '7', posBp: 50_000_000, nullRate: 0.002, eventRate: EVENT }
+// `nominated` is required on the input, so every case here states what the nominators proposed.
+// An empty list is "nothing was proposed here", which is a nomination failure and not a gate one.
+const base = { chrom: '7', posBp: 50_000_000, nullRate: 0.002, eventRate: EVENT,
+  nominated: [] as Nomination[], copyCentred: true }
 
 const seg = (o: Partial<Segment> & { chrom: string; startBp: number; endBp: number }): Segment => ({
   spanBp: o.endBp - o.startBp, markers: 3_000, absent: 300, rate: 0.1, lrt: 900,
@@ -133,6 +136,129 @@ const refined = (chrom: string, startBp: number, endBp: number): Segment =>
   assert.ok(blindText.includes('not evidence of absence'), blindText)
 }
 
+// --- a proposal the gate refused is not a proposal never made ---------------------------------
+// Item 3.20 split 1440 constructed losses into 1422 lost at nomination, 16 at the gate, 0
+// downstream and 2 called. The two sentences have to be unmistakable for each other, because
+// 3.23 measured the gate's threshold as not the cause: a reader who confuses them tunes the half
+// of the scan that was never asked.
+const nomAt = (startBp: number, endBp: number, deltaLrr: number, chrom = '7'): Nomination =>
+  ({ window: seg({ chrom, startBp, endBp }), channel: 'no-call', deltaLrr, shift: 1.0 })
+{
+  const v = siteVerdict({ ...base, segments: [], nominated: [nomAt(45e6, 55e6, -0.31)] })
+  assert.equal(v.kind, 'gate-declined')
+  const t = verdictText(v)
+  assert.ok(t.includes('the gate refused it'), t)
+  assert.ok(t.includes('-0.310') && t.includes('-1.000'),
+    `the numbers the gate fired on must be in the sentence: ${t}`)
+  assert.ok(!t.includes('the gate was never asked'), t)
+
+  // The same site with nothing proposed: a nomination failure, and the sentence says so.
+  const none = siteVerdict({ ...base, segments: [] })
+  const nt = verdictText(none)
+  assert.ok(nt.includes('the gate was never asked'), nt)
+  assert.ok(!nt.includes('the gate refused it'), nt)
+  assert.notEqual(t, nt)
+
+  // Refused by the span floor rather than the intensity bar: the sentence names the span.
+  const short = siteVerdict({ ...base, segments: [], nominated: [nomAt(49.9e6, 50.1e6, -1.5)] })
+  assert.equal(short.kind, 'gate-declined')
+  assert.ok(verdictText(short).includes('span of 0.2 Mb'), verdictText(short))
+
+  // A window reading ABOVE the median is not a loss, and the sentence says which way it read.
+  const up = siteVerdict({ ...base, segments: [], nominated: [nomAt(45e6, 55e6, 0.42)] })
+  assert.ok(verdictText(up).includes('0.420 above'), verdictText(up))
+
+  // A proposal that does not cover the site, or sits on another chromosome, is not this site's.
+  for (const n of [nomAt(10e6, 20e6, -0.31), nomAt(45e6, 55e6, -0.31, '8')]) {
+    const away = siteVerdict({ ...base, segments: [], nominated: [n] })
+    assert.ok(away.kind === 'none-detectable' || away.kind === 'below-limit', away.kind)
+  }
+
+  // A CHANGE THAT WAS CALLED OVER THE SITE OUTRANKS A PROPOSAL REFUSED AT IT.
+  const called = siteVerdict({ ...base, segments: [refined('7', 10_000_000, 60_000_000)],
+    nominated: [nomAt(45e6, 55e6, -0.31)] })
+  assert.equal(called.kind, 'edge-elsewhere')
+}
+
+// --- a whole-chromosome call is not silence at a site on it -----------------------------------
+// It is recorded on the chromosome row and not in `segments`, so a verdict read from the segments
+// alone answered a called whole loss as nothing found.
+{
+  const v = siteVerdict({ ...base, segments: [], wholeChrom: 'loss' })
+  assert.equal(v.kind, 'not-localised')
+  const t = verdictText(v)
+  assert.ok(t.includes('whole chromosome') && t.includes('copy loss'), t)
+  assert.ok(!t.includes('no change was called here'), t)
+}
+
+// --- an array with no centre to read against says so -----------------------------------------
+// A third reason a site reads as nothing, and neither nomination nor the gate: `majorityScale`
+// takes the largest group of chromosome medians as the copy reference, and where most autosomes
+// are lost that group is the losses. Measured elsewhere as +0.17 to +0.43 log2 toward zero on 5 of
+// 6 arrays at a loss burden of 0.45 or more. This file only requires that the sentence says it.
+{
+  const off = { ...base, copyCentred: false }
+  for (const v of [
+    siteVerdict({ ...off, segments: [] }),
+    siteVerdict({ ...off, nullRate: 0.028, eventRate: 0.1096, segments: [] }),
+    siteVerdict({ ...off, segments: [], nominated: [nomAt(45e6, 55e6, -0.31)] }),
+  ]) {
+    const t = verdictText(v)
+    assert.ok(t.includes('no undisturbed majority'), `${v.kind} must say it has no centre: ${t}`)
+    // AND IT IS STILL ONE OF THE THREE STAGES: the centring caveat does not replace the stage.
+    assert.ok(t.includes('the gate was never asked') || t.includes('the gate refused it'), t)
+  }
+  // Centred arrays never carry the clause, so it cannot become boilerplate on every verdict.
+  for (const v of [
+    siteVerdict({ ...base, segments: [] }),
+    siteVerdict({ ...base, segments: [], nominated: [nomAt(45e6, 55e6, -0.31)] }),
+    siteVerdict({ ...base, segments: [refined('7', 49_900_000, 60_000_000)] }),
+  ]) assert.ok(!verdictText(v).includes('no undisturbed majority'), verdictText(v))
+}
+
+// --- the sweep: every site gets exactly one verdict, and no size claim lacks a number ---------
+// 252 sites, 36 positions x the 7 kinds, so no kind rests on a single constructed case.
+{
+  const pos = Array.from({ length: 2_000 }, (_, i) => 1_000_000 + i * 10_000)
+  const kinds = new Set<string>()
+  let n = 0
+  for (let i = 0; i < 36; i += 1) {
+    const at = 2_000_000 + i * 500_000
+    const b = { chrom: '7', posBp: at, nullRate: 0.002, eventRate: EVENT,
+      informativePos: pos, nominated: [] as Nomination[], copyCentred: true }
+    const cases = [
+      siteVerdict({ ...b, segments: [refined('7', at, at + 10_000_000)] }),
+      siteVerdict({ ...b, segments: [refined('7', 0, 500_000)] }),
+      siteVerdict({ ...b, segments: [seg({ chrom: '7', startBp: at - 1e6, endBp: at + 1e6 })] }),
+      siteVerdict({ ...b, segments: [], nominated: [nomAt(at - 5e6, at + 5e6, -0.2)] }),
+      siteVerdict({ ...b, segments: [] }),
+      siteVerdict({ ...b, nullRate: 0.028, eventRate: 0.1096, segments: [] }),
+      siteVerdict({ ...b, segments: [], notReadable: 'the calls carry no pattern of a genome' }),
+    ]
+    for (const c of cases) {
+      n += 1
+      kinds.add(c.kind)
+      const t = verdictText(c)
+      assert.ok(t.length > 20 && t.trim() === t, `no verdict at ${at} for ${c.kind}: ${t}`)
+      // A SIZE IS NEVER CLAIMED WITHOUT A NUMBER: every 'Mb' carries a figure before it.
+      assert.equal((t.match(/Mb/g) ?? []).length, (t.match(/[0-9](?:\.[0-9]+)? Mb/g) ?? []).length,
+        `a size claim with no number: ${t}`)
+      // AND THE TWO STAGES NEVER COLLAPSE.
+      if (c.kind === 'below-limit' || c.kind === 'none-detectable') {
+        assert.ok(t.includes('the gate was never asked'), t)
+        assert.ok(!t.includes('the gate refused it'), t)
+        assert.ok(/[0-9]/.test(t), `a detection-limit verdict must carry a number: ${t}`)
+      }
+      if (c.kind === 'gate-declined') {
+        assert.ok(t.includes('the gate refused it') && /[0-9]/.test(t), t)
+        assert.ok(!t.includes('the gate was never asked'), t)
+      }
+    }
+  }
+  assert.equal(n, 252, `the sweep must cover 252 sites, covered ${n}`)
+  assert.equal(kinds.size, 7, `every kind must be reached: ${[...kinds].sort().join(', ')}`)
+}
+
 // --- every verdict says something -------------------------------------------------------------
 {
   const cases = [
@@ -142,8 +268,9 @@ const refined = (chrom: string, startBp: number, endBp: number): Segment =>
     siteVerdict({ ...base, segments: [] }),
     siteVerdict({ ...base, nullRate: 0.028, eventRate: 0.1096, segments: [] }),
     siteVerdict({ ...base, segments: [], notReadable: 'refused' }),
+    siteVerdict({ ...base, segments: [], nominated: [nomAt(45e6, 55e6, -0.31)] }),
   ]
-  assert.equal(new Set(cases.map((c) => c.kind)).size, 6, 'all six outcomes must be reachable')
+  assert.equal(new Set(cases.map((c) => c.kind)).size, 7, 'all seven outcomes must be reachable')
   for (const c of cases) {
     const t = verdictText(c)
     assert.ok(t.length > 20 && t.trim() === t, `empty or ragged verdict for ${c.kind}: ${t}`)

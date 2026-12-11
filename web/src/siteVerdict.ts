@@ -20,8 +20,29 @@
  * which is why the limit is per array and per site rather than a constant.
  */
 import {
-  MIN_SEGMENT_MARKERS, SEGMENT_LRT, segmentKl, segmentCoords, type Segment,
+  MIN_SEGMENT_MARKERS, MIN_SEGMENT_SPAN_BP, SEGMENT_LRT, segmentKl, segmentCoords, type Segment,
 } from './segments.ts'
+
+/**
+ * A window a nominator proposed on this chromosome, before any gate saw it.
+ *
+ * WHY THE VERDICT NEEDS THESE AND NOT THE SEGMENTS ALONE. Item 3.20 split 1440 constructed losses
+ * into 1422 lost at nomination, 16 at the gate, 0 downstream and 2 called. A verdict read from the
+ * surviving segments cannot tell those apart, and they call for opposite responses: item 3.23
+ * measured the loss gate's threshold as not the cause of the misses, so a reader who takes a
+ * nomination failure for a gate refusal tunes the half of the scan that was never asked.
+ */
+export interface Nomination {
+  /** The proposed window, as the nominator returned it. */
+  window: Segment
+  /** Which channel proposed it. */
+  channel: 'no-call' | 'low-intensity'
+  /** Median log2 ratio inside the window less the genome median. NaN where no marker inside it
+   *  carries an intensity reading, which is itself a reason the gate could not test it. */
+  deltaLrr: number
+  /** The deficit the gate required of `deltaLrr`, as the positive shift the scan was given. */
+  shift: number
+}
 
 /**
  * How near a called edge must sit to a cut before the cut is named as its cause.
@@ -41,16 +62,29 @@ export type SiteVerdict =
   | { kind: 'attributable'; segment: Segment; edgeBp: number; offBp: number }
   /** A change covers the site, but its nearest edge is further away than the tolerance. */
   | { kind: 'edge-elsewhere'; segment: Segment; edgeBp: number; offBp: number }
-  /** A change covers the site and refinement placed no edge, so no edge can be attributed. */
-  | { kind: 'not-localised'; segment: Segment }
+  /**
+   * A change covers the site and no edge can be attributed to it: either a segment refinement
+   * placed no edge on, or a whole-chromosome call, which has no edge inside the chromosome at all.
+   */
+  | { kind: 'not-localised'; segment?: Segment; whole?: 'loss' | 'gain' }
+  /**
+   * A window covering the site WAS proposed and the gate refused it.
+   *
+   * Kept apart from the two kinds below because a proposal made and refused is a different fact
+   * from a proposal never made, and 3.20 measured the second as 89 times the commoner.
+   */
+  | { kind: 'gate-declined'; nomination: Nomination; spanBp: number; minSpanBp: number
+      centred: boolean }
   /** Nothing found, and this array could not have resolved an event here. */
-  | { kind: 'below-limit'; markersNeeded: number | null; limitBp: number | null; nullRate: number; eventRate: number }
+  | { kind: 'below-limit'; markersNeeded: number | null; limitBp: number | null
+      nullRate: number; eventRate: number; centred: boolean }
   /**
    * Nothing found, and this array could have resolved one down to the stated size. This is the
    * only outcome that is evidence of absence, and it is separated from 'below-limit' for that
    * reason: collapsing the two would report an array's blindness as a clean result.
    */
-  | { kind: 'none-detectable'; markersNeeded: number | null; limitBp: number | null }
+  | { kind: 'none-detectable'; markersNeeded: number | null; limitBp: number | null
+      centred: boolean }
   /** The array was refused, so the question cannot be put to it. */
   | { kind: 'not-readable'; reason: string }
 
@@ -107,6 +141,28 @@ export function siteVerdict(input: {
   segments: readonly Segment[]
   /** Set when the array was refused; its text is reported verbatim. */
   notReadable?: string
+  /**
+   * The windows this chromosome's nominators proposed, before any gate.
+   *
+   * Required rather than optional: a caller that had not recorded them would be answered as a
+   * chromosome where nothing was proposed, which is the collapse this field exists to prevent.
+   */
+  nominated: readonly Nomination[]
+  /** This chromosome's whole-chromosome call, which lives on the chromosome row and not in
+   *  `segments`, so a verdict read from the segments alone would miss it. */
+  wholeChrom?: 'loss' | 'gain'
+  /**
+   * Whether the copy reference the intensity was centred on is an undisturbed majority of this
+   * array's chromosomes.
+   *
+   * A THIRD REASON A SITE CAN READ AS NOTHING, and neither nomination nor the gate. The scan
+   * centres on the largest group of chromosome medians, and on a cell where most autosomes are
+   * lost that group IS the losses: measured as a distortion toward zero of +0.17 to +0.43 log2 on
+   * 5 of 6 arrays at a loss burden of 0.45 or more. Required rather than optional for the reason
+   * `nominated` is: a caller that had not established it would be answered as though it had.
+   */
+  copyCentred: boolean
+
   /** This chromosome's absence null, as `externalNull` measures it. */
   nullRate: number
   /** The absence rate a true single-parent loss reads here. Measured 0.1153 to 0.1244 on GSE148488. */
@@ -118,7 +174,8 @@ export function siteVerdict(input: {
   toleranceBp?: number
 }): SiteVerdict {
   const {
-    chrom, posBp, segments, notReadable, nullRate, eventRate, informativePos,
+    chrom, posBp, segments, notReadable, nominated, wholeChrom, copyCentred, nullRate, eventRate,
+    informativePos,
     minMarkers = MIN_SEGMENT_MARKERS, threshold = SEGMENT_LRT,
     toleranceBp = CUT_EDGE_TOLERANCE_BP,
   } = input
@@ -139,12 +196,33 @@ export function siteVerdict(input: {
     return { kind: 'attributable', segment: bestEdge.sg, edgeBp: bestEdge.edgeBp, offBp: bestEdge.offBp }
   }
 
+  // A WHOLE-CHROMOSOME CALL COVERS EVERY SITE ON IT. It is recorded on the chromosome row rather
+  // than in `segments`, so a verdict read from the segments alone answered a called whole loss as
+  // nothing found, contradicting the chromosome table beside it.
+  if (wholeChrom) return { kind: 'not-localised', whole: wholeChrom }
+
   const covering = here.filter((s) => {
     const c = segmentCoords(s)
     return posBp >= c.start && posBp <= c.end
   })
   const unplaced = covering.find((s) => !segmentCoords(s).localised)
   if (unplaced) return { kind: 'not-localised', segment: unplaced }
+  // A CHANGE THAT WAS CALLED OVER THE SITE OUTRANKS A PROPOSAL REFUSED AT IT: the first is a
+  // change this run reports, the second is one it does not.
+  if (covering.length && bestEdge) {
+    return { kind: 'edge-elsewhere', segment: bestEdge.sg, edgeBp: bestEdge.edgeBp, offBp: bestEdge.offBp }
+  }
+
+  const declined = nominated.find((n) => {
+    if (n.window.chrom !== chrom) return false
+    const c = segmentCoords(n.window)
+    return posBp >= c.start && posBp <= c.end
+  })
+  if (declined) {
+    return { kind: 'gate-declined', nomination: declined, centred: copyCentred,
+      spanBp: segmentCoords(declined.window).spanBp, minSpanBp: MIN_SEGMENT_SPAN_BP }
+  }
+
   if (bestEdge) {
     return { kind: 'edge-elsewhere', segment: bestEdge.sg, edgeBp: bestEdge.edgeBp, offBp: bestEdge.offBp }
   }
@@ -156,12 +234,21 @@ export function siteVerdict(input: {
   // to use, or when the event cannot clear the threshold at any marker count.
   const blind = needed === null || needed > minMarkers
   return blind
-    ? { kind: 'below-limit', markersNeeded: needed, limitBp, nullRate, eventRate }
-    : { kind: 'none-detectable', markersNeeded: needed, limitBp }
+    ? { kind: 'below-limit', markersNeeded: needed, limitBp, nullRate, eventRate,
+      centred: copyCentred }
+    : { kind: 'none-detectable', markersNeeded: needed, limitBp, centred: copyCentred }
 }
 
 const mb = (bp: number | null): string =>
   bp === null ? 'not measurable here' : `${(bp / 1_000_000).toFixed(1)} Mb`
+
+/** Said after any verdict that reports no change at a site on an array with no centre to read
+ *  against, because such a verdict is not a reading of the site in either direction. */
+const UNCENTRED = ' This array has no undisturbed majority of chromosomes to centre its intensity '
+  + 'on, so the level these readings were measured against includes the changed chromosomes '
+  + 'themselves. A reading taken against it cannot settle this site either way.'
+
+const centring = (v: { centred: boolean }): string => (v.centred ? '' : UNCENTRED)
 
 /** One sentence a reader sees. Never empty, which is the point of the whole file. */
 export function verdictText(v: SiteVerdict): string {
@@ -172,19 +259,42 @@ export function verdictText(v: SiteVerdict): string {
       return `a change was called on this chromosome, but its nearest edge is ${mb(v.offBp)} away, `
         + 'which is too far to attribute to this site.'
     case 'not-localised':
-      return 'a change covers this site and refinement placed no edge, so no edge can be '
-        + 'attributed to it.'
+      return v.whole
+        ? `this whole chromosome is called a copy ${v.whole}, so the change covers this site and `
+          + 'has no edge inside the chromosome that could be attributed to it.'
+        : 'a change covers this site and refinement placed no edge, so no edge can be '
+          + 'attributed to it.'
+    case 'gate-declined': {
+      const n = v.nomination
+      const chan = n.channel === 'no-call' ? 'the no-call channel' : 'the low-intensity channel'
+      const why = v.spanBp < v.minSpanBp
+        ? `its span of ${mb(v.spanBp)} is under the ${mb(v.minSpanBp)} a segmental call must cover`
+        : !Number.isFinite(n.deltaLrr)
+          ? 'no marker inside it carries an intensity reading, so the gate had nothing to test'
+          : n.deltaLrr > 0
+            ? `the intensity inside it reads ${n.deltaLrr.toFixed(3)} above the genome median, `
+              + `where a lost copy has to read ${(-n.shift).toFixed(3)} below it`
+            : n.deltaLrr > -n.shift
+              ? `the intensity inside it reads ${n.deltaLrr.toFixed(3)} against the genome median, `
+                + `short of the ${(-n.shift).toFixed(3)} the gate requires`
+              : 'it cleared the span floor and the intensity bar, and was dropped after both as a '
+                + 'region another call already covers'
+      return `${chan} proposed a change covering this site and the gate refused it: ${why}. The `
+        + 'proposal was made here, so the refusal is the gate\'s.' + centring(v)
+    }
     case 'below-limit':
       return 'no change was called here, and this array could not have resolved one: it would need '
         + `${v.markersNeeded === null ? 'more informative markers than any window holds' : `${v.markersNeeded} informative markers`}`
         + `${v.limitBp === null ? '' : `, about ${mb(v.limitBp)} at the marker density here`}`
-        + '. This is not evidence of absence.'
+        + '. No window covering this site was proposed, so the gate was never asked. This is '
+        + 'not evidence of absence.' + centring(v)
     case 'none-detectable':
-      return v.limitBp === null
+      return (v.limitBp === null
         ? 'no change was called here, and the size this array could have resolved cannot be '
           + 'measured at this site, so what a negative covers here is unknown.'
         : `no change was called here, and this array could have resolved one down to about `
-          + `${mb(v.limitBp)}. Below that size this site is untested.`
+          + `${mb(v.limitBp)}. Below that size this site is untested.`)
+        + ' No window covering this site was proposed, so the gate was never asked.' + centring(v)
     case 'not-readable':
       return `this array was refused, so no question can be put to this site: ${v.reason}`
   }

@@ -26,8 +26,9 @@ import {
   scanChromosome, scanCopyNumber, scanCopyGain, scanCopyLoss, highLrrProfile, externalNull,
   segmentCoords, type MarkerAbsence, GAIN_NOMINATION_QUANTILE,
   type Segment, RECIPROCAL_OVERLAP, MIN_SEGMENT_SPAN_BP, canDetectLoss,
+  noCallWindows, lowIntensityWindows, SEGMENT_LRR_SHIFT,
 } from './segments.ts'
-import { siteVerdict as readSite, verdictText } from './siteVerdict.ts'
+import { siteVerdict as readSite, verdictText, type Nomination } from './siteVerdict.ts'
 import { readLostChromosome, RESTATED_SHARE, type PartLost } from './partLost.ts'
 import { armSegment, readArms, type ArmReading } from './wholeArms.ts'
 import {
@@ -2014,10 +2015,33 @@ export async function scoreSample(input: {
       ? Math.max(externalNull(t.byChrom, chrom), externalNull(matAbsenceTally, chrom))
       : externalNull(t.byChrom, chrom)
     const ms = absenceByChrom.get(chrom) ?? []
+    // WHICH STAGE DECLINED, NOMINATION OR THE GATE, which 3.20 measured as 1422 against 16 of
+    // 1440 constructed losses. The windows come from the SAME functions the scan nominates with,
+    // called with the same arguments, so the verdict and the scan cannot disagree about what was
+    // proposed here. A chromosome the intensity channel called whole is not offered to either
+    // nominator at all (above), so none is recorded for it and no proposal is claimed.
+    const cn = cnByChrom.get(chrom) ?? []
+    const deltaIn = (w: Segment): number => {
+      const inside = cn.filter((m) => m.pos >= w.startBp && m.pos <= w.endBp && m.log2R !== null)
+        .map((m) => m.log2R as number)
+      return inside.length ? kthNumber(inside, inside.length >> 1) - genomeLrr : NaN
+    }
+    const nominated: Nomination[] = wholeByIntensity.has(chrom) ? [] : [
+      ...noCallWindows(cn, externalNull(noCall, chrom)).map((w) => ({
+        window: w, channel: 'no-call' as const, deltaLrr: deltaIn(w), shift: SEGMENT_LRR_SHIFT })),
+      ...lowIntensityWindows(cn, externalNull(lossProfile.byChrom, chrom), lossProfile.cut)
+        .map((w) => ({ window: w, channel: 'low-intensity' as const, deltaLrr: deltaIn(w),
+          shift: SEGMENT_LRR_SHIFT })),
+    ]
     result.siteVerdict = verdictText(readSite({
       chrom,
       posBp,
       segments: result.segments,
+      nominated,
+      wholeChrom: result.chroms.find((c) => c.chrom === chrom)?.aneuploidy,
+      // The same condition `referenceCn` is built on above: under it the intensity was centred on
+      // the whole genome rather than on an undisturbed majority.
+      copyCentred: referenceChroms.size >= 8,
       notReadable: segmentsWithheld
         ? stageCause
         : !measured.has(chrom)
