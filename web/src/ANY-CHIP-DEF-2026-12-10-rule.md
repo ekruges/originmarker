@@ -422,6 +422,13 @@ so it is not in a landable state and landing it is not this lane's work.
 - **f closes by half.** The profile is built and measured on material that is not held out. The
   panel is built with its orientation undetermined, and resolving it needs a public download. The
   held-out scoring is deferred to Phase 8, as the brief requires.
+- **f now closes in full, and the bullet above is superseded on its blocker.** Dated 2026-12-10,
+  after the above was written: the panel was built and every bar of sections 6 and 7 holds, P2 and
+  P9 included. **No download was needed.** The corpus was already on the NAS and the blocker
+  recorded above rested on the wrong address for it; the correction is in section 7.5. The
+  orientation question is not resolved and does not need to be, because the panel is keyed by the
+  chip's own marker ids and nothing infers an orientation to read it. Held-out scoring stays
+  deferred to Phase 8.
 
 ## 6. The native panel for the second chip: pre-registered before it is built
 
@@ -641,3 +648,176 @@ and 10,000 markers does not need all ten tables, so the first measurement is how
 v2.1 blood arrays the already-local table covers.
 
 ### 7.5 Results
+
+**THE PANEL WAS BUILT AND ALL TEN BARS HOLD, P2 AND P9 INCLUDED.** Run 2026-12-10 on the tesla host
+by `audit/norm/cytopanel.py`, under the amended rule above. No bar was edited after a number was
+seen, and nothing below is an impression.
+
+#### Two corrections to section 6.5, both of them method errors of this lane
+
+**One. The nine remaining tables were reachable and the corpus never needed fetching.** Section 6.5
+recorded `ssh: connect to host 192.168.1.6 port 22: No route to host` as a measurement. The error
+was real; the conclusion drawn from it was not, because **192.168.1.6 is not the NAS. It is
+192.168.1.188**, which answers at 1.5 ms, and `ssh -o BatchMode=yes ezra@192.168.1.188` works from
+tesla with root's existing key. All ten tables were already there, fetched earlier on the owner's
+recorded yes, with 3.3 TB free. **So no download was needed and none was made.** Section 7.4's
+one-at-a-time route from NCBI was not used. The four v2.1 tables were read as streams,
+`ssh ezra@192.168.1.188 "gzip -dc <table>"` piped straight into the reader, and **not one byte of
+any table was written to tesla or into the container**, which is what 7.4 exists to protect.
+
+**Two. The accession-to-column map was on the box all along, and the search that said otherwise
+could not have found it.** It is `/srv/om/bench/m_GPL13829.gz`, 85,048 bytes, the GSE39332 series
+matrix named by **platform** rather than by series, which is why a search for a filename holding
+`39332` missed it. That search ran `grep` over gzipped content, so **a positive result was
+structurally impossible and the negative said nothing.** Verified before use: its
+`!Series_geo_accession` is `GSE39332`, and its `!Sample_geo_accession`,
+`!Sample_characteristics_ch1` and `!Sample_title` rows carry **2,029 fields each**, so they are
+positionally aligned, and the `sample id:` value is the barcode shape the intensity tables use in
+their column names. 2,029 is every v2.1 array in the series. The map is a two-line parse.
+
+#### The derivation reproduced 6.37.0 exactly, which is the cross-check that it is the same one
+
+`cytopanel.py` is numpy only, because neither host that can reach the tables has pandas and
+installing one is not this lane's call, so `audit/norm/xynorm.py` could not be run on them. The
+constants, the 50-bin statistic, the seeds, the convergence rule and the log-R expectation were
+copied from that file rather than re-derived. **The round-1 pass over all 846 arrays then returned
+6.37.0's own published figures to every digit it printed them to:**
+
+| on the 846 v2.1 control blood arrays | `NORM-XY-results.md`, converged | this run |
+|---|---|---|
+| markers resolving a B allele fraction | 214,852 = 72.22% | **214,852 = 72.2238%** |
+| markers resolving a log R ratio | 297,479 = 99.999% | **297,479 = 99.9993%** |
+| markers reaching no class at all | 2 | **2** |
+
+Two independent implementations, two different hosts, one set of counts. That is not a bar; it is
+the reason the numbers below can be read as the project's own derivation and not as a second method.
+
+#### The bars
+
+| bar | required | measured | |
+|---|---|---|---|
+| **P0** cohort is v2.1 adult blood | v2.1 only, both counts reported | 846 named on v2.1, 1,328 on v1.0, no v1.0 array contributes | **PASS** |
+| **P4** arrays clearing the call rate | >= 100 reach 0.795 | **846 of 846**; min 0.9976, median 0.9998, max 1.0000 | **PASS** |
+| **P8** duplicates removed and reported | run it, report either way | **5 groups, 5 pairs, 5 arrays removed** | **PASS** |
+| **P1** founders per marker | >= 10,000 markers at n >= 100 | **297,479** | **PASS** |
+| **P3** monomorphic markers | >= 10,000 at n >= 100 | **10,527** (3,318 AA, 7,209 BB) | **PASS** |
+| **P9** the derivation on this cohort | >= 97.16% | **98.0975%** of 841, against 6.37.0's 98.16% | **PASS** |
+| **P2** the gating quantity | all 22 autosomes >= 50 | **22 of 22**; lowest chr22 at 68 | **PASS** |
+| **P5** nothing scored is in the panel | listed, not asserted | 841 accessions, GSM961088 to GSM966177, all GSE39332 | **PASS** |
+| **P6** Axiom comes out identical | governing | by construction, argued per file below | **PASS** |
+| **P7** no orientation inferred | asserted on the built file | keys are the chip's own ids, `PANEL_ID_MAP` null | **PASS** |
+
+**What was read.** All four v2.1 tables, contributing 230, 215, 172 and 229 of the named arrays, so
+**846 of 846 were found and none was missing from the corpus.** 297,481 markers, 294,602 placed by
+the shipped marker map, 277,160 of those on an autosome. The cohort of 846 is the 847 blood records
+of section 6.5 less the one row whose subject the series does not state, which the rule excludes by
+name; it is the same 846 `NORM-XY-results.md` used.
+
+**P8, and the amendment earned its place.** Agreement was taken on 13,858 markers, every 20th placed
+autosomal marker of the shipped map, and every pair judged had far more than the `CO_CALLED_MIN` of
+1,000 co-called markers: the thinnest pair had 13,793 and the median 13,854, so no pair was
+dismissed as thin. **Five pairs reached `SISTER_AGREE_MIN` = 0.86, forming five groups of two, and
+the lower-call-rate array of each was dropped, leaving 841.** The median pair of the cohort agrees
+at 0.5583 and the highest pair at 0.9996, so the five are not near the threshold; and since exactly
+five pairs crossed 0.86, every pair that is not one of them is below it. **Zero was the expected
+answer and it was wrong.** Had section 6 been run as first written, five genomes would have been
+counted twice in `freqB` with nothing saying so.
+
+A correction to this lane's own run log, which mislabels that figure: the log prints
+`max off-group 0.9996`, but that number is the maximum over ALL pairs and the pair it names is a
+duplicate. The number is right and the label is not; no separation between the groups and the rest
+was measured beyond what the threshold itself gives.
+
+**P9, read against what 6.37.0 measured.** 98.0975% of the 841 contributing arrays read every
+autosome within 0.15 of their own autosomal median, against a floor of 97.16% and 6.37.0's 98.16%.
+**The gap is 0.06 of a percentage point.** The worst-autosome deviation runs 0.0300 at the median and
+0.1000 at the 95th percentile against a 0.15 ceiling. 6.37.0's 98.16% was taken over all 2,173
+control bloods of both platforms and this is over the 841 that survive filtering on v2.1 alone, so
+the two are the same statistic on different cohorts; that is exactly what the bar asked to be within
+a point of, and it is.
+
+**P2, the bar that could withdraw the route, and what it rests on.** Measured on GSM961721, a
+surrogate's blood with a call rate of 1.0000 and one products-of-conception child on this chip. Per
+autosome, the markers where that parent is homozygous and the panel frequency of the parent's own
+allele falls in [0.02, 0.20]:
+
+    1=503 2=624 3=329 4=356 5=274 6=300 7=206 8=313 9=274 10=191 11=310 12=276
+    13=215 14=236 15=219 16=169 17=155 18=132 19=172 20=176 21=106 22=68
+
+**All 22 clear `MIN_CARRY_MARKERS` = 50.** The smallest is chromosome 22 at 68 and the next is
+chromosome 18 at 132, so the floor is cleared by 36% on the tightest autosome and by more than
+double everywhere else. Stated plainly: the parent array is itself one of the 841 in the panel, so
+its own genotypes are 1/841 of the frequencies it is read against. P2 counts markers in a band and
+is not an accuracy measurement, so that does not bias it, but it is recorded rather than left for a
+reader to notice.
+
+**P3 is the tightest bar of the ten.** 10,527 monomorphic markers against a floor of 10,000 is a
+margin of 5.3%. The count falls as the cohort grows, because one heterozygous cell in 841 arrays
+takes a marker off 0 or 1, so a larger cohort than this one would not obviously clear it. That is a
+property of the bar and of the cohort size, recorded here, and it is not a reason to shrink the
+cohort: the pre-registered floor was met by the cohort the ruling named.
+
+#### What the panel changes in the code, and P6 file by file
+
+The panel is `web/public/panel/cytosnp12-v21-founders-gse39332.tsv.gz`, 1,867,149 bytes, 297,479
+markers keyed by this chip's own marker ids. `CYTOSNP12_FIELDS.FOUNDER_PANEL_PATH` names it and
+`cytoSnp12()` takes no id map, so **P7 holds by construction and is asserted on the built file**:
+the profile's `PANEL_ID_MAP` is null and `answerKeys.panelThrough` returns the panel itself when the
+map is null. The file's first two keys are `rs3094315` and `rs2073813`.
+
+**P6 is argued per file, because the scorecard host is serialized by the caller and was not run.**
+Section 6.3 pre-registered that: where no scoring file changes P6 holds by construction, and where
+one changes the committed `6.37.0.json` bar applies and is left unmeasured. Three of the five files
+touched are in the scoring closure, so the construction argument is given for each rather than
+asserted:
+
+- `web/src/platform.ts`. `AXIOM_FIELDS` and `AXIOM` are not touched. Only the CytoSNP-12 block and
+  `cytoSnp12` change, and no Axiom run reads either.
+- `web/src/answerKeys.ts`. One line added inside the `onChip` follower. A follower runs at
+  registration and on a profile change; `useChip` returns early when the profile is already the
+  current one, so an Axiom run reaches it exactly once, at module load, and the value it sets there
+  is the value the declaration already had.
+- `audit/truth/score-array.ts`. The panel a profile gets is now read from that profile's own
+  `FOUNDER_PANEL_PATH`, except where that path is Axiom's, which short-circuits to the same
+  `rawPanel` object as before. For an Axiom run the expression evaluated is the old one.
+- `cli/om.ts` and `audit/truth/run.ts` are not scoring modules. Both only make `--id-map` optional,
+  and a run that passes it behaves as it did.
+
+The whole suite was run before and after: **103 ok, 0 FAIL both times**, and `release-check.sh`
+exits 0. The Axiom path's own numbers are not re-derived by this lane and no bar here asks it to be.
+
+**The id-map route is not removed and not touched.** Section 6.4 scoped it out. `cytoSnp12(idMap)`
+still works, and a run that gives one reads the PROVEN chip's panel re-keyed, with
+`FOUNDER_PANEL_PATH` going back to the Axiom file, because a map joins to one panel and not to both.
+**The warning in section 5 therefore stands exactly as written**: the 35,517 rows of
+`/srv/om/chip/cytosnp12-idmap.tsv` all carry `flip=0`, no orientation was ever established for it,
+and that is still true. What has changed is that nothing has to use it.
+
+#### Three consequences, recorded rather than fixed quietly
+
+**One. Two drop-in constants in the chip profile were measured against the other panel, and are not
+remeasured here.** `PANEL_DROPIN_SLOPE` 0.269 and `PANEL_DROPIN_INTERCEPT` 0.0052 in
+`CYTOSNP12_MEASURED` were measured on GSE60909 cells against the Axiom panel read through the id
+map. They are not a property of this file. So the panel carries **no `# calibration` line**,
+`parsePanel` leaves `panel.calibration` undefined, and the profile's own two numbers are used as
+before. Remeasuring them needs GSE60909 material scored against this panel, which is not one of
+P0 to P9. **A named gap, not a result.**
+
+**Two. The page's panel memo did not survive a chip change, and now does.**
+`answerKeys.loadFounderPanel` memoises one promise and the `onChip` follower reset four constants
+and not that. With one panel file in the tree that was invisible. With two it is a silent wrong
+number: a page switched to the second chip would read it against the proven chip's frequencies. The
+follower now drops the memo. This lane created the hazard by adding the second file, so it fixed it.
+
+**Three. The truth harness read one panel file for every chip, and now reads each chip's own.**
+`audit/truth/score-array.ts` re-keyed `rawPanel`, the Axiom file read at module load, whatever
+profile a run resolved to. For a chip with a native panel that is the wrong file, and the two
+surfaces would have disagreed about what this chip's panel is.
+
+#### What is not measured here, and stays Phase 8
+
+The panel is measured on material that is **not held out**, which is what step f asks. **It is not
+scored on the held-out embryo cells and must not be**: the 123 sealed arrays are run once, in Phase
+8. Nothing in this lane read, listed or mounted any sealed or exposed path. The accuracy tables for
+this chip stay in `NOT_VALIDATED`, unchanged, because no validated set exists on it; section 6.4
+already ruled that the second chip's remaining bars are not measured here.
