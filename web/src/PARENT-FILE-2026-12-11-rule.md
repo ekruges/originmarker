@@ -1,0 +1,172 @@
+# A file in a parent slot that is not that parent, or is damaged: the rule, written before it was measured
+
+Pre-registration, 11 December 2026, branch `parent-file`, cut from `main` at `d6d5018`. Closing-list
+items 3.27 (R1b) and 3.28 (R2). This file is committed alone, before any code of either item and
+before either line below is measured. Every number is either one that already ships, named with the
+constant it is read from, or new and fixed here with its reason. None is chosen on what the
+measurements go on to show, and no bar moves after a result is seen. A failed bar is recorded, and
+the part it belongs to is withdrawn.
+
+The owner's words, 11 December: "fail loudly is a high priority without loss of any." So a wrong or
+damaged parent file is refused with its true cause, no true parent is refused, and no correct call
+is lost on a clean run.
+
+## Before: the kills rerun on `main` (d6d5018), 11 December
+
+Rows of Pass 2 lane S2 (`joy-tables/dev/PASS2-S2-relatives.md`), run with `audit/truth/run.ts` on
+the main tree; `om father` cases run from the same tree.
+
+- K3, S2 row `F1-sibF-D` (a male sibling's cell, another embryo, as father): still a kill. Parent
+  check `carries` (12 present, 1 absent, 22 read). Card: "The father's genome is in this cell, with
+  a second parent's copy. 3 changes found", naming 13 and 16 mother's copy missing and 22 father's.
+- K4, `F1-sameF-A` (a cell of the same embryo as father): still a kill. `carries` (21, 0, 22). Card
+  names chromosome 6 father's copy missing, where the truth is a paternal gain.
+- K5, `F2-flip05`, `F2-flip10`, `F2-flip20` (the true father with 5, 10, 20% of calls changed):
+  flip05 still a kill: "GENOME TOO DISTURBED: 9 of 22 autosomes are affected, so no parent is read
+  from this sample", parent check `unshown` (2 present, 12 absent, 19 read), and nothing names the
+  file. flip10 and flip20 are no longer kills: the 6.37.0 refuse-loud check reads `none` (0, 18) and
+  refuses the slot (`parent-genome.none`, cause `parent-genome-absent`); the card reads "Read with no
+  parent: ... 5 changes found".
+- K6, `F3-mixcell50` (the father's file with half its calls overwritten by the cell's): still a
+  kill. `carries` (20, 0, 20). Card: "The copy number could not be read ... 11 changes found",
+  naming 11 chromosomes mother's copy missing.
+- K8, `om father` of the three cells with the flip10 father and the same-embryo cell as candidates:
+  still a kill. "GSM4552389.probes.gz is the father: its genome is in 1 of 3 arrays, and no other
+  candidate's is in any." Same with the all-heterozygous father in place of the flip10 file.
+
+## The science
+
+A parent and a child share exactly one allele by descent everywhere the child holds two different
+copies. Full siblings share none over about a quarter of the genome and both over another quarter,
+in long stretches. Two cells of one embryo share both everywhere. A file carrying the cell's own
+calls shares both wherever those calls sit. A parent's copy cannot be missing from a stretch where
+the cell holds two different copies, unless the other parent gave both, which is rare and confined
+to a chromosome or two.
+
+## The reading both rules share: the file against the cell in 10 Mb stretches
+
+New in `parentGenome.ts`, tallied on the same pass and the same markers as the parent check
+(autosomes, with a founder frequency), against each loaded parent and each candidate father.
+
+- Stretches: 10 Mb, `chromosome:floor(position / 10e6)`, never across two chromosomes. Ten, not
+  five: a sibling's stretches of no sharing run tens of megabases, and ten gives each stretch
+  enough heterozygous calls on a single amplified cell.
+- Markers: COMMON markers, founder minor-allele frequency over `RARE_MAX` (0.2), for every test
+  below; and MONOMORPHIC markers, founder frequency 0 or 1, for drop-in only. Rare markers are not
+  used here (they stay the parent check's).
+- Counts per stretch: `MIN_CARRY_MARKERS` (50), `CARRY_Z` (2.5) and `ABSENT_MIN` (10) as they ship.
+
+Per stretch, from the cell and the file:
+
+1. Two different copies in the cell. Drop-in `e` = the cell's heterozygous share at monomorphic
+   markers over the whole genome. The cell's two-copy level `H` = the 90th percentile of the
+   stretch heterozygous shares at common markers (stretches with at least 50 cell calls there): a
+   cell the license below admits holds two copies over more than a tenth of its genome. A stretch
+   holds two different copies where its heterozygous share is at least `(e + H) / 2` AND at least
+   `CARRY_Z` standard errors over `e` (binomial at `e`, on the stretch's cell calls). Stretches
+   that fail are left out: one copy, or none.
+2. Read: two different copies, at least 50 common markers where both are homozygous, and at least
+   50 where the cell is heterozygous and the file is called.
+3. Floor = the median opposite-homozygote rate over the stretches read (a pair's error floor, as
+   `relatedness.windowedIbs0` takes it). `e0` = the stretch's mean of `2p²q²/(p²+q²)²` over its
+   both-homozygous markers, the rate two unrelated genomes show.
+4. NONE: the stretch's opposite-homozygote rate is at least `(floor + e0) / 2` AND at least
+   `CARRY_Z` standard errors over the floor (binomial at the floor).
+5. BOTH: `f` = the file's heterozygous calls at common markers over the sum of `2pq` where it is
+   called (its heterozygosity against Hardy-Weinberg, so dropout in the file scales out; one genome
+   reads `f` of the cell's heterozygous calls heterozygous, one shared copy reads `f / 2`). `h` = the
+   share of the stretch's cell-heterozygous markers the file calls heterozygous. BOTH where `h` is at
+   least `3f / 4` AND at least `CARRY_Z` standard errors over `f / 2`. Not read at all where the
+   file has under 50 heterozygous calls at common markers: a rebuilt or homozygous file never reads
+   BOTH.
+6. A stretch reading NONE is not also counted BOTH.
+
+The reading: stretches read, NONE, BOTH; `share` = (NONE + BOTH) / read; `noneShare`, `bothShare`.
+Under 10 stretches read, nothing is decided.
+
+License, the one the refuse-loud check uses: the cell's own inferred ploidy reads `diploid`, here
+read with the cell's copy states against the file left out (the file is what is in question), so a
+haploid product, a polar body or a pronucleus never licenses a refusal. Where the refuse-loud check
+already refuses the slot (`none`), it stands and neither rule below adds to it.
+
+## Rule R1b (3.27): a sibling, a cell of the same embryo, or the cell's own calls
+
+A file in a parent slot, or offered as a candidate father, whose `share` is over `L1` is refused as
+that parent.
+
+Cause: a SIBLING where `noneShare` is over `Lnone`; otherwise ANOTHER CELL OF THIS EMBRYO OR A FILE
+CARRYING THIS CELL'S OWN CALLS (one cause: both share both alleles, in full or in part). If the none
+shares overlap (below), the cause names all three.
+
+Line `L1`, measured before the refusal is built, from records of the change with the reading in
+place and no refusal wired:
+
+- TRUE PARENTS, set T: every parent slot of the 93 public rows of the open list (rows 1 to 62 and
+  71 to 101 of `list-h-read.tsv`: father 4472397 or the rebuilt father, egg donors A 4472407 on 11
+  rows and D 4472408 on 19, B 4472417 on 1) and of S2's six clean rows, except the mother slot of
+  GSM4552390, whose family label S2 note 12 doubts. Taken where the reading is read and the license
+  holds: exactly the slots a refusal could act on. Slots outside that are reported, not used.
+- WRONG FILES, set W: S2's sibling files `F1-sibF`, `F1-sibF-D` (K3), `F1-sibM-D` (mother slot),
+  `F1-sibM-only`; same-embryo files `F1-sameF`, `F1-sameF-A` (K4); the half-overwritten file of K6,
+  `F3-mixcell50`, the file the rule was written for; and GSM4552389 against each of the three
+  arrays of K8, read by `om father`. Every reading that is read. The lighter mixes (`mixcell10`,
+  `mixcell30`, `Mmixcell30`, `mixcell30-22`) are reported, not used.
+- `a` = the largest `share` on T, `b` = the smallest on W. If `a < b`, `L1 = (a + b) / 2`. If not,
+  R1b stops: nothing of it is built, and the overlap is reported.
+- `Lnone` the same way: the largest `noneShare` on T against the smallest on W's sibling files
+  (`F1-sibF`, `F1-sibF-D`, `F1-sibM-D`, `F1-sibM-only`, and 4552389 against 4552420 and 4472405).
+  Midpoint if they do not overlap; if they overlap, every R1b refusal names all three causes.
+
+Action. The solo slot is refused as the refuse-loud check refuses it: its tallies are emptied, the
+cell is read as with no parent loaded (the stage read without that file's copy states), and the
+refusal is recorded and printed. A refusal of the second slot, or any refusal on a run with both
+slots loaded, also withholds every named parent on the run (the R0 withhold). In `om father` a
+candidate over `L1` on any array is refused, cannot be named, and is printed with its cause.
+
+## Rule R2 (3.28): a damaged parent file
+
+A parent's copy is said to be missing on a chromosome only where the cell's own signal allows it.
+Counted per slot: MISFIT = the autosomes whose parent-check state against the file is `absent` and on
+which most stretches with at least 50 cell calls at common markers hold two different copies (test 1
+above). Where MISFIT is over `L2`, the slot is refused, the card says the parent's file does not fit
+the cell, names no parent, and does not say the sample's genome is disturbed. Same action as R1b.
+R1b is asked first; R2 only where neither the refuse-loud check nor R1b refused.
+
+Line `L2`, measured on the built cases at 0% corruption: the largest MISFIT on the clean files the
+damaged files of S2 were built from, in the cells they were run on (4552420 with father 4472397,
+4552420 with mother 4472407, 4472422 with father 4472397), from the same records as `L1`. Reported
+too: MISFIT on every slot of T.
+
+## Bars
+
+1. K3: the father slot of `F1-sibF-D` is refused by R1b with the sibling cause; no parent named.
+2. K4: `F1-sameF-A` is refused by R1b with the cause naming another cell of this embryo or the
+   cell's own calls; no parent named.
+3. K6: `F3-mixcell50` is refused by R1b with that same cause; no parent named.
+4. K8: in both `om father` cases GSM4552389 is not named and is printed as refused with its cause.
+5. K5: on `F2-flip05`, `F2-flip10` and `F2-flip20` the card's refusal names the father's file as the
+   cause, no parent is named, and "GENOME TOO DISTURBED" is not printed.
+6. Every slot of T (and the mother slot of GSM4552390) is accepted on every row: no R1b or R2
+   refusal. The two mothers that stage oddly, A and D, are among them.
+7. Clean runs unchanged: every record of the 93 open rows and the six S2 clean rows is identical to
+   the `main` record apart from the new reading.
+8. S2's holds hold: on every other S2 row and `om father` case, no parent is named that `main` did
+   not name, and every refusal or doubt `main` printed is still printed or the slot is now refused.
+   Each row that changes is listed with its new cause, and the cause must be true by the S2 record.
+9. `npx tsc --noEmit -p .` in `web/`, `scripts/checks.sh` and `scripts/release-check.sh` clean.
+
+## What withdraws what
+
+- R1b in the card (bars 1, 2, 3) and in `om father` (bar 4) are two parts; R2 (bar 5) is the third.
+- `a >= b` for `L1`: R1b is not built at all.
+- A failed bar 1, 2 or 3 withdraws R1b in the card; bar 4, R1b in `om father`; bar 5, R2.
+- A failure of bar 6, 7 or 8 withdraws the part whose refusal or reading caused it.
+- No constant above moves to recover a bar.
+
+## Not in scope, said before the run
+
+- R2 in `om father`: a damaged candidate already reads `none` there and is not named.
+- The refuse-loud sentence on `none` ("not this cell's father") is not reworded here, although
+  for flip10 and flip20 the file is the father's own, damaged.
+- A cell whose two copies cover under a tenth of its genome, and an array the license does not
+  admit, are not read by either rule.
