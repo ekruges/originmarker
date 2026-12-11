@@ -445,3 +445,139 @@ needs the mother. C alone could speak to a bulk relative's file, and is the most
 that sank R1b. A natural order: A with its line measured over every public bulk array, then B where
 the mother is loaded, then C only if a bulk relative's file becomes a case the owner wants caught.
 Each would be pre-registered and graded on its own bars before code.
+
+## 4. A parent file that is not bulk DNA from one adult: the rule, written before it was measured
+
+Pre-registration, 11 December 2026, same branch, at `ec40ed7`. This is method A of section 3, chosen
+by the coordinator. The file is committed alone, before any code of this item, before any parent
+file is measured for it, and before any wrong file is measured for it. No bar moves after a result
+is seen. A failed bar is recorded, and the change is withdrawn as below.
+
+**What has already been seen, said before the run.** Section 1 counted drop-in on cells, as the
+share of heterozygous calls at founder-monomorphic markers. Some of those cells are arrays that
+appear below as wrong files: 4472422 at 0.318, 4472405 at 0.352, 4472413 at 0.251, 4472410 at 0.080
+and 4472421 at 0.386. Those figures are why method A was proposed. They set nothing here. No parent
+file, true or wrong, has been read for this item.
+
+### What is read
+
+The check reads a file loaded in a parent slot, or loaded as a candidate father in `om father` or on
+the page:
+
+- Take every marker of the founder panel whose founder B-allele frequency is exactly 0 or 1. These
+  are the **founder-monomorphic** markers: every founder carries one genotype there, AA where the
+  frequency is 0 and BB where it is 1.
+- `markers` is the number of those markers the file calls. No-calls are left out.
+- `off` is the number of those calls that are anything other than the founders' one genotype.
+- `rate` is `off / markers`.
+
+Bulk DNA from one adult should be off only through rare variants and genotyping error. Amplified DNA
+from one or a few cells adds drop-in. A file whose calls were changed adds the changed share.
+
+### Where it is not run, and the output says so
+
+- **A rebuilt parent.** It is built from amplified cells on purpose and is homozygous by
+  construction, and its banner carries its own figures. The haploid check already leaves it alone.
+- **Any chip other than the UK Biobank Axiom with its own shipped panel and no id map.** On another
+  chip, a marker joined to this panel may call the other allele B. And the line below is measured on
+  this chip only.
+- **No founder panel loaded.**
+- **Fewer than 1,000 called founder-monomorphic markers** (`BULK_MIN_MARKERS`, new). At a rate near
+  1%, 1,000 markers give a standard error of about 0.3%. Fewer is too loose to set against the line.
+- Not in scope: a panel given with `--panel`.
+
+### The rule
+
+A file that is read and whose `rate` is over `BULK_OFF_MAX` is refused in the role, beside the
+existing haploid refusal in `parentRoleRefusal`. It reaches every caller that function already
+reaches: the page's parent slots and candidate fathers, `om father`'s candidates, the command line's
+parent slots, and the harness. The refusal reads:
+
+> this file reads like amplified DNA from a single cell or a few cells, not blood or saliva from an adult
+
+It then gives the measured rate, the markers, and the line. It adds that a file whose calls were
+changed after the array was read can read this way too. It does not name a sibling, and it does not
+claim anything about a bulk relative.
+
+Where the check runs and passes, or does not run, the page's log and `om father`'s output say what
+was checked. A command-line scoring run says so on stderr where the check did not run.
+
+### The line, fixed from true parent files only
+
+The **true parent files (T)**:
+
+- **The 12 adult parent arrays of GSE148488.** Their series titles read "genomic DNA": sperm donor
+  reps 1 to 4 (4472397 to 4472400), egg donor A (4472407), D (4472408), C reps 1 and 2 (4472415,
+  4472416), and B ×4 (4472417 to 4472420). These include every parent file of the open list's
+  slots except the rebuilt father.
+- **S2's damaged copies of the true father that keep his calls:** `F-blank20`, `F-blank35`,
+  `F-blank50`, `F-blank70` and `F-blankchr5`. Blanking turns calls into no-calls and adds no wrong
+  call.
+
+**The line:**
+
+- `a` is the largest `rate` over T.
+- `BULK_OFF_MAX = max(2a, a + 0.01)`, rounded up at the fourth decimal: twice the highest true
+  parent, and at least one percentage point above it.
+- It is computed from T alone and committed before any wrong file is read. The wrong files are
+  graded against it and never move it.
+- Until then, the constant is `NaN`, which refuses nothing.
+
+**Read and reported, but setting nothing:**
+
+- **The two cumulus-cell arrays of GSE148488** (4552423, 4552424). Their source is "somatic cells
+  from egg donor", and the series does not say how much DNA they are. Whether such a file may stand
+  as a parent is the owner's call.
+- **The GSE93353 PsychArray parents.** By the rule above the check does not run on that chip, so
+  they cannot set a line. They are passed through the parent-slot code to show that, in a scratch
+  copy of the chip-route branch with this change on top if that is what reads them as parents, and
+  that is said in the result.
+  - Set A of the chip-route lane: 104 arrays, already one per file on om-dev.
+  - Set B: 114 arrays, if the lane's streaming from the NAS can be reused. If it cannot, set B is a
+    stated gap.
+
+### Wrong files, graded after the line is committed
+
+- **K3:** S2 `F1-sibF-D`'s father file, 4472412, a trophectoderm biopsy of another embryo.
+- **K4:** `F1-sameF-A`'s father file, 4552389, a blastomere of the same embryo.
+- **K6:** `F3-mixcell50`'s father file, half its calls overwritten with the cell's.
+- **K8:** `om father` with 4552389 as a candidate (`flip10-plus-sibcell`, `allhet-plus-sibcell`).
+- **K5,** graded and not promised: `F2-flip05`, `F2-flip10`, `F2-flip20`.
+- **Reported, not bars:**
+  - the other wrong files of S2: `F1-sibF` (4472422), `F1-sameF` (4472405), `F1-sibM-D`'s mother
+    file (4472410), `F1-sibM-only` (4472421), `F3-mixcell10`, `F3-mixcell30`, `F-mixcell30-22`,
+    `M-mixcell30`, `M-flip10`, `F-allhet`;
+  - the pronucleus files, which the haploid check meets first;
+  - the two-adult mixtures `F-mixmom30` and `F-mixmom50`, which are bulk and are expected to pass.
+
+### What is measured, and how
+
+- **T, the cumulus arrays and the GSE93353 parents:** read through the parent-slot code by a scratch
+  script outside the tree, one file at a time.
+- **Every row of S2 (53) and of the open list (93):** run with `audit/truth/run.ts` on the commit that
+  carries the line.
+- **The `om father` runs of section 2 (A and B):** run on the same commit.
+- **The base:** section 1's records (`d6d5018`) and section 2's `om father` runs on `115ef48`.
+
+### Bars
+
+1. **No true parent file is refused by this check.** That covers every file of T, every open-list and
+   S2 row whose parent files are true parents, every `om father` candidate who is a true parent, and
+   the GSE93353 parents, wherever they can be read.
+2. **K3, K4 and K6 are refused with the sentence above.**
+3. **K8:** in both `om father` cases, 4552389 is refused with that sentence and not named.
+4. **The clean records are unchanged:** the 93 open rows and S2's six clean rows, every field, against
+   section 1's base.
+5. **Every `om father` run of section 2 that names a true father still names him.**
+6. **`npx tsc --noEmit -p .`, `bash scripts/checks.sh` and `bash scripts/release-check.sh` are clean.**
+
+K5 is graded and reported against no bar.
+
+### What withdraws what
+
+- A failure of bar 1, 4 or 5 withdraws the change whole.
+- A failure of bar 2 or 3 is recorded, and the kill it names stays open. The change stands if at
+  least one of K3, K4, K6 and K8 is refused with the sentence and bars 1, 4, 5 and 6 hold, because
+  refusing a wrong file loses nothing. If none of the four is, the change is withdrawn.
+- A failure of bar 6 is fixed if it lies in the change's own code, checks or text. If it lies
+  anywhere else, the change is withdrawn.
