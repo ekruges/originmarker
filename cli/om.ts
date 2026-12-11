@@ -749,6 +749,8 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
       // one-axis ladder while every other path used both, which is the kind of divergence a
       // literal built field by field invites.
       hetBafSd: args.bools.has('no-baf-sd') ? undefined : a.profile.hetBafSd,
+      // Where heterozygosity is missing: localised says the genome, not dropout (stage.ts R3a).
+      byChrom: a.profile.byChrom,
     } as never, stageOpts())
     out({ id: a.id, callRate: a.profile.callRate, hetRate: a.profile.hetRate,
       hetBand: a.profile.hetBand, hetBafSd: a.profile.hetBafSd, ...s }, () => {

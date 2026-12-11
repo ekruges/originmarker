@@ -407,6 +407,8 @@ export function inferStage(
      * reconstructed (oneParentState.ts). Supplies the ploidy genotypes cannot: see allelePloidy.
      */
     copyStates?: readonly CopyState[],
+    /** Per-chromosome tallies, from which `hetSpread` says whether a shortfall is localised. */
+    byChrom?: Parameters<typeof hetSpread>[0],
   },
   /**
    * The boundaries, so a caller that knows what it is doing can move them.
@@ -561,6 +563,27 @@ export function inferStage(
         + `${(maxDiploid * 100).toFixed(0)}% ceiling a single diploid can reach on this `
         + 'platform, which is its 16.8% rate plus drop-in at the highest rate measured here. No '
         + 'genome reads this way, so this is not a stage',
+    }
+  }
+  // A SHORTFALL THE GENOME MAKES, NOT THE REACTION (CHIP-ROUTE-2026-12-11-rule.md R3a). Dropout falls
+  // at random and lowers every chromosome alike. An array that calls and scatters as bulk DNA does,
+  // with its heterozygosity on some chromosomes and gone from others, carries long stretches of one
+  // haplotype twice or one copy. Read as dropout, a dispermic mole's bulk tissue (GSE117672: half its
+  // 5 Mb windows homozygous, the rest at the chip's bulk rate) staged single-cell at 56.6%.
+  const spread = (h < bulkRung || amplified) && bulkLike(profile) && profile.byChrom
+    ? hetSpread(profile.byChrom) : NaN
+  if (spread >= HET_SPREAD_LOCALISED) {
+    return {
+      stage: 'unknown', ploidy: 'unknown', dropout: NaN, basis: 'none', templates: 'unknown', markerFloor: 200,
+      caveat: 'heterozygosity the genome lowers says nothing of the reaction, so it names no material',
+      why: `${pc(h)} heterozygous against ${pc(bulkHet)} for bulk DNA on this chip would be ${pc(implied)} `
+        + `dropout, but dropout falls at random and this shortfall does not: heterozygosity spreads `
+        + `${spread.toFixed(2)} across the autosomes (${HET_SPREAD_LOCALISED.toFixed(2)} or over is `
+        + `localised), while the array calls ${pc(profile.callRate)} of its markers and its allele fraction `
+        + `spreads ${(sd as number).toFixed(3)} at heterozygous calls, as bulk DNA does. Stretches carrying `
+        + 'one haplotype twice or one copy read this way: consanguinity, uniparental disomy, an androgenetic '
+        + 'or parthenogenetic genome, lost chromosomes. Its heterozygosity does not measure dropout, so no '
+        + 'material and no dropout are read from it',
     }
   }
 
@@ -783,6 +806,10 @@ export interface StageFacts {
   doubt?: string
 }
 
+/** Calls and scatters as 18 of 21 bulk DNA arrays measured do: see stageDoubt, which says so. */
+const bulkLike = (p: { callRate?: number; hetBafSd?: number }): boolean => p.callRate !== undefined
+  && p.hetBafSd !== undefined && p.callRate >= 0.94 && Number.isFinite(p.hetBafSd) && p.hetBafSd <= 0.115
+
 /**
  * Where the stage word may not name the material, in one plain sentence; undefined elsewhere.
  * Measured on the 342 calibration arrays of the staging item (SEX-ROWS-AND-STAGING-plan-item.md,
@@ -808,8 +835,8 @@ export function stageDoubt(call: StageCall, profile: { callRate?: number; hetBaf
       + 'heterozygosity matches, not a count of genomes.'
   }
   const cr = profile.callRate; const sd = profile.hetBafSd
-  if (call.stage !== 'bulk' && cr !== undefined && sd !== undefined && cr >= 0.94 && Number.isFinite(sd) && sd <= 0.115) {
-    return `This array calls ${(cr * 100).toFixed(1)}% of its markers and its allele fraction spreads ${sd.toFixed(3)} `
+  if (call.stage !== 'bulk' && bulkLike(profile)) {
+    return `This array calls ${(cr! * 100).toFixed(1)}% of its markers and its allele fraction spreads ${sd!.toFixed(3)} `
       + 'at heterozygous calls, as 18 of 21 bulk DNA arrays measured do; its heterozygosity places it at '
       + `${word}, so it may be bulk DNA, and no measurement the tool takes settles which.`
   }
