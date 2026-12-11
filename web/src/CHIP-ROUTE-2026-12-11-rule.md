@@ -178,6 +178,26 @@ Each is measured as stated, first on main (the "before"), then on the branch.
   crash and no kill.
 - **B6.3 (withdraws item 6)** G1 failing, or set S differing between the two surfaces.
 
+### Amendment 1, before any item 4 code or measurement
+
+R4 and B4.1 as first written contradict each other. Re-reading the measurement lane's raw output
+before measuring: the reader takes the GSE33522 Final Report, which has no allele columns, for a
+calls matrix whose six channel columns are six samples (a 3.26b false cause, the reader lane's). Its
+head therefore names six samples, so R4 would refuse the prefix cut from its head and B4.1's "it
+streams to the end" could not hold. The page refuses from the head only a format carrying no
+position (`dropped.asSamples`); a format that carries one it streams whole and refuses after
+(`Syngamy.tsx`, `Germline.tsx`). Page parity is the rule, so:
+
+- **R4, amended.** A file is refused from its head where the page refuses it from its head: a
+  format carrying no position whose head names more than one sample. Every other file is streamed
+  to its end, as the page streams it.
+- **B4.1, amended.** Every table of set L: no crash, and refused with the reader's cause or read.
+  The prefix cut: before, the crash; after, no crash. GSE93353 Batch 1 and Batch 2, wide tables that
+  carry positions: after, streamed to the end of the file (row count printed by the run) and refused
+  for their sample count, at the peak memory B4.2 bounds. Before, on these two: the crash recorded
+  in entry 4an; main is not run on them, because main reads the compressed file whole and inflates
+  it in memory, which at this size would take memory two other lanes are using.
+
 ## 5. Results
 
 Written after the measurements, below this line, without editing anything above it.
