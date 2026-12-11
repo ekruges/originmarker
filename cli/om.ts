@@ -337,13 +337,26 @@ function textOf(path: string): string {
   return (fileLines.isGzip(raw) ? gunzipSync(raw) : raw).toString('utf8')
 }
 
+/** The run chip's shipped marker map, read off disk from the file the page fetches; null if none. */
+const shippedMaps = new Map<string, platform.MarkerMap | null>()
+function shippedMap(): platform.MarkerMap | null {
+  const rel = platform.CHIP.MARKER_MAP_PATH
+  if (!rel) return null
+  if (!shippedMaps.has(rel)) {
+    const path = join(dirname(W.replace(/\/$/, '')), 'public', rel)
+    shippedMaps.set(rel, existsSync(path) ? platform.parseMarkerMap(textOf(path)) : null)
+  }
+  return shippedMaps.get(rel)!
+}
+
 /**
  * Every row of one array through the reader layer (web/src/reader.ts), refused unless it is one
  * sample from the proven chip.
  *
  * AS THE PAGE READS IT (dropped.asSamples). A format carrying no position whose head names more than
- * one sample is refused from the head. Every other file streams to its end and is refused after, as
- * the page refuses it.
+ * one sample is refused from the head; with no `--marker-map`, such a format is placed through the
+ * run chip's shipped map, the one the page fetches (R6). Every other file streams to its end and is
+ * refused after, as the page refuses it.
  */
 function readArray(path: string) {
   const file = streamFile(path)
@@ -354,7 +367,10 @@ function readArray(path: string) {
   const positionless = head.format !== null && dropped.POSITIONLESS.has(head.format)
   const headMany = positionless ? reader.manySamples(head) : null
   if (headMany) die(`${path}: ${headMany}`)
-  const rd = reader.lineReader(otherChip()?.markers)
+  const given = otherChip()?.markers
+  const markers = given ?? (positionless ? shippedMap() : undefined)
+  if (positionless && !markers) die(dropped.noMapText(path, head.format!))
+  const rd = reader.lineReader(markers ?? undefined)
   const rows: ReturnType<typeof reader.readLines>['rows'] = []
   const unreadable = platform.unreadableTally(shippedKnown())
   for (const l of file.lines()) {
@@ -366,6 +382,9 @@ function readArray(path: string) {
   if (rd.refusal) die(`${path}: ${rd.refusal}`)
   const many = reader.manySamples(rd)
   if (many) die(`${path}: ${many}`)
+  if (positionless && !given && !rows.length) {
+    die(dropped.nonePlacedText(path, rd.format, Object.values(rd.dropped as Record<string, number>).reduce((a, b) => a + b, 0)))
+  }
   provenChip(path, rows, rd.missing)
   return rows
 }
