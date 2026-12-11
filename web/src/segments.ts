@@ -629,6 +629,36 @@ export function highLrrProfile(
 }
 
 /**
+ * The windows the NO-CALL channel proposes, before any gate sees them.
+ *
+ * Exported, and `scanCopyNumber` below calls it, because the per-site verdict has to attribute a
+ * miss to the nominator or to the gate (siteVerdict.ts) and two copies of a nominator could not
+ * settle that question.
+ */
+export const noCallWindows = (
+  markers: readonly { chrom: string; pos: number; called: boolean }[],
+  nullNoCall: number,
+  minMarkers = MIN_SEGMENT_MARKERS,
+  threshold = SEGMENT_LRT,
+): Segment[] => scanChromosome(
+  markers.map((m) => ({ chrom: m.chrom, pos: m.pos, absent: !m.called })),
+  nullNoCall, minMarkers, threshold,
+)
+
+/** The windows the LOW-INTENSITY channel proposes, before any gate. See `noCallWindows`. */
+export const lowIntensityWindows = (
+  markers: readonly { chrom: string; pos: number; log2R: number | null }[],
+  nullLowRate: number,
+  cut: number,
+  minMarkers = MIN_SEGMENT_MARKERS,
+  threshold = SEGMENT_LRT,
+): Segment[] => scanChromosome(
+  markers.map((m) => ({ chrom: m.chrom, pos: m.pos,
+    absent: m.log2R !== null && m.log2R < cut })),
+  nullLowRate, minMarkers, threshold,
+)
+
+/**
  * Segmental GAINS, nominated on intensity instead of on the no-call indicator.
  *
  * WHY THIS EXISTS SEPARATELY FROM `scanCopyNumber`. That function nominates every candidate from
@@ -748,11 +778,7 @@ export function scanCopyLoss(
   shift = SEGMENT_LRR_SHIFT,
 ): Segment[] {
   const ms = [...markers].sort((a, b) => a.pos - b.pos)
-  const hits = scanChromosome(
-    ms.map((m) => ({ chrom: m.chrom, pos: m.pos,
-      absent: m.log2R !== null && m.log2R < profile.cut })),
-    nullLowRate, minMarkers, threshold,
-  )
+  const hits = lowIntensityWindows(ms, nullLowRate, profile.cut, minMarkers, threshold)
   const out: Segment[] = []
   for (const h of hits) {
     const inside = ms.filter((m) => m.pos >= h.startBp && m.pos <= h.endBp && m.log2R !== null)
@@ -781,10 +807,7 @@ export function scanCopyNumber(
   gainShift = shift * GAIN_SHIFT_FRACTION,
 ): Segment[] {
   const ms = [...markers].sort((a, b) => a.pos - b.pos)
-  const hits = scanChromosome(
-    ms.map((m) => ({ chrom: m.chrom, pos: m.pos, absent: !m.called })),
-    nullNoCall, minMarkers, threshold,
-  )
+  const hits = noCallWindows(ms, nullNoCall, minMarkers, threshold)
   const out: Segment[] = []
   for (const h of hits) {
     const inside = ms.filter((m) => m.pos >= h.startBp && m.pos <= h.endBp

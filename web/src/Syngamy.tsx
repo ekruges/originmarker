@@ -2005,6 +2005,13 @@ function SampleDetail({ result: r, maternal, profile, gates: g, series, name }: 
       <Section title="Sample quality"><Quality profile={profile} gates={g} material={r.sexMaterial}
         sexChromosome={r.sexChromosome} /></Section>
 
+      {/* The verdict for a site the run was asked about. Printed on every surface: one only the
+          command line could show is one most readers never see. */}
+      {r.siteVerdict && (
+        <Section title="Site asked about">
+          <Text size="xs">{r.siteVerdict}</Text>
+        </Section>
+      )}
       {[...new Set([...r.limits, ...maternal?.limits ?? []])].length > 0 && (
         <Section title="Limits">
           {[...new Set([...r.limits, ...maternal?.limits ?? []])].map((l) => (

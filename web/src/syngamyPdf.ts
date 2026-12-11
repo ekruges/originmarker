@@ -1072,6 +1072,10 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
 
     const notes = [...new Set([...r.notes, ...m?.notes ?? []])]
     const limits = [...new Set([...r.limits, ...m?.limits ?? []])]
+    if (r.siteVerdict) {
+      heading('Site asked about', 8.6)
+      text(r.siteVerdict, 7.4, 'Helvetica', 2.2)
+    }
     if (notes.length) {
       heading('Findings', 8.6)
       for (const n of notes) text(n, 7.4, 'Helvetica', 2.2)

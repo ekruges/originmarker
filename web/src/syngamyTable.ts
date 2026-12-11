@@ -95,7 +95,15 @@ export function tableSampleOf(name: string, r: ParentageResult, says: CardSays,
     explainable: r.explainable,
     informative: r.informative,
     stage: r.stage?.stage,
-    note: [...(r.fileNotices ?? []).map((n) => `${n.headline} ${n.body}`), failed, says.list.partGainsUnread !== undefined ? partGainsUnreadSays(says.list.partGainsUnread) : '']
+    // EVERY STATED VERDICT REACHES EVERY SURFACE. This column is the download's one place for a
+    // sentence about the whole sample, and before this it carried neither `limits` nor `notes`
+    // nor the site verdict, so a reader joining the table against their own metadata saw the
+    // calls and none of the statements about what the run could not see. Notes are a result and
+    // follow the card, which withholds them where the sample is not reportable; limits and the
+    // site verdict are statements about the reading itself and are printed either way.
+    note: [...(r.fileNotices ?? []).map((n) => `${n.headline} ${n.body}`), failed, r.siteVerdict,
+      says.list.partGainsUnread !== undefined ? partGainsUnreadSays(says.list.partGainsUnread) : '',
+      ...(reportOf(r) === 'not reportable' ? [] : r.notes ?? []), ...(r.limits ?? [])]
       .filter(Boolean).join(' ') || undefined,
     // On a sample not reportable a row states what was seen against the rest of the array, with no
     // class, parent or evidence sentence that would state a copy lost or gained.

@@ -707,6 +707,10 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
       // prints the same either way, so a reader with only the answer cannot tell which measure
       // produced it. Same reason the alerts above are printed rather than computed and dropped.
       limits: (result as { limits?: string[] }).limits ?? [],
+      // THIS SURFACE PRINTED `limits` AND NEVER `notes`, and three lines of scoreSample.ts drop a
+      // limit and push what replaces it to `notes`, so here both the limit and its replacement
+      // were invisible. A verdict nobody can read is not a verdict.
+      notes: (result as { notes?: string[] }).notes ?? [],
       siteVerdict: result.siteVerdict,
       events: rows,
     }, () => {
@@ -729,6 +733,9 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
         + `, ${(result as { zygosity?: string }).zygosity}\n`)
       for (const l of (result as { limits?: string[] }).limits ?? []) {
         process.stdout.write(`  limit: ${l}\n`)
+      }
+      for (const n of (result as { notes?: string[] }).notes ?? []) {
+        process.stdout.write(`  note: ${n}\n`)
       }
       process.stdout.write('\n')
       if (!rows.length) { process.stdout.write('  no chromosomal change found\n'); return }
