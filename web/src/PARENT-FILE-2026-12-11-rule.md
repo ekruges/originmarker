@@ -242,3 +242,104 @@ flip20 are already refused by the refuse-loud check and flip05 still prints "GEN
 
 Both parts. The reading of `c52c4eb` is reverted; the branch carries this file only. Kills 3, 4, 5
 (at 5%), 6 and 8 stand as `main` prints them.
+
+## 2. `om father` names the mother's file as the father: the rule, written before it was measured
+
+Pre-registration, 11 December 2026, same branch, at `792f163` (whose code is `main`'s, `d6d5018`).
+Committed alone, before any code of this item and before any measurement it governs. No bar moves
+after a result is seen; a failed bar is recorded and the change is withdrawn as below.
+
+### Before, on `main`
+
+From the `om father` runs of section 1 (`fam6t.sh`, tree `d6d5018`):
+
+- `none-with-mother`: the three cells of S2 family 6 (4552420, 4472405, 4472422), candidates mother
+  A (4472407), egg donor B (4472417) and egg donor D (4472408). It prints "GSM4472407.probes.gz is
+  the father: its genome is in 3 of 3 arrays, and no other candidate's is in any." 4472407 is the
+  three cells' mother (mother A of the open list).
+- `matpn`: three maternal pronucleus arrays (4774673 to 4774675), candidates four egg donors
+  (4472407, 4472408, 4472415, 4472417). It names egg donor 4472417 the father "in 3 of 3 arrays".
+  Same cause, a second case.
+
+### The cause
+
+The parent check (`parentGenome.ts`) asks whether a file's genome is in a cell, from the file's
+rare homozygous calls against the cell's calls. A cell holds its mother's genome as surely as its
+father's, so the check reads the mother `carries` exactly as it reads the father. `findParent.ts`
+names the one candidate that carries, and nothing in it or in `om father` asks whether that
+candidate can be a father. Its own header says so ("a cell carries its mother's genome as surely as
+its father's"), and the tool prints it as a limit ("label her file oocyte, not sperm"). Only the
+owner declares limits, and this one can be decided with what the tool already reads.
+
+The tool reads a parent file's sex twice already, and both readings exist for every candidate on
+both surfaces that run the search:
+
+- chromosome Y, by `sexCall` (`sexing.ts`), kept as `ParentIndex.sex` by `finishParent`. This is the
+  reading `parentSanity.ts` uses to withhold the parents when an egg donor is put in the father's
+  slot. Over the 12 donor arrays of GSE148488 it reads every sperm donor at a Y call ratio of 1.03
+  and every egg donor at 0.000. On a rebuilt file, which has no Y markers, it is the sex the file's
+  banner records (`rebuiltSexCall`).
+- the X, by `callSex` (`ingest.ts`), kept as `SampleProfile.sex`: the file's chrX heterozygosity
+  over its autosomal heterozygosity, male about 0.11 and female 1.06 to 1.14 on this chip.
+
+### The rule
+
+- A candidate **reads female** where both readings say so: no Y (`sex.yBearing === false`) and two
+  X (`profile.sex === 'female'`). A rebuilt file is homozygous at every marker, so its X cannot be
+  read; its recorded sex stands for both readings, as it does in `parentSanity.ts`.
+- A candidate **reads male** where the Y is present (`sex.yBearing === true`).
+- Anything else is **sex not read**: the Y not read, or no Y while the X reads one copy or neither.
+  Sex then counts neither for nor against that candidate, and the output says so with the reason.
+- A candidate who reads female is never named the father. Her verdicts are kept and printed. She is
+  left out of the carriers the decision counts, so a man who carries beside her can still be named,
+  and where no one else carries the outcome is "none".
+- The output gives each candidate's reading, says why a candidate who reads female is not named,
+  and says where sex was not read and so not used.
+- No new threshold and no new reading. Nothing changes in `parentGenome.ts`, `scoreSample.ts` or any
+  reader. Both callers, `om father` (`cli/om.ts`) and the page's search (`Syngamy.tsx`, with its PDF
+  text in `syngamyPdf.ts`), pass the same two readings to `findParent.ts`, which decides.
+
+### What is measured, and how
+
+Every run is made twice: on a base tree (`792f163`) and on the commit carrying the change.
+
+- **A.** The ten `om father` cases of `fam6t.sh`.
+- **B.** The open list's two-parent rows, grouped by mother: one `om father` run per mother, over
+  the cells of her rows, with the father (4472397) and her as the candidates. That is 3 runs, over
+  11, 19 and 1 cells.
+- **B-rebuilt.** The 31 cells of the rebuilt-father rows, with the rebuilt father
+  (`recon-father-final.probes`) and the three mothers as candidates. That is 1 run.
+- **Clean records.** The 93 open rows and S2's six clean rows, rerun with `audit/truth/run.ts` on the
+  new commit. They are compared field by field with section 1's base records (`base-*`, tree
+  `d6d5018`).
+
+A **true father** is the man whose file, or a damaged copy of it, is the cells' father: 4472397 and
+`recon-father-final.probes` on the open list, and `F-blank70`, `F-flip10`, `F-flip20` and `F-allhet`
+in A.
+
+### Bars
+
+1. `none-with-mother` no longer names the mother. Its output says she reads female, and that a
+   candidate who reads female is not named the father.
+2. In every run of A, B and B-rebuilt, no candidate who reads female is named.
+3. Every run of A, B and B-rebuilt in which the base names a true father still names him.
+4. No true father on the open rows reads female: 4472397 and `recon-father-final.probes`, the only
+   two files in the father slot of the 93 rows. In B and B-rebuilt, the father is named in every run
+   where he carries on at least one array and no other man carries.
+5. The clean records are unchanged: all 99, every field.
+6. `npx tsc --noEmit -p .` in `web/`, then `bash scripts/checks.sh` and `bash scripts/release-check.sh`,
+   are clean.
+
+### What withdraws what
+
+- A failure of bar 1 means the change does not do its job, and it is withdrawn.
+- A failure of bar 2, 3, 4 or 5 withdraws the change whole.
+- A failure of bar 6 is fixed if it lies in the change's own code, checks or text. If it lies
+  anywhere else, the change is withdrawn.
+
+### Not in scope, said before the run
+
+- K8, a sibling's cell named the father. If a sibling candidate reads female, the rule bars her as it
+  bars any woman. That is reported, not graded, and K8 stays open either way.
+- The card's parent slots. `parentSanity.ts` already withholds the parents when a file with no Y is
+  in the father's slot.
