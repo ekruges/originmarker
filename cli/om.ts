@@ -57,7 +57,7 @@ const rel = await import(`${W}relatedness.ts`)
 const parentSanity = await import(`${W}parentSanity.ts`)
 const findParent = await import(`${W}findParent.ts`) as typeof import('../web/src/findParent.ts')
 const platform = await import(`${W}platform.ts`) as typeof import('../web/src/platform.ts')
-const { oppositeHom, windowedIbs0, secondParent, relate, REL, parentPair,
+const { oppositeHom, windowedIbs0, secondParent, relate, REL,
   IBD0_SPREAD_MIN, IBD0_FLOOR_MAX } = rel as never as typeof import('../web/src/relatedness.ts')
 
 type AB = 'AA' | 'AB' | 'BB' | 'NC'
@@ -441,6 +441,9 @@ function loadParent(path: string, role: 'paternal' | 'maternal' = 'paternal') {
     refused: score.parentRoleRefusal(profile as never, !!banner, role) as string,
   }
 }
+
+/** The father's file read against the mother's: see relatedness.parentPair. */
+const { parentPair } = rel as never as typeof import('../web/src/relatedness.ts')
 
 /** A parent for a scoring run: a file refused in the role stops the run with its cause. */
 function parentFor(path: string, role: 'paternal' | 'maternal') {

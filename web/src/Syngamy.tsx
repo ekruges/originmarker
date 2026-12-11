@@ -5,7 +5,6 @@ import {
   type ParentIndex,
 } from './scoreSample'
 import { loadFounderPanel } from './answerKeys'
-import { parentPair } from './relatedness'
 import { addCall, emptyPrint, fileReadOf, notInFile, parentNotice, printKey, sameFiles, scopeOf } from './fileScope'
 import {
   emptyChipTally, idAt, idColumn, missingRequired, PANEL_UNREADABLE, recogniseChip,
@@ -17,6 +16,7 @@ import { ParentalBalancePanel } from './ParentalBalancePanel'
 import { OverviewPanel } from './OverviewPanel'
 import { armsFrom, overviewSampleOf, type Arms, type OverviewSample } from './overview'
 import type { BalanceSample, PairedSample } from './parentalBalance'
+import { parentPair } from './relatedness'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { StageCallout } from './StageCallout'
 import { ComparisonPanel } from './ComparisonPanel'
