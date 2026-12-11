@@ -173,9 +173,10 @@ export interface LineReader {
   /** What rule I1 counted while reading: see READER-I1-2026-12-11-rule.md. */
   readonly counts: ReadCounts
   /** Ids written again with different values: every row of them is left out (R4). A streaming
-   *  caller has already been given each one's first row. */
+   *  reader given them in advance (`lineReader(markers, leaveOut)`) gives none of their rows;
+   *  without them it has given each one's first row before the second showed the conflict. */
   readonly conflicting: ReadonlySet<string>
-  /** Lines that repeated an id already read, equal or not: not rows, and not lines unread. */
+  /** Lines of a repeated id not given as rows (R4), equal or not: not lines unread. */
   readonly repeated: number
   /** What the reader says of the file on every surface, in plain words; empty for a clean file. */
   readonly said: readonly string[]
@@ -202,11 +203,16 @@ export interface ReadCounts {
 }
 
 /**
- * The shares above which a file is refused (R4, R5): the largest share measured over every clean
- * public array, before either was used. See READER-I1-2026-12-11-shares.txt.
+ * The share of genotypes in an unknown form above which a file is refused (R5): the largest share
+ * measured over every clean public array, before it was used. See READER-I1-2026-12-11-shares.txt.
+ * R4's refusal at L_rep is withdrawn under bar B2: it refused a file whose only repeats were seven
+ * ids no reading uses. An id written with different values is left out, on every path, and said.
  */
-export const L_REP = 0
 export const L_GT = 0
+
+/** The ids written with different values in a file already read once, for the streaming passes
+ *  that read it again (rule I1 R4). Keyed by the file object the caller reads. */
+export const conflictsOf = new WeakMap<object, ReadonlySet<string>>()
 
 /** How many data rows R1 of the rule file reads before the calls-or-confidences verdict is fixed. */
 const R1_ROWS = 20
@@ -275,7 +281,7 @@ function groups(cells: string[]): { samples: string[]; at: Map<string, Record<st
   return { samples, at }
 }
 
-export function lineReader(markers?: MarkerMap): LineReader {
+export function lineReader(markers?: MarkerMap, leaveOut?: ReadonlySet<string>): LineReader {
   let format: Format | null = null
   let map: ColumnMap | null = null
   let firstHeader = ''
@@ -307,7 +313,12 @@ export function lineReader(markers?: MarkerMap): LineReader {
     if (!inChromSet(r.chrom)) outside[r.chrom] = (outside[r.chrom] ?? 0) + 1
     const v = `${r.chrom}\t${r.pos}\t${r.genotype}\t${r.baf}\t${r.log2R}\t${r.copyNumber}\t${r.bestProbeset}\t${r.x}\t${r.y}`
     const was = seen.get(r.probesetId)
-    if (was === undefined) { seen.set(r.probesetId, v); return r }
+    if (was === undefined) {
+      seen.set(r.probesetId, v)
+      if (!leaveOut?.has(r.probesetId)) return r
+      repeated += 1
+      return null
+    }
     repeated += 1
     if (was === v) equal += 1
     else conflicting.add(r.probesetId)
@@ -525,19 +536,12 @@ export function lineReader(markers?: MarkerMap): LineReader {
 
 
 const n = (k: number) => k.toLocaleString('en-US')
-const share = (a: number, b: number) => `${(100 * a / b).toFixed(a / b < 0.001 ? 3 : 1)}%`
 const quoted = (forms: readonly string[] = []) => forms.map((f) => `"${f}"`).join(', ')
 const label = (k: string) => COLUMN_LABEL[k] ?? k
 
-/** Why rule I1 refuses a file, from what it counted, or null (R4, R5). */
+/** Why rule I1 refuses a file, from what it counted, or null (R5). */
 export function readRefusal(c: ReadCounts): string | null {
   if (!c.rows) return null
-  if (c.conflicting / c.ids > L_REP) {
-    return `Not scored: ${n(c.conflicting)} marker ids (${share(c.conflicting, c.ids)} of the file's `
-      + `${n(c.ids)}) are written more than once with different values, so which value is the `
-      + 'measurement cannot be read from the file. A marker written twice with the same values is '
-      + 'read once; these are not the same.'
-  }
   const g = c.unknown.genotype ?? 0
   if (g / c.rows > L_GT) {
     return `Not scored: ${genotypeFormatText(g / c.rows, c.nucleotide > g / 2)} `

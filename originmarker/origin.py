@@ -676,8 +676,8 @@ _ID_FAMILY = re.compile(r"(ax-|affx-|rs|exm|kgp)(\d+)", re.I)
 _ID_CASE = {"ax-": "AX-", "affx-": "Affx-", "rs": "rs", "exm": "exm", "kgp": "kgp"}
 _DECIMAL = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
 _DECIMAL_COMMA = re.compile(r"[+-]?\d*,\d+(?:[eE][+-]?\d+)?")
-#: The shares above which a file is refused, as web/src/reader.ts L_REP and L_GT.
-_L_REP = 0.0
+#: The share of unknown genotypes above which a file is refused, as web/src/reader.ts L_GT. An id
+#: written with different values is left out and said, never a refusal (R4's L_rep is withdrawn).
 _L_GT = 0.0
 _UNKNOWN = "?unknown"
 
@@ -1060,13 +1060,8 @@ def read_samples(path: str | Path) -> dict[str, Sample]:
             f"{path.name}: found marker columns but no genotypes. Expected a genotype column, "
             f"a pair of allele columns, per-sample columns named <sample>.GType, or columns "
             f"named for the samples themselves. Header: {', '.join(cols[:20])}")
-    ids = sum(len(v) for v in out.values())
     clash = sum(len(v) for v in conflicting.values())
     bad_gt = len(unknown.get("gt", []))
-    if clash / ids > _L_REP:
-        raise ValueError(f"{path.name}: {clash:,} marker ids ({100 * clash / ids:.1f}% of {ids:,}) are "
-                         "written more than once with different values, so which value is the "
-                         "measurement cannot be read from the file")
     if gts and bad_gt / gts > _L_GT:
         raise ValueError(f"{path.name}: {100 * bad_gt / gts:.1f}% of genotypes are in a spelling this "
                          f"reader does not read; the forms include "

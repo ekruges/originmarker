@@ -10,7 +10,7 @@ import {
   emptyChipTally, idAt, idColumn, missingRequired, PANEL_UNREADABLE, recogniseChip,
   tallyChip, unreadableRefusal, useChip,
 } from './platform'
-import { FORMAT_NAME, lineReader, manySamples } from './reader'
+import { FORMAT_NAME, conflictsOf, lineReader, manySamples } from './reader'
 import { syngamyTable, tableSampleOf } from './syngamyTable'
 import { ParentalBalancePanel } from './ParentalBalancePanel'
 import { OverviewPanel } from './OverviewPanel'
@@ -245,7 +245,9 @@ async function profileFile(
   const byChrom = new Map<string, ChromStats>()
   const baf = emptyBafSums()
   const builds = emptyBuildSums()
-  const reader = lineReader()
+  // Ids written with different values, from this file's first read: none of their rows is read.
+  const leave = conflictsOf.get(file)
+  const reader = lineReader(undefined, leave)
   let firstId = ''
   let n = 0
   let skipped = 0
@@ -294,6 +296,15 @@ async function profileFile(
   if (reader.refusal) throw new Error(reader.refusal)
   const many = manySamples(reader)
   if (many) throw new Error(many)
+  // RULE I1 R4: an id written with different values is left out whole, and its first row was read
+  // before its second showed the conflict. The first read of a file, on loading, reads it again
+  // without them; every later read is given them from the start.
+  if (reader.conflicting.size && !leave) {
+    if (onRow) throw new Error(`${file.name}: ids written with different values were found only on a later read. Load the file again.`)
+    conflictsOf.set(file, new Set(reader.conflicting))
+    return profileFile(file, onRow, tick, log, inferred, role,
+      `read again without the ${int(reader.conflicting.size)} ids written with different values`, skip)
+  }
   tick({ markers: n })
   // A repeated marker is not a line unread: the reader says it, read once or left out (rule I1 R4).
   skipped -= reader.repeated

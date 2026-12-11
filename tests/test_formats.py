@@ -134,7 +134,6 @@ def test_rule_i1_cells_read_as_the_web_reader_reads_them(tmp_path, monkeypatch):
         "AX-4\t1\t400\t2\t\t0.3",
         "AX-5\t1\t500\tQQ\t\tzz",
     ]))
-    monkeypatch.setattr(origin, "_L_REP", float("inf"))
     monkeypatch.setattr(origin, "_L_GT", float("inf"))
     s = origin.read_sample(p)
     assert {k: (v.chrom, v.gt, v.lrr) for k, v in s.probes.items()} == {
@@ -144,11 +143,7 @@ def test_rule_i1_cells_read_as_the_web_reader_reads_them(tmp_path, monkeypatch):
     for part in ("B allele fraction column holds no number", "'QQ'", "'zz'",
                  "1 lines repeated", "1 marker ids are written more than once"):
         assert part in said
-    # Past the shares, the true cause is named.
-    monkeypatch.setattr(origin, "_L_REP", 0.0)
-    with pytest.raises(ValueError, match="different values"):
-        origin.read_sample(p)
-    monkeypatch.setattr(origin, "_L_REP", float("inf"))
+    # Past the measured share, the true cause is named.
     monkeypatch.setattr(origin, "_L_GT", 0.0)
     with pytest.raises(ValueError, match="'QQ'"):
         origin.read_sample(p)

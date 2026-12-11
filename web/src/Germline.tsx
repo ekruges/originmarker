@@ -13,7 +13,7 @@ import {
   emptyChipTally, idAt, idColumn, missingRequired, PANEL_UNREADABLE, recogniseChip,
   tallyChip, unreadableRefusal, useChip,
 } from './platform'
-import { lineReader, manySamples } from './reader'
+import { conflictsOf, lineReader, manySamples } from './reader'
 import {
   emptySex, accumulateSex, sexCall, paternalGroup, type SexCall,
 } from './sexing'
@@ -158,6 +158,8 @@ async function chipRefusal(file: File): Promise<string | null> {
   if (reader.refusal) return reader.refusal
   const many = manySamples(reader)
   if (many) return many
+  // Ids written with different values are left out of every later read (rule I1 R4).
+  if (reader.conflicting.size) conflictsOf.set(file, new Set(reader.conflicting))
   const call = recogniseChip(chip, buildVerdict(builds), [...reader.missing])
   if (call.proven) useChip(call.profile)
   return call.proven ? null : call.text
@@ -384,7 +386,7 @@ export function GermlinePage() {
         const byChrom = new Map<string, ChromStats>()
         const bafSums = emptyBafSums()
         const builds = emptyBuildSums()
-        const reader = lineReader()
+        const reader = lineReader(undefined, conflictsOf.get(f))
         let firstId = ''
         let n = 0
         await eachLine(f, (line) => {
@@ -717,7 +719,7 @@ export function GermlinePage() {
             + `${int(ref1.markers)} markers`)
         }
         const t = emptyTally()
-        const reader = lineReader()
+        const reader = lineReader(undefined, conflictsOf.get(load.file))
         await eachLine(load.file, (line) => {
           const r = reader.push(line)
           if (r) tallyRow(ref1.genotype.get(r.probesetId) ?? 'NC', r, t)

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { headerMap, parseRow, type ProbeRow } from './ingest.ts'
-import { L_GT, L_REP, NO_PLACE, NOT_PLACED, PLACE_DIFFERS, buildLine, lineReader, manySamples, readLines, thetaR, type TableRow } from './reader.ts'
+import { L_GT, NO_PLACE, NOT_PLACED, PLACE_DIFFERS, buildLine, lineReader, manySamples, readLines, thetaR, type TableRow } from './reader.ts'
 import { AXIOM, CYTOSNP12_NAME, cytoSnp12, emptyColumn, missingColumn, missingRequired, mixedBuilds, mixedChips, parseMarkerMap, recogniseRows } from './platform.ts'
 
 const dir = new URL('../public/examples/', import.meta.url).pathname
@@ -300,12 +300,17 @@ for (const [format, write] of Object.entries(WIDE)) {
   assert.deepEqual(E.map((l) => s.push(l)).filter((r) => r), e.rows, 'streaming and readLines agree')
   // A clean file: nothing said.
   assert.deepEqual(readLines([H, 'AX-1,1,100,0,0.5,0.1']).reader.said, [])
-  // Conflicting values: every row of the id is left out, and past L_REP the file is refused naming it.
-  const c = readLines([H, 'AX-1,1,100,0,0.1,0.1', 'AX-2,1,200,1,0.5,0.2', 'AX-1,1,100,2,0.9,0.1'])
+  // Conflicting values: every row of the id is left out, said, and never a refusal. A streaming read
+  // given the ids in advance gives the same rows as readLines.
+  const C = [H, 'AX-1,1,100,0,0.1,0.1', 'AX-2,1,200,1,0.5,0.2', 'AX-1,1,100,2,0.9,0.1']
+  const c = readLines(C)
   assert.deepEqual(c.rows.map((r) => r.probesetId), ['AX-2'])
   assert.equal(c.reader.counts.conflicting, 1)
-  assert.equal(!!c.reader.refusal, 1 / 2 > L_REP)
-  if (c.reader.refusal) assert.match(c.reader.refusal, /written more than once with different values/)
+  assert.equal(c.reader.refusal, null)
+  assert.ok(c.reader.said.some((x) => x.includes('written more than once with different values')))
+  const again = lineReader(undefined, c.reader.conflicting)
+  assert.deepEqual(C.map((l) => again.push(l)).filter((r) => r), c.rows)
+  assert.equal(again.repeated, 2, 'both lines of the id are repeats, not lines unread')
   // Genotypes in an unknown form: counted with the forms quoted, and past L_GT refused naming them.
   const g = readLines([H, 'AX-1,1,100,0,0.1,0.1', 'AX-2,1,200,QQ,0.5,0.2'])
   assert.deepEqual([g.reader.counts.unknown, g.reader.counts.forms], [{ genotype: 1 }, { genotype: ['QQ'] }])
