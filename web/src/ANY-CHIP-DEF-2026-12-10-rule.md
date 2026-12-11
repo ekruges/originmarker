@@ -181,3 +181,72 @@ Each is measured against its own bars before the next starts, as the item's own 
 d touches the profile, e touches what refuses a file, f touches neither and only records.
 
 ## 5. Results
+
+### Step d. D1 PASSES. The measurable bin holds two fields, one already moved and one that cannot.
+
+`web/src/chipMeasurable.check.ts` places every field of `AXIOM` under the test stated at its head: a
+field is measurable on one run where its own documented provenance is a quantity **the arrays of one
+run** can produce. The check fails the build when a profile field is in no class, when a classified
+name is not a field, and when a field is in two classes, so the partition is enforced and not
+described. Measured:
+
+| class | fields |
+|---|---|
+| a cut fitted on arrays of the chip, or a validation result | **153** |
+| a fact about the chip's marker content, annotation or shipped files | **11** |
+| measurable on the arrays of one run | **2** |
+| total | **166** |
+
+The two are `DEFAULT_DROPOUT` and `DEFAULT_Q`.
+
+**`DEFAULT_DROPOUT` is already a run-time measure.** `stage.ts` takes drop-out from the sample's own
+heterozygosity against the chip's bulk level, and `stage.dropoutFromReplicates` from replicate pairs
+of the run. `oneParentOrigin.ts:292` reads the profile field only where the sample's heterozygosity
+is unreadable. Nothing to move.
+
+**`DEFAULT_Q` is the one field step d could still move, and it does not move.** Its own measurement
+is the reason. `oneParentOrigin.ts:40` documents it as measured model-free from the two parents: at
+a marker where the loaded parent is homozygous, the other parent's genotype gives the transmission
+probability of the lacked allele exactly, with no Hardy-Weinberg, no drop-out model and no
+population reference. A run with both parents loaded holds exactly that, so the measure is
+available. Measured over 28 cross-person donor orientations on GSE148488, 607,000 to 658,000 markers
+each:
+
+| | |
+|---|---|
+| minimum | 0.1080 |
+| median, which is the committed `DEFAULT_Q` | **0.1217** |
+| mean | 0.1197 |
+| maximum | 0.1303 |
+| technical replicates of one donor agree to | 0.0033 |
+
+**D2 passes and G0 fails, and G0 governs.** The measure gives the committed Axiom value on Axiom
+data exactly, because the committed value **is** the median of that measure on Axiom data, so D2's
+2% is met with nothing to spare in it. But the spread is 0.1080 to 0.1303 while replicates of one
+donor agree to 0.0033, so the spread is between **people** and not measurement error: a per-run
+measure returns the committed value for the median couple and a different one for every other
+couple. Axiom therefore does not come out identical, and the item's governing constraint is that
+Axiom must come out identical after every step or the step is not taken. **It is not taken.**
+`DEFAULT_Q` stays a profile field. This is the bar withdrawing the change, which is what it is for.
+
+**The structural finding, which is why this closes rather than waits.** A number that is both
+measurable on one run and currently a committed constant changes Axiom's output the moment it
+becomes a run-time measure, unless the measure returns the same value on every Axiom run, in which
+case there is nothing to gain by measuring it. The two conditions cannot both hold. So step d's bin
+is not merely empty today; under the governing constraint it is empty by construction, and the 153
+cuts and 11 content fields are where they belong.
+
+**A run-time measure is not the safer side of that trade, measured.**
+`intensityNull.majorityScale` takes the copy reference from the largest group of the array's own
+chromosome medians. Where most autosomes are lost that group is the losses, measured by another lane
+at **+0.17 to +0.43 log2** of distortion toward zero on **5 of 6** heavily aneuploid arrays. That is
+the failure mode of a reference taken from the sample it judges, which is the kind of thing step d
+moves numbers to. Not this lane's to fix, and recorded here because it is evidence on the test, not
+on the defect.
+
+**G0 holds by construction for step d: no scoring file changed.** The step adds one check file and
+the result above. `web/src/platform.ts` and every scoring module are byte-identical to `main`.
+
+- **G1 PASSES.** `scripts/checks.sh` on `main` in this worktree, baseline: **102 ok, 0 FAIL**. With
+  the step-d check added: **103 ok, 0 FAIL**, `all checks passed`.
+- **G2 PASSES.** `scripts/release-check.sh` exits **0**.
