@@ -20,7 +20,7 @@
 import assert from 'node:assert/strict'
 import { relatednessAssessable, REL } from './relatedness.ts'
 import { headerMap, parseRow, accumulate, accumulateBaf, emptyBafSums, finishProfile } from './ingest.ts'
-import { emptyParent, collectParentRow, finishParent, emptyCollected, collectRow, scoreSample, runNotUsedText, parentRoleRefusal, bulkReading, BULK_MIN_MARKERS, type BulkReading } from './scoreSample.ts'
+import { emptyParent, collectParentRow, finishParent, emptyCollected, collectRow, scoreSample, runNotUsedText, parentRoleRefusal, bulkReading, BULK_MIN_MARKERS, BULK_OFF_MAX, type BulkReading } from './scoreSample.ts'
 import { mendelParent, runAlerts } from './defects.ts'
 import { buildReportPdf } from './syngamyPdf.ts'
 import { readFileSync } from 'node:fs'
@@ -1171,6 +1171,10 @@ console.log('scoreSample.check.ts: a refusal names the array when the array is w
   assert.deepEqual([r.markers, r.off], [2 * BULK_MIN_MARKERS - 1, 19], 'one off call made a no-call leaves both counts')
   assert.notEqual(r.verdict, 'not-run')
   assert.equal(bulkReading(gt, freq, true).verdict, 'not-run')
+  assert.equal(BULK_OFF_MAX, 0.5508, 'twice the highest true parent, 27.54%, rounded up')
+  const share = (k: number) => new Map([...gt].map(([id, g], i) => [id, i < k ? 'AB' : g]))
+  assert.equal(bulkReading(share(1200), freq, false).verdict, 'not-bulk', 'three in five calls off is not bulk DNA')
+  assert.equal(bulkReading(share(560), freq, false).verdict, 'bulk', 'the highest true parent and a little over it stand')
   assert.match(bulkReading(gt, null, false).says, /not checked: no founder panel is loaded/)
   const few = bulkReading(new Map([...gt].slice(0, 500)), freq, false)
   assert.equal(few.verdict, 'not-run'); assert.match(few.says, /under the 1,000 the check needs/)

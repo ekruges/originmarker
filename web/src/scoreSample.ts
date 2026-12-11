@@ -256,9 +256,11 @@ export function parentRoleRefusal(
 
 /**
  * The highest share of calls off the founders' one genotype, at founder-monomorphic markers, on any
- * true parent file it was measured on: PARENT-FILE-2026-12-11-rule.md, section 4. NaN refuses nothing.
+ * true parent file it was measured on: 21,788 of 79,116, on GSE148488's egg donor D. The 12 adult
+ * parent arrays of that series and five blanked copies of its father read 2.33% to 27.54%
+ * (PARENT-FILE-2026-12-11-rule.md, section 4).
  */
-export const BULK_OFF_PARENTS = NaN
+export const BULK_OFF_PARENTS = 21_788 / 79_116
 /** The line: twice that, and at least one percentage point above it, rounded up at the fourth decimal. */
 export const BULK_OFF_MAX = Math.ceil(Math.max(2 * BULK_OFF_PARENTS, BULK_OFF_PARENTS + 0.01) * 1e4) / 1e4
 /** Fewest called founder-monomorphic markers to read a rate against the line: near 1%, 1,000 give a
