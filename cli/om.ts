@@ -681,6 +681,7 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
       samples: cells.map((c) => ({
         id: c.id, carries: findParent.carriers(c.genomes).map((i) => cands[i].id),
         verdicts: c.genomes.map((g) => g.verdict),
+        files: c.genomes.map((g) => g.file ?? null),
       })),
     }, () => {
       for (const r of refused) process.stdout.write(`${r}\n\n`)
