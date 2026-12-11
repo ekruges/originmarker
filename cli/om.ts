@@ -433,17 +433,12 @@ function loadParent(path: string, role: 'paternal' | 'maternal' = 'paternal') {
   // because neither is recoverable from genotypes that are homozygous at every marker. Read from
   // the head of the file, the same bytes `isInferredFile` checks in the browser.
   const banner = inferredArray.parseInferredBanner(headOf(path)) ?? undefined
-  const pat = score.finishParent(acc as never, profile.build.build, banner)
-  /** Whether the file is bulk DNA from one adult: see bulkReading. */
-  const bulk = score.bulkReading(pat.gt, (founderPanel() as { freqB?: Map<string, number> } | null)?.freqB, !!banner) as
-    { verdict: string; says: string }
   return {
     id: idOf(path),
     profile,
-    pat,
-    bulk,
+    pat: score.finishParent(acc as never, profile.build.build, banner),
     /** Why this file may not stand in a parental role, or '': see parentRoleRefusal. */
-    refused: score.parentRoleRefusal(profile as never, !!banner, role, bulk) as string,
+    refused: score.parentRoleRefusal(profile as never, !!banner, role) as string,
   }
 }
 
@@ -451,7 +446,6 @@ function loadParent(path: string, role: 'paternal' | 'maternal' = 'paternal') {
 function parentFor(path: string, role: 'paternal' | 'maternal') {
   const p = loadParent(path, role)
   if (p.refused) die(`${p.id} is ${p.refused}`)
-  if (p.bulk.verdict === 'not-run') process.stderr.write(`${p.id}: ${p.bulk.says}\n`)
   return p
 }
 
@@ -684,7 +678,6 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
     const text = findParent.fatherSearchText(found, cands.map((c) => c.id))
     out({
       candidates: cands.map((c) => c.id), ...(refused.length ? { refused } : {}), outcome: found.outcome,
-      bulk: cands.map((c) => `${c.id}: ${c.bulk.says}`),
       named: found.named === null ? null : cands[found.named].id,
       ...text,
       samples: cells.map((c) => ({
@@ -701,7 +694,6 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
       }
       process.stdout.write(`\n${text.line}\n`)
       if (text.sex) process.stdout.write(`${text.sex}\n`)
-      for (const c of cands) process.stdout.write(`${c.id}: ${c.bulk.says}\n`)
       if (text.abstain) process.stdout.write(`${text.abstain}\n`)
       process.stdout.write(`Limit: ${text.limit}\n\n`)
       for (const c of cells) {
