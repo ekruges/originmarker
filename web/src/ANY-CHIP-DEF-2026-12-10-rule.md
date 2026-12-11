@@ -285,3 +285,69 @@ This lane writes no second implementation of a fix already committed elsewhere. 
 integration is a decision and not a rediscovery.
 
 **G0 holds by construction for step e: no file changed.**
+
+### Step f. F1 PASSES. The panel exists with its orientation undetermined. F2 defers Phase 8.
+
+**F1 PASSES, and the arithmetic is exact.** `CYTOSNP12_MEASURED` is measured on GSE60909, the 8
+parents of PGD004, 006, 008 and 014 and their 21 day-4 blastomeres: **29 arrays**. The 16 November
+recheck held out **135 of the 164** arrays of that set before anything was tuned, which leaves
+**29** read. The profile is measured on exactly the arrays deliberately not held out, and on none of
+the held-out ones. The measurement record is on tesla at `/srv/om/chip/measure2.out`, one line per
+pre-registered measure: V1 bulk heterozygosity 0.310 over 8 parents (0.303 to 0.316), V2 the three
+stage rungs, V4 0.316, V5 drop-out 0.706, M4 drop-in 0.0147 and genotype error 0.0, M5 the panel
+drop-in slope and intercept, M7 and M8 the two intensity nulls, M9 the sex cuts on 4 men and 4
+women, M10 the five lengths at 100.3 placed autosomal markers per Mb over 29 arrays, M11 call rate
+0.795. **23 fields measured; every other field named in `NOT_VALIDATED` and printed as not validated
+on this chip.**
+
+**The panel is built and its orientation is not resolved.** `/srv/om/chip/cytosnp12-idmap.tsv`, built
+29 November, joins **35,517** CytoSNP-12 markers to the Axiom founder panel by dbSNP rs id. Its own
+header says `flip 1 where the B alleles differ`. Measured over the file: **35,517 rows with flip=0
+and none with flip=1.** The orientation was never determined, and zero is not a plausible answer:
+the only independent measurement of this quantity in the project, the cohort method on a position
+join in `PANEL-BY-PLACE-2-2026-12-10-rule.md`, found **4,108 of 70,308 markers flipped, 5.9%**. A
+flip that is wrong does not drop a marker, it moves it between `parentGenome.addCarry`'s signal and
+control classes and every number still prints.
+
+**What resolving it needs, measured on both sides.** The Illumina half is confirmed and closes a line
+the plan recorded as unconfirmed. Of `humancytosnp-12v2-1_l.csv`, 294,602 assay rows:
+
+| | |
+|---|---|
+| names starting `rs` | **293,869** (99.75%) |
+| SNP alleles present | all rows: `[A/G]` 121,210, `[T/C]` 115,921, `[A/C]` 29,070, `[T/G]` 27,355, `[N/A]` 733, `[C/G]` 102, `[G/C]` 90, `[T/A]` 67 |
+| IlmnStrand | TOP 150,436, BOT 143,433, PLUS 733 |
+| SourceStrand | present, column 15 |
+
+So alleles, strand and rs id are all there, and the strand-ambiguous markers (`C/G`, `G/C`, `T/A`
+and `A/T`) are **under 300 of 294,602**. The Axiom half is what is missing: the shipped Axiom marker
+map records `columns read Probe Set ID, Chromosome, Physical Position` and carries no alleles. They
+are in `GPL28377_Axiom_UKB_WCSG.na35.annot.csv.gz` on NCBI GEO, 185,452,563 bytes, sha256
+`49ee07c8064f02ead3bcf08ad2292ddce5bb52dfd61d177b2bc2ee9da76720d8` as the shipped map's own header
+records, which is **public and is not what `Array_UKB_34.zip` holds**: the UK Biobank resource is the
+same annotation at na34 behind a sign-in, and the na35 copy was already used on 10 December to build
+the shipped map. It is not on either host now. **This step is blocked on that download, not on the
+owner's UK Biobank login.**
+
+**The second route, and why it is not reached here either.** `tools/build_native_panel.py` on
+`panel-by-place` builds a panel from unrelated adults OF THE CHIP, in its own allele convention, so
+no orientation has to be inferred. `MIN_FOUNDERS_CALLED` is 100 and GSE60909 gives **8** adults, so
+CytoSNP-12 cannot have a native panel from the material the profile was measured on. GSE39332's
+2,173 adult blood arrays on this chip would clear it; that corpus is 6.6 GB and was going to the NAS.
+
+**F2. The held-out scoring is deferred to Phase 8 and was not run here.** Step f's own closing
+sentence is "scored once on the held-out embryo cells". The 123 sealed arrays are run once, in Phase
+8. This lane did not read, list or score any of them, and did not open the 135 held-out arrays of
+the CytoSNP-12 set either.
+
+**G0 holds by construction for step f: no file changed.**
+
+### What closed, and what did not
+
+- **d closes, measured.** The bin is enumerated at 153 / 11 / 2, the one movable field is
+  `DEFAULT_Q`, and it is withdrawn on G0 by its own measured between-couple spread.
+- **e closes on main's behaviour and does not close as a feature.** The refusal is measured and
+  correct. The one hole is named with the commit that closes it, on a branch that is not merged.
+- **f closes by half.** The profile is built and measured on material that is not held out. The
+  panel is built with its orientation undetermined, and resolving it needs a public download. The
+  held-out scoring is deferred to Phase 8, as the brief requires.
