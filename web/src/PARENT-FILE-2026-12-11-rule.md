@@ -343,3 +343,40 @@ in A.
   bars any woman. That is reported, not graded, and K8 stays open either way.
 - The card's parent slots. `parentSanity.ts` already withholds the parents when a file with no Y is
   in the father's slot.
+
+### Section 2, graded after the fact
+
+Written after the measurement; nothing of section 2 above is edited. Base tree `792f163`, change
+`115ef48`, runs on the tesla pool.
+
+| run | base | with the change |
+|---|---|---|
+| A `none-with-mother` | names 4472407, the cells' mother | none named; 4472407 "is in 3 of 3 arrays, but its file reads female ... so it is not named" |
+| A `matpn` | names egg donor 4472417 | none named, same sentence for 4472417 |
+| A `third-person` | names 4472397 | names 4472397 |
+| A `blank70-plus-donorB` | names `F-blank70` | names `F-blank70` |
+| A `flip10-` and `allhet-plus-sibcell` | name the sibling's cell (K8) | unchanged: that cell reads male |
+| A, the other four | none or several | unchanged |
+| B, mother A (11 cells) | several | names 4472397, in 9 of 11; mother A barred, female |
+| B, mother D (19 cells) | several | names 4472397, in 19 of 19; mother D barred, female |
+| B, mother B (1 cell) | several | names 4472397, in 1 of 1; mother B barred, female |
+| B-rebuilt (31 cells) | several | names `recon-father-final`, in 29 of 31; the three mothers barred |
+
+Sex readings, from each file: 4472397, 4472398, 4472412, the four damaged copies of the father and
+the sibling's cell read male (Y present); 4472407, 4472408, 4472415 and 4472417 read female (no Y,
+two X); `recon-father-final.probes` is not read (its file records no sex), so sex was not used for
+or against it, and the output says so.
+
+Bars:
+
+1. Holds. `none-with-mother` names no one and says why.
+2. Holds. No candidate who reads female is named in any of the 14 runs.
+3. Holds. Both runs in which the base names a true father still name him.
+4. Holds. Neither true-father file of the open rows reads female, and the father is named in all
+   four B runs.
+5. Holds. All 99 clean records (the 93 open rows and S2's six clean rows), rerun on `115ef48`, are
+   identical in every field to the base records.
+6. Holds on `115ef48`: tsc exit 0, `checks.sh` exit 0 (103 ok), `release-check.sh` exit 0.
+
+The change stands. It also turns four runs from "several" to naming the true father, because the
+mother's carry no longer blocks him. K8 is untouched: the sibling's cell reads male.
