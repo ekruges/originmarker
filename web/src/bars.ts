@@ -241,6 +241,7 @@ const SPECS: Spec[] = [
   ['relatedness.ts', 'IBD0_SPREAD_MIN', 'Window spread at or over which the pair is not parent and child.', P],
   ['relatedness.ts', 'IBD0_FLOOR_MAX', 'Window floor under which the spread test is read.', P],
   ['relatedness.ts', 'IBD0_MIN_WINDOWS', 'Fewest windows before the spread test is read.', P],
+  ['relatedness.ts', 'KING_FIRST_DEGREE', 'Kinship of the father\'s file and the mother\'s at or over which they are first-degree relatives (KING, published) and the run is refused.', TWO],
   // scoreSample.ts
   ['scoreSample.ts', 'BIPARENTAL_AUTOSOMES_MIN', 'Autosomes reading both parents before any chromosome is read as missing one.', P],
   // segments.ts
@@ -302,6 +303,7 @@ export const NOT_BARS: Readonly<Record<string, string>> = {
   'clusterCentres.ts:MIN_CLUSTER_N': 'the cohort cells a cluster centre needs before the normalization stage reports it, applied where raw X and Y become the two channels and never to a scored result',
   'clusterCentres.ts:MIN_SEPARATION': 'the smallest gap in theta the 50-bin centre statistic resolves, applied in that same derivation and never to a scored result',
   'abnormalities.ts:UPD_NO_STRETCH_RATE': 'a published rate printed beside a negative result',
+  'relatedness.ts:KING_DUPLICATE': 'a published line that changes only the wording of a refusal the first-degree line already makes',
   'abnormalities.ts:CLUSTERED_DROPOUT_DEPLETION': 'a measured artefact level that the copy-neutral depletion bar is set clear of',
   'abnormalities.ts:CLUSTERED_DROPOUT_RATE': 'the share of windows that artefact reaches, a measurement',
   'abnormalities.ts:LOH_SEGMENT_MARKERS': 'the size of a scan window',
@@ -384,6 +386,8 @@ export const PHYSICS: readonly string[] = [
   // Five bins of the stage's own 50-bin theta statistic, which is a property of that statistic
   // and not of any chip: the same gap is the resolution limit on every array it reads.
   'clusterCentres.ts:MIN_SEPARATION',
+  // KING's published kinship lines (Manichaikul et al. 2010), the same on every chip.
+  'relatedness.ts:KING_FIRST_DEGREE', 'relatedness.ts:KING_DUPLICATE',
   'otherParentLoss.ts:EDGE_DROP',
   'siteVerdict.ts:CUT_EDGE_TOLERANCE_BP', 'siteVerdict.ts:DENSITY_WINDOW_BP',
   'alleleChannel.ts:MID_BAND_LO', 'alleleChannel.ts:MID_BAND_HI',

@@ -5,6 +5,7 @@ import {
   type ParentIndex,
 } from './scoreSample'
 import { loadFounderPanel } from './answerKeys'
+import { parentPair } from './relatedness'
 import { addCall, emptyPrint, fileReadOf, notInFile, parentNotice, printKey, sameFiles, scopeOf } from './fileScope'
 import {
   emptyChipTally, idAt, idColumn, missingRequired, PANEL_UNREADABLE, recogniseChip,
@@ -671,6 +672,17 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
       setOocyte(maternalIndex)
     }
 
+    // The two parents read against each other: a father's file that reads as the mother's
+    // first-degree relative stops the run, saying so. See relatedness.parentPair.
+    if (index && maternalIndex) {
+      const pair = parentPair(index, maternalIndex)
+      log(pair.refused ? 'WARN' : 'CALL', pair.says)
+      if (pair.refused) {
+        if (donorEntry) patch(donorEntry.id, { state: 'failed', error: pair.refused })
+        index = null
+        maternalIndex = null
+      }
+    }
     // Computed once, not per sample: it is a property of the two parents, not of the embryo.
     const agree = index && maternalIndex ? agreement(index.gt, maternalIndex.gt) : NaN
     if (agree > 0.99) {

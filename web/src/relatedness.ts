@@ -186,6 +186,99 @@ export function relate(ref: Positioned, s: Positioned, oppMax: number) {
   return { opp, link, win, relationship: verdict() }
 }
 
+/**
+ * KING's line for first-degree relatives: kinship at or over 2^-2.5 (Manichaikul et al. 2010,
+ * Bioinformatics 26:2867, doi:10.1093/bioinformatics/btq559, Table 1). Published, not measured
+ * here: PARENT-FILE-2026-12-11-rule.md, section 5.
+ */
+export const KING_FIRST_DEGREE = 2 ** -2.5
+/** KING's line for one person in two files, or identical twins: 2^-1.5. It changes the wording only. */
+export const KING_DUPLICATE = 2 ** -1.5
+
+const DOSE: Readonly<Record<string, number>> = { AA: 0, AB: 1, BB: 2 }
+
+/**
+ * KING-robust kinship of two files, over the autosomal markers both call: 1/2 - S / (4H), with S the
+ * sum of squared differences in B-allele count and H the smaller of the two files' heterozygous
+ * counts there (Manichaikul et al. 2010). The smaller heterozygosity is what keeps extra
+ * heterozygous calls in either file from raising it.
+ *
+ * DROPOUT LOWERS IT, AND NEVER RAISES IT. A parent-child pair whose child file loses one allele of a
+ * heterozygote at rate d reads (1 - 3d) / (4(1 - d)), under the first-degree line past d = 0.128;
+ * drop-in lowers it faster. Measured on 51 bulk cord-mother pairs in the rule file, section 5. So
+ * on a cell's file a reading under the line does not show two files unrelated.
+ */
+export function kingKinship(
+  a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>, notAutosomal?: ReadonlySet<string>,
+): { kinship: number; markers: number } {
+  let markers = 0
+  let sq = 0
+  let hetA = 0
+  let hetB = 0
+  for (const [id, ga] of a) {
+    const xa = DOSE[ga]
+    if (xa === undefined || notAutosomal?.has(id)) continue
+    const xb = DOSE[b.get(id) ?? '']
+    if (xb === undefined) continue
+    markers += 1
+    sq += (xa - xb) ** 2
+    if (xa === 1) hetA += 1
+    if (xb === 1) hetB += 1
+  }
+  const h = Math.min(hetA, hetB)
+  return { kinship: h ? 0.5 - sq / (4 * h) : NaN, markers }
+}
+
+/** A parent's file as the pair check reads it. */
+export interface PairFile {
+  gt: ReadonlyMap<string, string>
+  notAutosomal?: ReadonlySet<string>
+  /** Set on a parent rebuilt from cells. */
+  inferred?: unknown
+}
+
+/**
+ * The father's file read against the mother's. `refused` is the refusal where they read as
+ * first-degree relatives or one person, else ''; `says` is what was checked, for the output.
+ * `candidate` words it for a candidate father in `om father`.
+ */
+export function parentPair(
+  father: PairFile, mother: PairFile, candidate = false,
+): { refused: string; says: string; kinship: number; markers: number } {
+  const both = candidate ? "this file and the mother's file" : "the father's file and the mother's file"
+  const notRun = (why: string, markers = 0) => ({
+    refused: '', kinship: NaN, markers,
+    says: `Whether ${both} are first-degree relatives was not checked: ${why}`,
+  })
+  const rebuilt = father.inferred ? "the father's" : mother.inferred ? "the mother's" : ''
+  if (rebuilt) return notRun(`${rebuilt} file is rebuilt from cells, homozygous by construction`)
+  const { kinship, markers } = kingKinship(father.gt, mother.gt, father.notAutosomal ?? mother.notAutosomal)
+  const floor = CHIP.OPPOSITE_HOM_MARKERS_MIN
+  if (markers < floor || !Number.isFinite(kinship)) {
+    return notRun(`they call ${markers.toLocaleString('en-US')} autosomal markers in common, under the `
+      + `${floor.toLocaleString('en-US')} the check needs`, markers)
+  }
+  const read = `kinship ${kinship.toFixed(3)} over ${markers.toLocaleString('en-US')} markers`
+  if (kinship < KING_FIRST_DEGREE) {
+    return { refused: '', kinship, markers,
+      says: `${both[0].toUpperCase()}${both.slice(1)} read as not first-degree relatives: ${read}, under the `
+        + `published line of ${KING_FIRST_DEGREE.toFixed(3)}. On a cell's file, which loses alleles, a reading `
+        + 'under the line does not show the two are unrelated' }
+  }
+  const one = kinship > KING_DUPLICATE
+  const refused = `${candidate ? 'refused as a candidate father' : 'refused'}: ${both} read as `
+    + (one
+      ? `one person in two files, or identical twins (${read}; the published line for that is ${KING_DUPLICATE.toFixed(3)}). `
+      : `first-degree relatives of each other (${read}; the published line for first-degree relatives is ${KING_FIRST_DEGREE.toFixed(3)}). `)
+    + 'A father unrelated to the mother cannot read this way. '
+    + (one
+      ? "One file is not that parent's own DNA, or one person's file is loaded in both places"
+      : "Either one file is not that parent's own DNA (a sibling of the embryo, a cell of the same "
+        + "embryo, another relative, or a file with the other parent's DNA mixed in), or the two parents "
+        + 'are first-degree relatives')
+  return { refused, says: refused, kinship, markers }
+}
+
 /** These constants follow the chip of the run: see platform.useChip. */
 onChip((p) => {
   OPPOSITE_HOM_MAX = p.OPPOSITE_HOM_MAX

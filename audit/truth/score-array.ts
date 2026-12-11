@@ -12,6 +12,7 @@ import {
   finishProfile,
 } from '../../web/src/ingest.ts'
 import { noParent, emptyParent, collectParentRow, finishParent, emptyCollected, collectRow, parentRoleRefusal, scoreSample } from '../../web/src/scoreSample.ts'
+import { parentPair } from '../../web/src/relatedness.ts'
 import { parsePanel, panelThrough, parseIdMap, FOUNDER_PANEL_PATH, emptySameHom, addSameHom } from '../../web/src/answerKeys.ts'
 import { parseInferredBanner, MARK_BYTES } from '../../web/src/inferredArray.ts'
 import { emptyHomTally, addHomozygous } from '../../web/src/informationRatio.ts'
@@ -141,6 +142,9 @@ export function collectArray(id: string, path: string, parentPath: string, other
   runChip([path, parentPath, otherPath])
   const pat = parentIndex(parentPath, role === 'maternal' ? 'maternal' : 'paternal')
   const mat = otherPath ? parentIndex(otherPath, role === 'maternal' ? 'paternal' : 'maternal') : null
+  // The two parents read against each other, as the page reads them: see relatedness.parentPair.
+  const pair = mat && parentPair(role === 'maternal' ? mat : pat, role === 'maternal' ? pat : mat)
+  if (pair && pair.refused) throw new Error(`${pair.refused} (${parentPath}, ${otherPath})`)
   const acc = emptyCollected(pat, mat, panel as never)
   const byChrom = new Map(); const bafSums = emptyBafSums(); const builds = emptyBuildSums(); let first = ''
   const sameHom = emptySameHom(); const homTally = emptyHomTally()
