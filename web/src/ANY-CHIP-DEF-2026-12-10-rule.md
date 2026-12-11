@@ -422,3 +422,95 @@ so it is not in a landable state and landing it is not this lane's work.
 - **f closes by half.** The profile is built and measured on material that is not held out. The
   panel is built with its orientation undetermined, and resolving it needs a public download. The
   held-out scoring is deferred to Phase 8, as the brief requires.
+
+## 6. The native panel for the second chip: pre-registered before it is built
+
+Written after the three steps above were measured and before any panel code, on the finding that
+GSE39332 carries 2,173 adult blood arrays on GPL13829 (HumanCytoSNP-12 v2.1) and GPL8856 (v1.0).
+6.37.0 "Resolution" estimated its cluster centres from those 2,173 alone, deliberately excluding the
+miscarriage tissue because it is roughly 60% abnormal and clustering on it would calibrate on the
+thing being detected. So the arrays are fetched, parsed by this codebase and already carried a
+release. 2,173 founders against a `MIN_FOUNDERS_CALLED` of 100.
+
+This removes f's blocker without the Axiom annotation: a panel native to the chip is in the chip's
+own allele convention, so no orientation has to be inferred and the na35 download stays unmade.
+
+### 6.1 The ruling that fixes the cohort: v2.1 only, and v1.0 is not pooled
+
+**Your ruling, given before the run.** The panel is built on the **GPL13829 (v2.1) adult blood
+arrays only**. The GPL8856 (v1.0) arrays are excluded, and pooling them is not a fallback.
+
+The reason is the hazard this whole item keeps meeting. **Pooling two platforms requires knowing
+that B means the same allele on both, and the project has no measurement of that.** Its only
+measurement of that quantity found **5.9%** of markers calling the other allele B
+(`PANEL-BY-PLACE-2-2026-12-10-rule.md`, 4,108 of 70,308). So a panel pooled across two platforms
+would reintroduce, inside the panel itself, exactly the defect P7 exists to exclude and exactly the
+trap documented in section 5's warning. It is the same defect wearing a different hat.
+
+Two weaker reasons pointing the same way: v2.1 is the chip 6.36.0 profiles, so it is the chip the
+panel exists to serve; and pooling buys `n` only on markers the two platforms share, while the
+markers most likely to disagree about B are precisely the ones a join would have to guess at.
+
+**IF v2.1 ALONE CANNOT REACH THE FLOOR, THE ANSWER IS NOT TO POOL.** Where the v2.1 adult blood
+arrays do not supply 100 founders, or do not yield 10,000 markers at that floor, the shortfall is
+reported with its measured counts and the route **stops**. Pooling there would trade a shortfall
+that can be seen for a hazard nobody has measured, which is the worse of the two every time. A
+v1.0 panel keyed by v1.0's own ids is the clean extension if it is ever wanted; a merged one is not.
+
+**The v2.1 and v1.0 split is counted and reported either way**, because that number says whether the
+route was comfortable or marginal, which matters more than whether it passed.
+
+### 6.2 The rule
+
+- The panel is `marker  freqB  n` on the chip's OWN marker ids, built from the GSE39332 **v2.1**
+  adult blood arrays only, streamed from the NAS. Nothing is copied to tesla or into the container.
+- An array contributes only where its own call rate clears the chip's measured `VENDOR_CALL_RATE`.
+- `answerKeys.panelThrough` receives a **null** id map, exactly as the proven chip does. No flip is
+  inferred anywhere, and no marker is joined across platforms.
+- The Axiom path is untouched: an Axiom file reads its own panel by probeset id as it does now.
+- Nothing is held out. The cohort is a different series from GSE60909, which the profile was
+  measured on, and from the sealed set.
+
+### 6.3 The bars
+
+The bar that matters is P2, and it is written from the failure of the position-keyed route rather
+than from the constants. That lane chose its bar twice and was wrong both times, once asking for a
+share of the chip's markers and once for an absolute count of panel markers, when **the quantity the
+scorer consumes is neither**: `parentGenome.addCarry` admits a marker only where the parent is
+homozygous for the MINOR allele, about half a per cent of panel markers. P2 counts that quantity.
+
+- **P0. The cohort is what the ruling says it is.** Every contributing array is GPL13829 (v2.1)
+  adult blood from GSE39332. The v2.1 and v1.0 counts are both reported. No v1.0 array contributes.
+- **P1. Enough founders per marker.** Markers whose `n` of called v2.1 adult blood arrays reaches
+  `MIN_FOUNDERS_CALLED` (100). Require at least `MIN_SAME_HOM` (10,000) such markers. **A shortfall
+  here stops the route and is reported; it is never answered by pooling v1.0.**
+- **P2. THE GATING QUANTITY, and the bar that can withdraw the route.** For a real CytoSNP-12
+  parent and child, the count per autosome of markers where the parent is homozygous and the panel
+  frequency of the parent's own allele falls in the signal band [`RARE_MIN`, `RARE_MAX`] = [0.02,
+  0.20]. Require **all 22 autosomes to reach `MIN_CARRY_MARKERS` = 50**. **Below that on any
+  autosome the route is dropped**, as the position-keyed route was, and the failure is recorded.
+- **P3. Monomorphic markers exist.** Markers with `freqB` exactly 0 or 1 at `n` >= 100, which is
+  what `parsePanel` turns into AA or BB and what drop-in is measured against. Require at least
+  `MIN_SAME_HOM` (10,000).
+- **P4. Contributing arrays clear the chip's call rate.** Of the v2.1 adult blood arrays, how many
+  reach the measured `VENDOR_CALL_RATE` of 0.795 for this chip. Require at least 100, or P1 cannot
+  be met honestly.
+- **P5. Nothing scored is in the panel, checked by accession and not asserted.** No array of
+  GSE60909, none of the 135 held out from that set, and none of the 123 sealed arrays appears in the
+  cohort. Confirmed by listing the accessions used.
+- **P6. GOVERNING. Axiom comes out identical.** The panel is a new input file and the Axiom path
+  reads its own panel through a null map. Where no scoring file changes this holds by construction
+  and is stated so; where one changes, the committed `6.37.0.json` scorecard bar applies and is left
+  unmeasured for the caller, who serializes that host.
+- **P7. No orientation is inferred.** The built panel's keys are the chip's own marker ids, so the
+  profile carries a null `PANEL_ID_MAP`. Asserted on the built file, not assumed.
+
+All of P0 to P7 must hold. P2 is the one that withdraws the route.
+
+### 6.4 What this section does not decide
+
+- Whether the second chip's own bars are measured. 23 are; the rest stay in `NOT_VALIDATED`.
+- Whether a v1.0 panel is ever built. If it is, it is keyed by v1.0's own ids and is its own file.
+- Anything about the id map, which is not touched. See the warning in section 5.
+
+### 6.5 Results
