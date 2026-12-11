@@ -581,3 +581,86 @@ K5 is graded and reported against no bar.
   refusing a wrong file loses nothing. If none of the four is, the change is withdrawn.
 - A failure of bar 6 is fixed if it lies in the change's own code, checks or text. If it lies
   anywhere else, the change is withdrawn.
+
+### Section 4, graded after the fact
+
+Written after the measurement; nothing of section 4 above is edited. The reading is `6f13c95`, with
+the line NaN; the line is `4d74cea`, committed before any wrong file was read. Runs on the tesla pool
+from a copy of `4d74cea`; the GSE93353 parents on om-dev.
+
+**The line, from T.** Called founder-monomorphic markers, and the share called anything else:
+
+| file | markers | off | share |
+|---|---|---|---|
+| sperm donor, 4472397 | 89,305 | 4,453 | 4.99% |
+| sperm donor, 4472398 | 86,866 | 6,555 | 7.55% |
+| sperm donor, 4472399 | 87,997 | 5,440 | 6.18% |
+| sperm donor, 4472400 | 88,359 | 4,902 | 5.55% |
+| egg donor A, 4472407 | 91,278 | 2,124 | 2.33% |
+| egg donor D, 4472408 | 79,116 | 21,788 | 27.54% |
+| egg donor C, 4472415 | 91,098 | 2,559 | 2.81% |
+| egg donor C, 4472416 | 91,114 | 2,647 | 2.91% |
+| egg donor B, 4472417 | 90,941 | 2,670 | 2.94% |
+| egg donor B, 4472418 | 91,418 | 2,446 | 2.68% |
+| egg donor B, 4472419 | 91,272 | 2,556 | 2.80% |
+| egg donor B, 4472420 | 91,332 | 2,504 | 2.74% |
+| `F-blank20` | 71,385 | 3,582 | 5.02% |
+| `F-blank35` | 58,136 | 2,923 | 5.03% |
+| `F-blank50` | 44,777 | 2,261 | 5.05% |
+| `F-blank70` | 26,748 | 1,364 | 5.10% |
+| `F-blankchr5` | 85,573 | 4,313 | 5.04% |
+
+a is 27.54%, on egg donor D, so the line is 55.08%. D reads 3.6 times the next file, 7.55%, and
+calls the fewest markers of the twelve arrays. The other sixteen files read 2.33% to 7.55%.
+
+**Reported, setting nothing.**
+
+- The cumulus arrays: 4552423 reads 20.78% at 79,819 markers, 4552424 44.76% at 69,475. Neither is
+  refused.
+- GSE93353, set A: all 104 parents read as `om father` candidates, 13 to a run, in a scratch copy of
+  the `chip-route` branch with this branch's changes applied (om-dev, outside the repo). None is
+  refused. On every one the check did not run, and the output says so: the check is measured on the
+  UK Biobank Axiom chip through its own panel only, and these files are read on a chip this tool has
+  measured nothing on. This branch alone reads them too, through `--marker-map`: one file tried gives the same line.
+- GSE93353, set B (114 on the NAS): not measured. No streaming route was found among the chip-route
+  lane's scripts. It is the same chip, so the check would not run on it either.
+
+**The wrong files, against the line.**
+
+| kill | file | markers | share | refused |
+|---|---|---|---|---|
+| K3 | `F1-sibF-D`'s father, 4472412, a trophectoderm biopsy | 91,347 | 5.13% | no |
+| K4 | `F1-sameF-A`'s father, 4552389, a blastomere | 76,158 | 37.73% | no |
+| K6 | `F3-mixcell50`'s father | 83,483 | 16.29% | no |
+| K8 | 4552389 in `flip10-` and `allhet-plus-sibcell` | 76,158 | 37.73% | no; named in both |
+| K5 | `F2-flip05`, `F2-flip10`, `F2-flip20` | 89,305 | 9.53%, 14.37%, 23.41% | no |
+
+Reported, not bars: `F1-sibF` (4472422) 34.47%, `F1-sameF` (4472405) 40.63%, `F1-sibM-D`'s mother
+file (4472410) 8.86%, `F1-sibM-only` (4472421) 46.49%, `F3-mixcell10` 7.06%, `F3-mixcell30` 11.60%,
+`F-mixcell30-22` 13.01%, `M-mixcell30` 9.53%, `M-flip10` 12.00%, `F-mixmom30` 4.20%, `F-mixmom50`
+3.62%, and the pronuclei 4774680 15.72% and 4774673 16.65%, which the haploid check refuses first.
+`F-allhet` reads 100% and is the only file refused: as the father of S2 `F2-allhet`, and as a
+candidate in `allhet-plus-sibcell`, where 4552389 is still named.
+
+Bars:
+
+1. Holds. No true parent file is refused: none of the 17 files of T; none of the 93 open rows, whose records carry no error; of S2's 53 records
+   the only one that changed is `F2-allhet`, refused for `F-allhet`; no true-parent candidate in the
+   14 `om father` runs; none of the 104 GSE93353 parents of set A, on which the check did not run.
+2. Fails. K3, K4 and K6 are not refused.
+3. Fails. 4552389 is not refused, and is named in both K8 runs.
+4. Holds. All 99 clean records (the 93 open rows and S2's six clean rows), rerun on `4d74cea`, are
+   identical in every field to the base records.
+5. Holds. Every `om father` run of section 2 gives the same outcome and names the same file: 4472397
+   in `third-person` and the three B runs, `F-blank70`, and `recon-father-final`.
+6. Not graded on the change: the withdrawal was already fixed by bars 2 and 3. On `4d74cea`, tsc
+   exited 0 and the scoreSample and findParent checks passed. On the branch after the withdrawal:
+   tsc exit 0, `checks.sh` exit 0 (103 ok), `release-check.sh` exit 0, run with this text staged.
+
+The change is withdrawn, by the rule above: none of K3, K4, K6 and K8 is refused. Reverted in
+`b7cc373`; the diff is kept outside the repo. K3, K4, K6 and K8 stay open.
+
+What the numbers say, after the fact, setting nothing: K3 reads 5.13%, inside the range of the
+true parents other than D, so no line drawn from true parent files reaches it by this reading. A
+trophectoderm biopsy is many cells. K4 and K6 read between the other true parents and the line D
+sets.
