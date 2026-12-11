@@ -89,9 +89,15 @@ step_run() {
 }
 
 step_score() {
-  local S=$OUT/suite f bad=0
+  local S=$OUT/suite f n bad=0
+  # Exactly one finished pass per file, not merely a DONE at the end. Every record is appended, so a
+  # second run over the same file leaves two complete sets and still ends in DONE, and the scorecard
+  # counts rows, so that reads as doubled accuracy figures. Count the markers instead of the tail.
   for f in "$S"/gains-heldout-{0..8}.out "$S"/gains-{0..5}.out "$S"/invariance-{0..5}.out; do
-    [ "$(tail -n 1 "$f" 2>/dev/null)" = DONE ] || { echo "unfinished: $f"; bad=1; }
+    n=$(grep -c '^DONE$' "$f" 2>/dev/null || true); n=${n:-0}
+    if [ "$n" != 1 ] || [ "$(tail -n 1 "$f" 2>/dev/null)" != DONE ]; then
+      echo "not exactly one finished pass ($n DONE markers): $f"; bad=1
+    fi
   done
   for f in "$S"/census-{two,meas1,recon}-{0..2}.tsv; do [ -s "$f" ] || { echo "missing: $f"; bad=1; }; done
   [ $bad -eq 0 ] || exit 1
