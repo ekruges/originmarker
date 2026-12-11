@@ -1,0 +1,43 @@
+Truth-stated-normal autosomes on the open no-parent arrays: 1677
+Of those, reading below -1.0 log2 under the tool's own centre, so near absent on an array the published table calls normal: 31, 1.8%
+
+Per-array separation, published losses minus published normals. The array centre cancels,
+so this number is a property of the chromosome medians and the published labels only.
+
+| np line | stage | losses | normals | normals near absent | separation | normal median |
+|---|---|---|---|---|---|---|
+| 259 | blastomere | 4 | 13 | 0 | -1.432 | -0.006 |
+| 228 | trophectoderm | 1 | 11 | 0 | -1.418 | +0.000 |
+| 306 | trophectoderm | 1 | 21 | 0 | -0.862 | -0.008 |
+| 296 | trophectoderm | 1 | 21 | 0 | -0.636 | +0.000 |
+| 252 | trophectoderm | 1 | 20 | 0 | -0.556 | +0.000 |
+| 262 | trophectoderm | 1 | 10 | 0 | -0.553 | -0.177 |
+| 298 | single-cell | 1 | 21 | 0 | -0.552 | +0.000 |
+| 308 | single-cell | 2 | 18 | 0 | -0.550 | -0.010 |
+| 319 | trophectoderm | 12 | 9 | 0 | -0.540 | +0.255 |
+| 218 | single-cell | 1 | 20 | 0 | -0.540 | +0.000 |
+| 234 | single-cell | 4 | 17 | 0 | -0.537 | +0.031 |
+| 208 | single-cell | 1 | 20 | 0 | -0.507 | -0.015 |
+| 299 | trophectoderm | 3 | 19 | 0 | -0.503 | +0.054 |
+| 209 | trophectoderm | 1 | 19 | 0 | -0.500 | -0.001 |
+| 327 | single-cell | 1 | 20 | 0 | -0.497 | +0.000 |
+| 323 | blastomere | 12 | 9 | 2 | -0.477 | +0.333 |
+| 311 | haploid | 7 | 12 | 0 | -0.465 | +0.020 |
+| 313 | blastomere | 7 | 14 | 0 | -0.465 | +0.003 |
+| 216 | single-cell | 1 | 20 | 0 | -0.457 | +0.010 |
+| 321 | single-cell | 10 | 10 | 1 | -0.456 | +0.167 |
+| 320 | trophectoderm | 13 | 7 | 0 | -0.443 | +0.279 |
+| 324 | blastomere | 12 | 9 | 2 | -0.438 | +0.425 |
+| 260 | single-cell | 2 | 18 | 0 | -0.399 | -0.017 |
+| 263 | trophectoderm | 1 | 20 | 0 | -0.389 | -0.001 |
+| 248 | trophectoderm | 3 | 18 | 0 | -0.369 | -0.006 |
+| 251 | trophectoderm | 4 | 13 | 0 | -0.351 | +0.000 |
+| 224 | trophectoderm | 1 | 20 | 0 | -0.290 | +0.000 |
+| 322 | single-cell | 6 | 16 | 0 | -0.121 | +0.022 |
+| 309 | blastomere | 4 | 16 | 0 | -0.064 | -0.015 |
+| 329 | trophectoderm | 12 | 10 | 5 | +0.653 | -0.685 |
+| 302 | blastomere | 8 | 13 | 8 | +1.778 | -1.874 |
+| 288 | failed | 1 | 21 | 13 | +1.873 | -1.873 |
+
+Separation, median over arrays: all 32 arrays -0.471; the 26 with no near-absent normal -0.502; the 6 with at least one +0.108
+Drawn losses on the 26 arrays with no near-absent normal: 84
