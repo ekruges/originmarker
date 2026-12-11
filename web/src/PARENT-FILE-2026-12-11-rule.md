@@ -380,3 +380,68 @@ Bars:
 
 The change stands. It also turns four runs from "several" to naming the true father, because the
 mother's carry no longer blocks him. K8 is untouched: the sibling's cell reads male.
+
+## 3. Telling a wrong parent file from the right one on amplified cells: proposal, not pre-registered
+
+Written 11 December 2026 at the coordinator's request. Not graded, not built, not a bar; the owner
+and the coordinator pick.
+
+**What the stretch reading taught.** It read the file against the cell, and the cell side failed. At
+markers monomorphic in the founders, the amplified cells of these lists call a second allele 21% to
+70% of the time (4552420 0.25, 4472413 0.25, 4472422 0.32, 4552418 0.70); the cleaner cells 5.5% to
+10%. Once drop-in nears the share of true heterozygous calls that survive dropout, the cell's
+heterozygous calls carry almost no information, and any statistic built on them fails on the very
+cells where the kills live. So each method below either leaves the cell out or models its noise.
+
+**A. The file's own quality, no cell.** A parent's file is bulk DNA. Every wrong file in the kills
+is an amplified cell (K3, K4, K8), half a cell's calls (K6), or a damaged array (K5, 5% to 20% of
+calls changed). The count that read the cells' drop-in can be read on the file itself: calls other
+than the founders' one genotype at markers monomorphic in the founders. Bulk arrays should read a
+fraction of a percent; amplified cells read 5.5% and up; changing a share p of the calls adds about
+p; half a cell's calls bring half its rate.
+- Needs: the count on every public bulk array (the open lists' parents, the donor series, the blanked
+  true-father files, which carry no-calls rather than wrong calls); a line between the bulk maximum
+  and the wrong-file minimum; a role refusal beside the haploid one in `parentRoleRefusal`, which
+  `om father` already applies to every candidate. A rebuilt parent is homozygous by construction and
+  needs its own reading or the present exemption.
+- Plausibly reaches K3, K4, K5 (all three levels, if bulk arrays read under about 3%), K6 and K8.
+- Does not reach a bulk array of the father's brother or son. Its cause is "an amplified cell or a
+  damaged file", not "a sibling". Its weak point is a poor but true bulk array.
+
+**B. The parent files against each other.** `relatedness.ts` (`om link`) already tells parent from
+sibling from unrelated between two arrays, by opposite homozygotes and their spread over windows
+(181 parent-child pairs at most 0.0238, 166 sibling pairs at least 0.0312). An embryo's two parents
+should read unrelated; a father's slot that reads first-degree to the mother's holds her child or her
+relative, which is a sibling's cell or a cell of the same embryo. In `om father`, a candidate that
+reads first-degree to another candidate is that one's relative, and of the two the amplified one is
+the child.
+- Needs: the mother's file beside the father's (`om father` has no mother input today); a check that
+  the windowed test holds when one side is an amplified cell, since dropout adds opposite homozygotes
+  at roughly half the dropout rate times the het share; a line set on the open lists' father-mother
+  pairs against S2's sibling and same-embryo files read against the mother.
+- Plausibly reaches K3 and K4 (both run with the mother loaded), K8 if `om father` takes the mother,
+  and K6 in part (half a cell's calls read between unrelated and first-degree, refusable as a
+  mixture). Not K5: a damaged father is still unrelated to the mother.
+
+**C. The Mendelian structure against the cell, over many markers.** Score the cell's genotypes
+given the file under parent (one allele shared by descent everywhere), sibling (none, one or two, in
+segments tens of Mb long), same embryo or own calls (two everywhere) and unrelated, with founder
+frequencies and the cell's own error rates; a hidden Markov model over the sharing states along
+each chromosome pools many weak markers. A parent and child never share two alleles by descent, so
+that state alone separates K4 and K6.
+- Needs: per-cell dropout and drop-in (drop-in is read at monomorphic markers; dropout solves from
+  the het rate against Σ2pq); emissions on the B allele fraction rather than calls where drop-in
+  passes about 0.2; a recombination map or Mb as proxy; lines set on the open lists and S2. The hard
+  part: a lost paternal chromosome shares nothing with the true father over its whole length, as a
+  sibling does over a segment, so no-sharing runs must be read with the cell's copy-number segments
+  from intensity, not from het calls.
+- Plausibly reaches K4 and K6 strongly, K3 and K8 through two-allele and no-allele segments, and K5
+  only through a per-file error term that the cell's own dropout confounds.
+- The heaviest of the three, and the only one still reading the noisy side.
+
+**How they fit.** A is cheap, leaves the cell out and plausibly reaches all five kills, but names the
+cause only as "an amplified cell or a damaged file". B names "the mother's child or relative" and
+needs the mother. C alone could speak to a bulk relative's file, and is the most exposed to the noise
+that sank R1b. A natural order: A with its line measured over every public bulk array, then B where
+the mother is loaded, then C only if a bulk relative's file becomes a case the owner wants caught.
+Each would be pre-registered and graded on its own bars before code.
