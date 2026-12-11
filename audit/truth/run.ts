@@ -370,6 +370,9 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
   const said = Object.fromEntries([['sample', path], ['parent', parentPath], ['other', otherPath]]
     .filter(([, p]) => p && readerSaid.has(p)).map(([k, p]) => [k, readerSaid.get(p as string)]))
   if (Object.keys(said).length) rec.reader = said
+  // The notices the card prints of the files (fileScope.sayFileScope): written only where there
+  // is one, so a whole file's record is unchanged.
+  if (res.fileNotices?.length) rec.notices = res.fileNotices
   if (!run.length) return { rec, unit: null }
   const unit = sisterUnit(res, acc, path)
   unitOf.set(unitKey(path, parentPath, otherPath, role, run), unit)

@@ -311,6 +311,9 @@ for (const [format, write] of Object.entries(WIDE)) {
   const again = lineReader(undefined, c.reader.conflicting)
   assert.deepEqual(C.map((l) => again.push(l)).filter((r) => r), c.rows)
   assert.equal(again.repeated, 2, 'both lines of the id are repeats, not lines unread')
+  assert.deepEqual([c.reader.unread, again.unread, e.reader.unread], [0, 0, 0])
+  // A line cut short is unread; a blank line is no line (rule N1, F3).
+  assert.equal(readLines([...E, 'AX-4,1', '', '  ']).reader.unread, 1)
   // Genotypes in an unknown form: counted with the forms quoted, and past L_GT refused naming them.
   const g = readLines([H, 'AX-1,1,100,0,0.1,0.1', 'AX-2,1,200,QQ,0.5,0.2'])
   assert.deepEqual([g.reader.counts.unknown, g.reader.counts.forms], [{ genotype: 1 }, { genotype: ['QQ'] }])

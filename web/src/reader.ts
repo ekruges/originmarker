@@ -178,6 +178,9 @@ export interface LineReader {
   readonly conflicting: ReadonlySet<string>
   /** Lines of a repeated id not given as rows (R4), equal or not: not lines unread. */
   readonly repeated: number
+  /** Lines after the header that are not blank and not a row, less the repeats: the lines the
+   *  card says could not be read as a marker (fileScope.incompleteNotice). */
+  readonly unread: number
   /** What the reader says of the file on every surface, in plain words; empty for a clean file. */
   readonly said: readonly string[]
 }
@@ -301,7 +304,7 @@ export function lineReader(markers?: MarkerMap, leaveOut?: ReadonlySet<string>):
   const seen = new Map<string, string>()
   const conflicting = new Set<string>()
   const outside: Record<string, number> = {}
-  let rows = 0, equal = 0, repeated = 0, nucleotide = 0
+  let rows = 0, equal = 0, repeated = 0, nucleotide = 0, notRows = 0
   /** The row as the reader gives it under R2 to R5, or null for a repeat of an id already read. */
   const kept = (r: TableRow | null): TableRow | null => {
     if (!r) return null
@@ -488,9 +491,12 @@ export function lineReader(markers?: MarkerMap, leaveOut?: ReadonlySet<string>):
   return {
     push(line: string): TableRow | null {
       if (format) {
-        if (format === 'axiom') return kept(markers ? place(parseRow(line, map as ColumnMap, tally)) : parseRow(line, map as ColumnMap, tally))
         if (!line.trim()) return null
-        return kept(place(parse(line)))
+        const r = format === 'axiom'
+          ? kept(markers ? place(parseRow(line, map as ColumnMap, tally)) : parseRow(line, map as ColumnMap, tally))
+          : kept(place(parse(line)))
+        if (!r) notRows += 1
+        return r
       }
       if (!line.trim()) return null
       if (line.startsWith('#CHROM')) {
@@ -529,6 +535,7 @@ export function lineReader(markers?: MarkerMap, leaveOut?: ReadonlySet<string>):
     get counts() { return counts() },
     get conflicting() { return conflicting },
     get repeated() { return repeated },
+    get unread() { return notRows - repeated },
     get said() { return readerSaid(counts()) },
     get firstHeader() { return firstHeader },
   }

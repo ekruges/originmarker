@@ -5,7 +5,7 @@ import {
   type ParentIndex,
 } from './scoreSample'
 import { loadFounderPanel } from './answerKeys'
-import { addCall, emptyPrint, fileReadOf, notInFile, parentNotice, printKey, readerNotice, sameFiles, scopeOf } from './fileScope'
+import { addCall, emptyPrint, notInFile, printKey, sameFiles, sayFileScope, type FileGaps } from './fileScope'
 import {
   emptyChipTally, idAt, idColumn, missingRequired, PANEL_UNREADABLE, recogniseChip,
   tallyChip, unreadableRefusal, useChip,
@@ -62,7 +62,7 @@ import { CallFigure, CellFigure, defectMark, rowMark, segmentMark, withheldMark,
 import { runAlerts, type Defect } from './defects'
 import {
   callTitle, cardSays, chromCells, countText, noSignalChroms, segmentSpanText, defectsForResult, gainCells, notReportable, seenHeading, segmentKindText, drawnOf, figureNote, kindBesideWord, MEASURED_WHERE, measuredSentence,
-  PARENT_SENTENCE, readAgainst, seenMarkText, sexLine, tagOf, WORD, assemblyText, finalWhereOf, foldUnmeasured, dropParentGaps, NO_PARENT_TABLE_SAYS, listPieces, type TablePiece, type ChangeList, stageDoubtText,
+  PARENT_SENTENCE, readAgainst, seenMarkText, sexLine, tagOf, WORD, assemblyText, finalWhereOf, foldUnmeasured, NO_PARENT_TABLE_SAYS, listPieces, type TablePiece, type ChangeList, stageDoubtText,
   PARTLY_LOST_SAYS,
 } from './pageSays'
 import { groupUnits } from './abnormalities'
@@ -166,7 +166,7 @@ function pairedRowsFor(entries: readonly Entry[]): PairedSample[] {
 }
 
 /** Parents whose file is cut short, by their index: kept across Run presses with the index. */
-const parentGaps = new WeakMap<object, { notIn: string[]; unread: number; said: readonly string[] }>()
+const parentGaps = new WeakMap<object, FileGaps>()
 
 /** How many log lines are kept. The oldest are dropped, so a run cannot grow the page without end. */
 const LOG_LINES = 500
@@ -250,7 +250,6 @@ async function profileFile(
   const reader = lineReader(undefined, leave)
   let firstId = ''
   let n = 0
-  let skipped = 0
   // The chip is recognised from the markers against the founder panel's. See platform.ts.
   // NO PANEL, NO READING. Everything this file is read against rests on it, the chip check first,
   // so a file is refused rather than scored with the panel missing: see platform.PANEL_UNREADABLE.
@@ -279,8 +278,7 @@ async function profileFile(
       return
     }
     const r = reader.push(line)
-    // A blank line is no line; any other that is not a row is counted as not read.
-    if (!r) { if (line.trim()) skipped += 1; return }
+    if (!r) return
     if (skip?.has(r.chrom)) return
     if (known) tallyChip(chip, r.probesetId, r.chrom, known)
     if (!firstId) firstId = r.probesetId
@@ -306,8 +304,8 @@ async function profileFile(
       `read again without the ${int(reader.conflicting.size)} ids written with different values`, skip)
   }
   tick({ markers: n })
-  // A repeated marker is not a line unread: the reader says it, read once or left out (rule I1 R4).
-  skipped -= reader.repeated
+  // Lines not read as a marker, as the reader counts them: a repeat is not one (rule I1 R4).
+  const skipped = reader.unread
   if (skipped) log('WARN', `${int(skipped)} rows unparseable, skipped`)
   for (const s of reader.said) log('WARN', `${file.name}: ${s}`)
 
@@ -734,26 +732,15 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
         )
         // Which arrays are units of one embryo is a property of the run, not of this sample.
         const result = await scoreSample({ acc, profile, pat, mat, soloRole, sibs, sampleName: s.file.name, log })
-        Object.assign(result, fileReadOf(profile.byChrom, s.unread ?? 0, profile.build))
-        const rn = readerNotice(s.said ?? [])
-        if (rn) result.fileNotices = [...result.fileNotices ?? [], rn]
         const maternal = acc.tm && mat
           ? classify(acc.tm, mat.heterozygosity, { role: 'maternal', yBearing: sexCall(acc.sex).yBearing })
           : undefined
         const paired = maternal ? pair(result, maternal, agree) : undefined
-        // A parent's file cut short: said once on the card, and nothing said of that parent on the
-        // chromosomes it does not hold.
-        const gp = parentGaps.get(pat)
-        const gm = mat ? parentGaps.get(mat) : undefined
-        for (const [g, who, on] of [[gp, soloRole === 'paternal' ? 'father' : 'mother', result], [gm, 'mother', maternal]] as const) {
-          if (!g) continue
-          for (const n of [parentNotice(who, g.notIn, g.unread), readerNotice(g.said, who)]) {
-            if (n) result.fileNotices = [...result.fileNotices ?? [], n]
-          }
-          if (on) dropParentGaps(on, g.notIn)
-        }
-        const pn = [...gp?.notIn ?? [], ...gm?.notIn ?? []]
-        if (pn.length) result.parentScope = scopeOf([...notIn, ...pn]) ?? 'chromosomes 1 to 22'
+        // What the result says of the files' scope, a parent's file cut short read there as no
+        // parent: one function on every surface, fileScope.sayFileScope.
+        sayFileScope(result, profile, { notIn: [...notIn], unread: s.unread ?? 0, said: s.said ?? [] }, [
+          [parentGaps.get(pat), soloRole === 'paternal' ? 'father' : 'mother', result],
+          [mat ? parentGaps.get(mat) : undefined, 'mother', maternal]])
         const series = { ...plotData(acc, {
           loaded: pat.absent ? null : { role: soloRole, gt: pat.gt }, second: result.parentWithheld ? null : mat?.gt ?? null,
         }), seen: notReportable(result) }
