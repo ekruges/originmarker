@@ -1192,6 +1192,28 @@ export interface ParentageResult {
 }
 
 /** Turn the tallies into the three axes and the class they imply. */
+/**
+ * THE CLASS A SAMPLE WITH ONE PARENTAL GENOME HAS, from the loaded role and whether that parent is
+ * the one present. One allele per locus: if those alleles are the parent's there is no room for a
+ * second complement, so this settles the class without consulting the narrower axis.
+ *
+ * Exported because zygosity is not final when `classify` returns. `scoreSample` reads it again from
+ * the alleles, which drop-in does not fill and allele dropout does not empty, and the class has to
+ * come from the same read the operator is shown. A class decided from a value that no longer exists
+ * is the defect CLASS-FOLLOWS-ZYGOSITY-2026-12-10-rule.md measures: on a pronucleus with heavy
+ * drop-in the band read is withheld, every branch below misses, and the class fell through to
+ * `unclear` while the report printed a confident zygosity beside it.
+ *
+ * An absent role reads as maternal, which is what the two inline expressions this replaces did.
+ */
+export function uniparentalClass(
+  role: 'paternal' | 'maternal' | undefined, present: boolean, verdict: Verdict,
+): OriginClass {
+  const onlyLoaded: OriginClass = role === 'paternal' ? 'androgenetic' : 'gynogenetic'
+  const onlyOther: OriginClass = role === 'paternal' ? 'gynogenetic' : 'androgenetic'
+  return present ? onlyLoaded : verdict === 'no_parental_contribution' ? onlyOther : 'unclear'
+}
+
 export function classify(
   t: Tally,
   parentHeterozygosity: number,
@@ -1410,8 +1432,7 @@ export function classify(
   if (zygosity === 'uniparental_homozygous') {
     // One allele per locus. If those alleles are the parent's there is no room for a second
     // complement, so this settles it without consulting the narrower axis.
-    originClass = present ? onlyLoaded
-      : verdict === 'no_parental_contribution' ? onlyOther : 'unclear'
+    originClass = uniparentalClass(role, present, verdict)
   } else if (zygosity === 'diploid' && present) {
     /**
      * A BOUNDARY BETWEEN TWO HYPOTHESES BELONGS BETWEEN THEM, NOT ON ONE OF THEM.
