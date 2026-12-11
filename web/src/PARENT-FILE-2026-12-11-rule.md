@@ -664,3 +664,184 @@ What the numbers say, after the fact, setting nothing: K3 reads 5.13%, inside th
 true parents other than D, so no line drawn from true parent files reaches it by this reading. A
 trophectoderm biopsy is many cells. K4 and K6 read between the other true parents and the line D
 sets.
+
+## 5. A candidate father whose file reads as the mother's first-degree relative: the rule, written before it was measured
+
+Pre-registration, 11 December 2026, same branch, at `a97c51a`. This is method B of section 3, chosen
+by the coordinator. The file is committed alone, before any code of this item, and before any
+parent pair, true or wrong, is read for it. The line is published, not measured here. No bar moves
+after a result is seen. A failed bar is recorded, and the change is withdrawn as below.
+
+**The science.** A sibling of the embryo, or a cell of the same embryo, shares half its genome with
+the mother identical by descent, along every chromosome. A true father is unrelated to her, outside
+consanguinity. This reads the father's file against the mother's, so the cell's drop-in never
+enters it. The candidate's own file may be amplified, and that is measured below.
+
+### What `relatedness.ts` measures, and why it is not used as it stands
+
+- `relate()` reads three things off two files: the opposite-homozygote rate (of the markers both
+  call homozygous, the share called opposite), gated at `OPPOSITE_HOM_MAX` 0.020; the one-parent
+  heterozygosity call; and the window spread of opposite homozygotes that tells a parent and child
+  from siblings.
+- The 0.020 gate was measured on this corpus's trios. It is not a published line, so it cannot be
+  the line here.
+- It is also the statistic most bent by amplification. A heterozygous marker that loses an allele
+  is called homozygous, and if it kept the allele the other file lacks, the pair reads as opposite
+  homozygotes. The module says so itself: `RELATEDNESS_SEPARABLE_MATERIALS` is bulk only, after
+  `audit/relatedness-by-material.ts` read a blastomere against its confirmed father at 0.0276, over
+  the gate.
+- So it is not fit for a candidate file that may be amplified. The fix goes inside the module: a
+  kinship coefficient by KING's robust estimator, beside `relate()`, with KING's published line.
+  `relate()` itself is not changed.
+
+### The estimator and the line
+
+- **KING-robust** (Manichaikul A, Mychaleckyj JC, Rich SS, Daly K, Sale M, Chen WM. Robust
+  relationship inference in genome-wide association studies. Bioinformatics 2010;26(22):2867-2873,
+  doi:10.1093/bioinformatics/btq559). Over the autosomal markers both files call:
+  kinship = 1/2 - S / (4 H), where S is the sum over markers of (a - b) squared, a and b are each
+  file's count of B alleles (0, 1 or 2), and H is the smaller of the two files' heterozygous counts
+  over those markers. The paper uses the smaller heterozygosity in place of the average.
+- **The line** is KING's first-degree cut, 2^-2.5 = 0.1768 (the paper's Table 1; the KING manual
+  gives over 0.354 as a duplicate or identical twin, 0.177 to 0.354 as first-degree). At or over the
+  line, the pair is refused. Over 2^-1.5 = 0.3536, the sentence says one person in two files, or
+  identical twins.
+- **Consanguinity.** A true father who is the mother's first-degree relative reads at or over the
+  line and is refused, with a sentence that names that case as one of its causes. A second-degree
+  relative or more distant (expected kinship 0.125 or less) reads under the line and is not refused.
+
+### Does it hold up on an amplified file? Measured before this commit, on true parent-child pairs only
+
+With allelic dropout d in one file of a parent-child pair (each heterozygous call loses one allele at
+rate d), KING-robust's expectation is (1 - 3d) / (4(1 - d)). It crosses the line at d = 0.128.
+Dropout lowers an unrelated pair's kinship too. So dropout can make the check miss a relative, and
+cannot make it refuse an unrelated man.
+
+Measured on the 52 cord-blood files of GSE93353, set A (bulk DNA of the child, PsychArray), each
+against its own mother. A scratch script outside the repo built each pair's 3-by-3 table of calls and
+computed KING-robust exactly, with dropout or drop-in added to the cord file:
+
+| added to the cord file | KING-robust over 51 pairs |
+|---|---|
+| nothing | 0.2436 to 0.2531 |
+| dropout 5% | 0.2169 to 0.2297 |
+| dropout 10% | 0.1873 to 0.2008 |
+| dropout 12.8% | 0.1692 to 0.1831 |
+| dropout 15% | 0.1542 to 0.1685 |
+| dropout 20% | 0.1170 to 0.1321 |
+| dropout 30% | 0.0265 to 0.0439 |
+| drop-in 5% (a homozygous call made heterozygous) | 0.1990 to 0.2102 |
+| drop-in 20% | 0.0621 to 0.0790 |
+
+The 52nd pair reads 0.0078 with nothing added: that cord file is not the labelled mother's child.
+It is reported, and it is not used.
+
+So the check holds up on a candidate file with dropout up to about 12% and drop-in up to about 8%.
+A single cell's file often has more of both. Section 4 has already read the wrong files' calls at
+founder-monomorphic markers: the blastomere 4552389 (K4 and K8) calls 37.73% off the founders'
+genotype, and the trophectoderm biopsy 4472412 (K3) calls 5.13%, inside the range of bulk parents.
+**Said before the run: K4 and K8 are likely to read under the line and be missed; K3 is the likeliest
+to be refused.** K3's mother file, D (4472408), is a risk for K3 as well. Its heterozygosity is 0.3455
+(`audit/relatedness-by-material.ts` leaves it out as contaminated), and extra heterozygous calls in
+the file that has more of them lower a parent-child pair's kinship at rare markers.
+
+### Why there is no correction for dropout
+
+A form anchored on the mother's file (her heterozygous count as the only denominator) is not moved
+at all by dropout in the candidate's file. But then extra heterozygous calls in the mother's file
+raise every candidate's kinship, toward 1/2 at rare markers. An unrelated true father read against
+D would read first-degree, and 19 open rows pair the true father with D. Two files cannot tell one
+file's dropout from the other file's extra heterozygous calls. KING's choice of the smaller
+heterozygosity takes the side that never refuses an unrelated man for either. The check keeps that
+side, and it says that on a cell's file, a reading under the line does not show the two are
+unrelated.
+
+### Where it runs, and what it says
+
+- **Both parents loaded:** the harness (`audit/truth/score-array.ts`), `om origin --other`, and
+  the page when a sperm donor and an oocyte donor are loaded. The father's file is read against the
+  mother's. At or over the line, the run is refused with the sentence below.
+- **`om father`** takes no mother today. It gets `--mother <file>`, a small change in `cli/om.ts`.
+  Each candidate is read against that file. A candidate at or over the line is refused with the
+  sentence, and the search runs over the rest, as it does for a candidate the stage refuses.
+  Without `--mother`, the output says the check was not run.
+- **The page's search over several sperm files** is not changed in this item. It does not read the
+  oocyte donor's file today.
+- **Not checked, and the output says so, refusing nothing:** a parent rebuilt from cells, which is
+  homozygous by construction; and a pair with fewer autosomal markers called in both files than the
+  chip's `OPPOSITE_HOM_MARKERS_MIN` (10,000 on the proven chip), the floor `relate()` already uses.
+- **Chips.** KING needs no allele frequencies, so the check runs on any chip the tool reads,
+  including GSE93353's PsychArray.
+
+**The sentence, at or over the line:** "refused: the father's file and the mother's file read as
+first-degree relatives of each other (kinship K over N markers; the published line for first-degree
+relatives is 0.177). A father unrelated to the mother cannot read this way. Either one file is not
+that parent's own DNA (a sibling of the embryo, a cell of the same embryo, another relative, or a
+file with the other parent's DNA mixed in), or the two parents are first-degree relatives." Over
+0.354 it reads "as one person in two files, or identical twins" instead. In `om father` it begins
+"refused as a candidate father: this file and the mother's file read as".
+
+**Under the line, said in the output:** the kinship, the markers and the line, and that on a cell's
+file, which loses alleles, a reading under the line does not show the two are unrelated.
+
+### Wrong files, true pairs, and what is reported
+
+- **K3:** S2 `F1-sibF-D`'s cell and father file (4472412, a trophectoderm biopsy of another embryo
+  of D), with the cell's mother D (4472408) loaded as the mother. S2's own row loads no mother, so
+  the check cannot read it there, and that row is graded only as unchanged.
+- **K4:** `F1-sameF-A`'s cell and father file (4552389, a blastomere of the same embryo), with the
+  cell's mother A (4472407) loaded as the mother. The same holds for S2's own row.
+- **K8:** `om father` on family A's three cells with `--mother 4472407`, in `flip10-plus-sibcell`
+  and `allhet-plus-sibcell`.
+- **True pairs:**
+  - every couple of GSE148488: the four sperm donor arrays against the eight egg donor arrays, 32
+    pairs;
+  - S2's four `clean-two` rows, and the 31 open-list rows that load both parents;
+  - every `om father` run with `--mother` in which the true father is a candidate;
+  - GSE93353 set A's 52 couples, through a scratch copy of the `chip-route` branch with this
+    branch's changes applied;
+  - set B (114 on the NAS) only if it can be reached.
+- **Reported, not bars:**
+  - `F1-sibF` and `F1-sameF` with mother A added;
+  - S2's rows that already load two files: `F1-sibM-D` (a sibling's cell in the mother's slot),
+    `F2-Mflip10`, `F3-Mmixcell30`, `F4-sameF-both`, `F4-sameM-both`, `F4-F-and-rep2asM`, both
+    `F4-F-and-reconF-asM` rows, `F1-donorD-M` and `F1-swap`;
+  - the cumulus arrays 4552423 and 4552424 against the father;
+  - the bend on real cells: every cell of the open list against its own mother and against the
+    father, by the same scratch script.
+
+### What is measured, and how
+
+- **The couples, the cumulus arrays and the open-list cells:** read through the parent-slot code by
+  a scratch script outside the tree, one pair at a time, on the tesla pool.
+- **S2's 53 rows, the four rows above with a mother added, and the 93 open rows:** run with
+  `audit/truth/run.ts` on the commit that carries the change.
+- **`om father`:**
+  - section 2's A and B runs, as they were;
+  - the same runs given the cells' mother with `--mother`: family A's runs with 4472407, and each
+    B run with its own mother. `matpn` and `B-rebuilt` have no single mother and are not rerun.
+- **GSE93353 set A:** `om father` on each couple's cord file, with its father as the candidate and
+  `--mother` its mother.
+- **The base:** section 1's records (`d6d5018`) and section 2's `om father` runs on `115ef48`.
+
+### Bars
+
+1. **No true pair is refused.** That covers every true pair listed above.
+2. **K3 and K4 are refused with the sentence.**
+3. **K8:** in both runs, 4552389 is refused with the sentence and not named.
+4. **The clean records are unchanged:** the 93 open rows and S2's six clean rows, every field,
+   against section 1's base.
+5. **Every `om father` run of section 2 that names a true father still names him,** both as it was
+   and with `--mother` given.
+6. **`npx tsc --noEmit -p .`, `bash scripts/checks.sh` and `bash scripts/release-check.sh` are clean.**
+
+K5 and K6 are out of scope for this item and stay open.
+
+### What withdraws what
+
+- A failure of bar 1, 4 or 5 withdraws the change whole.
+- A failure of bar 2 or 3 is recorded, and the kill it names stays open. The change stands if at
+  least one of K3, K4 and K8 is refused with the sentence and bars 1, 4, 5 and 6 hold. If none of
+  the three is, the change is withdrawn.
+- A failure of bar 6 is fixed if it lies in the change's own code, checks or text. If it lies
+  anywhere else, the change is withdrawn.
