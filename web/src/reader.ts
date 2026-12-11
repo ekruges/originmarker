@@ -61,7 +61,8 @@ import {
 } from './ingest.ts'
 import type { Build } from './buildref.ts'
 import {
-  COLUMN_LABEL, COLUMN_NAMES, SIGNAL_COLUMNS, emptyColumn, missingColumn, missingSignals, norm, type MarkerMap,
+  COLUMN_LABEL, COLUMN_NAMES, SIGNAL_COLUMNS, emptyColumn, fileKind, idColumn, missingColumn, missingSignals, norm,
+  type MarkerMap,
 } from './platform.ts'
 import { plinkRole, plinkRows, type PlinkRead } from './plink.ts'
 
@@ -170,6 +171,9 @@ export interface LineReader {
   readonly declared: { text: string; build: Build | null } | null
   /** Why this file cannot be read at all, though its header was recognised, or null. */
   readonly refusal: string | null
+  /** For a file whose header was never recognised, what the file is where the reader knows it
+   *  (platform.fileKind, rule C); null otherwise, and the caller names the missing columns. */
+  readonly unreadable: string | null
   /** What rule I1 counted while reading: see READER-I1-2026-12-11-rule.md. */
   readonly counts: ReadCounts
   /** Ids written again with different values: every row of them is left out (R4). A streaming
@@ -220,8 +224,14 @@ export const conflictsOf = new WeakMap<object, ReadonlySet<string>>()
 /** How many data rows R1 of the rule file reads before the calls-or-confidences verdict is fixed. */
 const R1_ROWS = 20
 
-/** The column names of a long table, which a matrix of samples must not carry. */
-const CODE_COLUMN = ['chr', 'chromosome', 'position', 'mapinfo', 'genotype', 'call']
+/** How many of a file's first lines are kept for `platform.fileKind` to name the file by. */
+const HEAD_LINES = 40
+
+/** The column names of a long table, and the channels of a Final Report, which a matrix of samples
+ *  must not carry: a header with any of them is not a calls matrix (rule C, C5). */
+const CODE_COLUMN = [...new Set(['chr', 'chromosome', 'position', 'mapinfo', 'genotype', 'call',
+  'sample id', 'sample name', 'gc score', 'theta', 'r', 'x', 'y', 'x raw', 'y raw',
+  ...COLUMN_NAMES.chr, ...COLUMN_NAMES.position, ...COLUMN_NAMES.genotype, ...COLUMN_NAMES.baf, ...COLUMN_NAMES.log2r])]
 
 // --- the wide per-sample table, which is three published shapes and one rule -----------------
 
@@ -259,11 +269,11 @@ const ROLE_KEYS = Object.keys(ROLE).sort((a, b) => b.length - a.length)
  *  which is what the published shapes use, and it has to be present: a bare `x` column names no
  *  sample and is not part of a group. */
 function group(cell: string): { sample: string; role: string } | null {
-  const c = norm(cell)
+  // A role written with dots for its spaces (`B.Allele.Freq`, as R writes names) is that role (rule C, C3).
+  const c = norm(cell).replace(/\./g, ' ')
   for (const k of ROLE_KEYS) {
     if (c.length <= k.length + 1) continue
-    const sep = c[c.length - k.length - 1]
-    if ((sep === '.' || sep === ' ') && c.endsWith(k)) {
+    if (c[c.length - k.length - 1] === ' ' && c.endsWith(k)) {
       return { sample: cell.slice(0, c.length - k.length - 1), role: ROLE[k] }
     }
   }
@@ -281,6 +291,29 @@ function groups(cells: string[]): { samples: string[]; at: Map<string, Record<st
     if (!r) { r = {}; at.set(g.sample, r); samples.push(g.sample) }
     if (!(g.role in r)) r[g.role] = i
   })
+  return samples.length ? { samples, at } : namedSamples(cells)
+}
+
+/**
+ * Rule C, C2: with no sample group, a column naming no known column and followed directly by a B
+ * allele fraction column and a log R ratio column, in either order, is its sample's genotype column;
+ * a known column, a Final Report's `R` among them, is never a sample. GSE93353 writes
+ * `Placenta_P030 | B_Allele_Freq | Log_R_Ratio`, one triple per sample.
+ */
+function namedSamples(cells: string[]): { samples: string[]; at: Map<string, Record<string, number>> } {
+  const lc = cells.map(norm)
+  const known = new Set([...Object.values(COLUMN_NAMES).flat(), ...CODE_COLUMN, ...ROLE_KEYS])
+  const is = (i: number, k: 'baf' | 'log2r') => COLUMN_NAMES[k].includes(lc[i] ?? '')
+  const samples: string[] = []
+  const at = new Map<string, Record<string, number>>()
+  for (let i = 0; i + 2 < cells.length; i += 1) {
+    if (!lc[i] || known.has(lc[i]) || at.has(cells[i])) continue
+    const [baf, log2r] = is(i + 1, 'baf') && is(i + 2, 'log2r') ? [i + 1, i + 2]
+      : is(i + 1, 'log2r') && is(i + 2, 'baf') ? [i + 2, i + 1] : [-1, -1]
+    if (baf < 0) continue
+    samples.push(cells[i])
+    at.set(cells[i], { genotype: i, baf, log2r })
+  }
   return { samples, at }
 }
 
@@ -305,6 +338,9 @@ export function lineReader(markers?: MarkerMap, leaveOut?: ReadonlySet<string>):
   const conflicting = new Set<string>()
   const outside: Record<string, number> = {}
   let rows = 0, equal = 0, repeated = 0, nucleotide = 0, notRows = 0
+  // The file's first lines and the first line naming a marker id column, for fileKind (rule C).
+  const head: string[] = []
+  let idHeader = ''
   /** The row as the reader gives it under R2 to R5, or null for a repeat of an id already read. */
   const kept = (r: TableRow | null): TableRow | null => {
     if (!r) return null
@@ -490,6 +526,8 @@ export function lineReader(markers?: MarkerMap, leaveOut?: ReadonlySet<string>):
 
   return {
     push(line: string): TableRow | null {
+      if (head.length < HEAD_LINES) head.push(line)
+      if (!format && !idHeader && !line.startsWith('#') && idColumn(line)) idHeader = line
       if (format) {
         if (!line.trim()) return null
         const r = format === 'axiom'
@@ -522,8 +560,10 @@ export function lineReader(markers?: MarkerMap, leaveOut?: ReadonlySet<string>):
     get declared() { return declared },
     get refusal() {
       if (format === 'confidences-matrix') return CONFIDENCES_REFUSAL
+      if (format === 'intensity-matrix') return INTENSITY_REFUSAL
       return readRefusal(counts())
     },
+    get unreadable() { return format ? null : fileKind(head, idHeader || firstHeader) },
     get missing() {
       const none = empty().map(emptyColumn)
       if (format === 'axiom') return [...missingSignals(map as ColumnMap), ...none]
@@ -586,6 +626,12 @@ export function readerSaid(c: ReadCounts): string[] {
   }
   return out
 }
+
+/** Rule C, C7: raw intensities and no calls. Read as a file, every marker would be a no-call. */
+export const INTENSITY_REFUSAL = 'Not scored: this is a per-sample raw intensity table (the two allele '
+  + 'signals of each marker) with no genotype calls, which the tool requires. The calls are made from '
+  + "these signals by the chip's clustering in the vendor's software: export the calls, with B allele "
+  + 'fraction and log R ratio, and load those.'
 
 export const CONFIDENCES_REFUSAL = 'Not scored: this is a matrix of call confidences, not of calls. '
   + 'The two are published as a pair with the same header, and read as calls this file reports every '
