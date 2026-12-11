@@ -20,7 +20,7 @@
 import assert from 'node:assert/strict'
 import { relatednessAssessable, REL } from './relatedness.ts'
 import { headerMap, parseRow, accumulate, accumulateBaf, emptyBafSums, finishProfile } from './ingest.ts'
-import { emptyParent, collectParentRow, finishParent, emptyCollected, collectRow, scoreSample, runNotUsedText, parentRoleRefusal } from './scoreSample.ts'
+import { emptyParent, collectParentRow, finishParent, emptyCollected, collectRow, scoreSample, runNotUsedText, parentRoleRefusal, bulkReading, BULK_MIN_MARKERS, type BulkReading } from './scoreSample.ts'
 import { mendelParent, runAlerts } from './defects.ts'
 import { buildReportPdf } from './syngamyPdf.ts'
 import { readFileSync } from 'node:fs'
@@ -1148,14 +1148,33 @@ console.log('scoreSample.check.ts: a refusal names the array when the array is w
   const pronucleus = { hetRate: 0.078, callRate: 0.846, hetBand: 0.029, hetBafSd: 0.287 }
   const spermDonor = { hetRate: 0.163, callRate: 0.955, hetBand: 0.152, hetBafSd: 0.088 }
   const eggDonor = { hetRate: 0.141, callRate: 0.984, hetBand: 0.136, hetBafSd: 0.069 }
+  const bulk: BulkReading = { verdict: 'bulk', markers: 5000, off: 5, rate: 0.001, says: 'Read as bulk DNA from one adult.' }
+  const amplified: BulkReading = { verdict: 'not-bulk', markers: 5000, off: 500, rate: 0.1, says: 'At 5,000 markers' }
   for (const role of ['paternal', 'maternal'] as const) {
-    const said = parentRoleRefusal(pronucleus, false, role)
+    const said = parentRoleRefusal(pronucleus, false, role, bulk)
     assert.ok(/^refused as the (father|mother): this file reads as haploid/.test(said), said)
-    assert.equal(parentRoleRefusal(pronucleus, true, role), '', 'a parent rebuilt from haploid cells stands')
-    assert.equal(parentRoleRefusal(spermDonor, false, role), '')
-    assert.equal(parentRoleRefusal(eggDonor, false, role), '', 'a bulk parent read as single-cell is not refused')
+    assert.equal(parentRoleRefusal(pronucleus, true, role, bulk), '', 'a parent rebuilt from haploid cells stands')
+    assert.equal(parentRoleRefusal(spermDonor, false, role, bulk), '')
+    assert.equal(parentRoleRefusal(eggDonor, false, role, bulk), '', 'a bulk parent read as single-cell is not refused')
+    const cell = parentRoleRefusal(spermDonor, false, role, amplified)
+    assert.match(cell, /^refused as the (father|mother): this file reads like amplified DNA from a single cell or a few cells, not blood or saliva from an adult\. At 5,000 markers/)
+    assert.equal(parentRoleRefusal(spermDonor, true, role, amplified), '', 'a rebuilt parent is not read for it')
   }
-  console.log('  a haploid file is refused as a parent, a rebuilt one and bulk parents are not')
+  // The reading itself: founder-monomorphic markers only, no-calls left out, and not run on too few.
+  const freq = new Map<string, number>()
+  const gt = new Map<string, string>()
+  for (let i = 0; i < 2 * BULK_MIN_MARKERS; i += 1) {
+    freq.set(`m${i}`, i % 2); gt.set(`m${i}`, i < 20 ? 'AB' : i % 2 ? 'BB' : 'AA')
+  }
+  freq.set('poly', 0.3); gt.set('poly', 'AB'); gt.set('m1', 'NC'); gt.set('offpanel', 'AB')
+  const r = bulkReading(gt, freq, false)
+  assert.deepEqual([r.markers, r.off], [2 * BULK_MIN_MARKERS - 1, 19], 'one off call made a no-call leaves both counts')
+  assert.notEqual(r.verdict, 'not-run')
+  assert.equal(bulkReading(gt, freq, true).verdict, 'not-run')
+  assert.match(bulkReading(gt, null, false).says, /not checked: no founder panel is loaded/)
+  const few = bulkReading(new Map([...gt].slice(0, 500)), freq, false)
+  assert.equal(few.verdict, 'not-run'); assert.match(few.says, /under the 1,000 the check needs/)
+  console.log('  a haploid file and a file that is not bulk DNA are refused as a parent, a rebuilt one and bulk parents are not')
 }
 
 

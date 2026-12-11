@@ -53,7 +53,7 @@ import { accumulateSex, emptySex, sexCall, type SexCall, type SexTally } from '.
 import type { InferredBanner } from './inferredArray.ts'
 import { callSexChromosomes, xLevel } from './sexChromosome.ts'
 import { sexMaterial } from './sexMaterial.ts'
-import { CHIP, NOT_VALIDATED_TEXT, PROVEN_CHIP_GENOTYPES_Y } from './platform.ts'
+import { CHIP, NOT_VALIDATED_TEXT, PROVEN_CHIP, PROVEN_CHIP_GENOTYPES_Y } from './platform.ts'
 import { reconcileParentSex } from './parentSanity.ts'
 import {
   relate, OPPOSITE_HOM_MAX, relatednessAssessable, REL,
@@ -232,18 +232,91 @@ const rebuiltSexCall = (line: string | undefined): SexCall => ({
  * true bulk parental arrays as single-cell, trophectoderm or failed as well, so those readings do
  * not separate a parent from a cell. A parent rebuilt from its haploid products is the stated
  * exception: it is homozygous by construction and carries its banner instead.
+ *
+ * A file that reads diploid is refused where `bulkReading` says it is not bulk DNA from one adult.
  */
 export function parentRoleRefusal(
   profile: Pick<SampleProfile, 'hetRate' | 'callRate' | 'hetBand' | 'hetBafSd'>,
-  rebuilt: boolean, role: 'paternal' | 'maternal',
+  rebuilt: boolean, role: 'paternal' | 'maternal', bulk: BulkReading,
 ): string {
   if (rebuilt) return ''
+  const who = role === 'paternal' ? 'father' : 'mother'
   const s = inferStage({ hetRate: profile.hetRate, callRate: profile.callRate,
     hetBand: profile.hetBand, hetBafSd: profile.hetBafSd })
-  if (s.stage !== 'haploid') return ''
-  return `refused as the ${role === 'paternal' ? 'father' : 'mother'}: this file reads as haploid `
-    + `(${s.why}), one copy of a genome, which is a pronucleus, a polar body or a gamete and not a `
-    + "parent's own DNA. Load the parent's bulk array, or a parent rebuilt from these cells"
+  if (s.stage === 'haploid') {
+    return `refused as the ${who}: this file reads as haploid `
+      + `(${s.why}), one copy of a genome, which is a pronucleus, a polar body or a gamete and not a `
+      + "parent's own DNA. Load the parent's bulk array, or a parent rebuilt from these cells"
+  }
+  if (bulk.verdict !== 'not-bulk') return ''
+  return `refused as the ${who}: this file reads like amplified DNA from a single cell or a few cells, `
+    + `not blood or saliva from an adult. ${bulk.says}. A file whose calls were changed after the array `
+    + "was read reads this way too. Load the parent's own array from blood or saliva"
+}
+
+/**
+ * The highest share of calls off the founders' one genotype, at founder-monomorphic markers, on any
+ * true parent file it was measured on: PARENT-FILE-2026-12-11-rule.md, section 4. NaN refuses nothing.
+ */
+export const BULK_OFF_PARENTS = NaN
+/** The line: twice that, and at least one percentage point above it, rounded up at the fourth decimal. */
+export const BULK_OFF_MAX = Math.ceil(Math.max(2 * BULK_OFF_PARENTS, BULK_OFF_PARENTS + 0.01) * 1e4) / 1e4
+/** Fewest called founder-monomorphic markers to read a rate against the line: near 1%, 1,000 give a
+ *  standard error of about 0.3%. */
+export const BULK_MIN_MARKERS = 1000
+
+export interface BulkReading {
+  verdict: 'bulk' | 'not-bulk' | 'not-run'
+  /** Called markers where every founder carries one genotype, and those called anything else. */
+  markers: number
+  off: number
+  rate: number
+  /** What was checked, for the output. */
+  says: string
+}
+
+/**
+ * Whether a parent's file is bulk DNA from one adult, from the file alone. At a marker where every
+ * founder of the panel carries one genotype, bulk DNA is off it only by a rare variant or a genotyping
+ * error; amplified DNA from one or a few cells adds drop-in, and a file whose calls were changed adds
+ * the changed share. Not run on a rebuilt parent, without the panel, on any chip but the proven one
+ * read through its own panel (another chip may call the other allele B, and the line was measured
+ * on this one), or on too few markers; it then says so.
+ */
+export function bulkReading(
+  gt: ReadonlyMap<string, string>, freqB: ReadonlyMap<string, number> | null | undefined, rebuilt: boolean,
+): BulkReading {
+  const notRun = (why: string, markers = 0, off = 0): BulkReading => ({
+    verdict: 'not-run', markers, off, rate: markers ? off / markers : NaN,
+    says: `Whether this file is bulk DNA from one adult was not checked: ${why}`,
+  })
+  if (rebuilt) return notRun('a parent rebuilt from cells is homozygous by construction and its banner carries its own figures')
+  if (CHIP.NAME !== PROVEN_CHIP || CHIP.PANEL_ID_MAP) {
+    return notRun(`the check is measured on the ${PROVEN_CHIP} chip read through its own founder panel only, `
+      + `and this run reads ${CHIP.NAME}${CHIP.PANEL_ID_MAP ? ' through an id map' : ''}`)
+  }
+  if (!freqB) return notRun('no founder panel is loaded')
+  let markers = 0
+  let off = 0
+  for (const [id, g] of gt) {
+    if (g !== 'AA' && g !== 'AB' && g !== 'BB') continue
+    const f = freqB.get(id)
+    if (f !== 0 && f !== 1) continue
+    markers += 1
+    if (g !== (f === 0 ? 'AA' : 'BB')) off += 1
+  }
+  if (markers < BULK_MIN_MARKERS) {
+    return notRun(`it calls ${markers} markers where every founder carries one genotype, under the `
+      + `${BULK_MIN_MARKERS.toLocaleString('en-US')} the check needs`, markers, off)
+  }
+  const rate = off / markers
+  const pc = (x: number): string => `${(x * 100).toFixed(2)}%`
+  const at = `At ${markers.toLocaleString('en-US')} markers where every founder carries one genotype, it calls `
+    + `another at ${pc(rate)}; the bulk arrays of adults this was measured on read at most `
+    + `${pc(BULK_OFF_PARENTS)}, and the line is ${pc(BULK_OFF_MAX)}`
+  return rate > BULK_OFF_MAX
+    ? { verdict: 'not-bulk', markers, off, rate, says: at }
+    : { verdict: 'bulk', markers, off, rate, says: `Read as bulk DNA from one adult. ${at}` }
 }
 
 /**

@@ -1,7 +1,7 @@
 import { breathe } from './scan'
 import { lrrWindows, sisterGains, sisterUnitOf, type LrrWindow } from './sisterGain'
 import {
-  collectParentRow, collectRow, emptyCollected, emptyParent, finishParent, noParent, parentRoleRefusal, scoreSample,
+  bulkReading, collectParentRow, collectRow, emptyCollected, emptyParent, finishParent, noParent, parentRoleRefusal, scoreSample,
   type ParentIndex,
 } from './scoreSample'
 import { loadFounderPanel } from './answerKeys'
@@ -592,7 +592,9 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
           : undefined
         const idx = finishParent(pacc, profile.build.build, banner)
         // A file that is not a parent's own DNA is refused in the role: see parentRoleRefusal.
-        const refused = parentRoleRefusal(profile, !!e.inferred, e.role === 'oocyte' ? 'maternal' : 'paternal')
+        const bulk = bulkReading(idx.gt, (await loadFounderPanel())?.freqB, !!e.inferred)
+        log('CALL', `${what}: ${bulk.says}`)
+        const refused = parentRoleRefusal(profile, !!e.inferred, e.role === 'oocyte' ? 'maternal' : 'paternal', bulk)
         if (refused) throw new Error(`${e.file.name} is ${refused}`)
         if (notIn.length || e.unread) parentGaps.set(idx, { notIn, unread: e.unread ?? 0 })
         if (banner) {

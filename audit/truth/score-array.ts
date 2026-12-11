@@ -11,7 +11,7 @@ import {
   emptyBuildSums, accumulateBuild, buildVerdict, accumulate, accumulateBaf, emptyBafSums,
   finishProfile,
 } from '../../web/src/ingest.ts'
-import { noParent, emptyParent, collectParentRow, finishParent, emptyCollected, collectRow, parentRoleRefusal, scoreSample } from '../../web/src/scoreSample.ts'
+import { noParent, emptyParent, collectParentRow, finishParent, emptyCollected, collectRow, parentRoleRefusal, bulkReading, scoreSample } from '../../web/src/scoreSample.ts'
 import { parsePanel, panelThrough, parseIdMap, FOUNDER_PANEL_PATH, emptySameHom, addSameHom } from '../../web/src/answerKeys.ts'
 import { parseInferredBanner, MARK_BYTES } from '../../web/src/inferredArray.ts'
 import { emptyHomTally, addHomozygous } from '../../web/src/informationRatio.ts'
@@ -97,7 +97,7 @@ export function parentIndex(path: string, role: 'paternal' | 'maternal' = 'pater
   const profile = finishProfile(path, byChrom, bafSums, first)
   const idx = finishParent(acc, profile.build.build, banner)
   // The page refuses this file in a parental role; so does the harness. See parentRoleRefusal.
-  const refused = parentRoleRefusal(profile, !!banner, role)
+  const refused = parentRoleRefusal(profile, !!banner, role, bulkReading(idx.gt, panel.freqB, !!banner))
   if (refused) throw new Error(`${path} is ${refused}`)
   parents.set(path, idx)
   return idx
