@@ -855,25 +855,34 @@ export function unreadableRefusal(missing: string[], ids: ChipTally | null): str
   return unreadableText(missing)
 }
 
+/** The same, fed a line at a time, so a reader streaming a file need not hold it. */
+export function unreadableTally(known: Known | null | undefined): { push(line: string): void; text(): string } {
+  let n = 0
+  let header = ''
+  let col: { index: number; delim: string } | null = null
+  const t = emptyChipTally()
+  return {
+    push(l) {
+      const i = n
+      n += 1
+      if (col) {
+        const id = l ? idAt(l, col) : ''
+        if (id && known) { t.markers += 1; if (known.has(id)) t.known += 1 }
+        return
+      }
+      if (i >= 200 || !l || !l.trim() || l.startsWith('#')) return
+      if (!header) header = l
+      col = idColumn(l)
+      if (col) header = l
+    },
+    text: () => unreadableRefusal(header ? missingRequired(header) : REQUIRED_COLUMNS.map(missingColumn),
+      col && known ? t : null),
+  }
+}
+
 /** The same, for a reader holding the whole file as lines. */
 export function unreadableLines(lines: readonly string[], known: Known | null | undefined): string {
-  let header = -1
-  let col: { index: number; delim: string } | null = null
-  for (let i = 0; i < Math.min(lines.length, 200); i += 1) {
-    const l = lines[i]
-    if (!l || !l.trim() || l.startsWith('#')) continue
-    if (header < 0) header = i
-    col = idColumn(l)
-    if (col) { header = i; break }
-  }
-  const missing = header < 0 ? REQUIRED_COLUMNS.map(missingColumn) : missingRequired(lines[header])
-  if (!col || !known) return unreadableRefusal(missing, null)
-  const t = emptyChipTally()
-  for (let i = header + 1; i < lines.length; i += 1) {
-    const id = lines[i] ? idAt(lines[i], col) : ''
-    if (!id) continue
-    t.markers += 1
-    if (known.has(id)) t.known += 1
-  }
-  return unreadableRefusal(missing, t)
+  const u = unreadableTally(known)
+  for (const l of lines) u.push(l)
+  return u.text()
 }
