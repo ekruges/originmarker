@@ -1,0 +1,183 @@
+# Chip route: six read-wrong and crash items of 3.26, written before any code
+
+Written 2026-12-11 on branch `chip-route` from main `d6d5018`, before any code change and before
+any measurement these bars govern. Item 3.26, from the measurement in entry 4an of the closing plan.
+The owner's words: "take any file must be true, and fail loudly is a high priority without loss of
+any". The bar: **no file that can be read correctly is refused, no correct call is lost, and nothing
+is ever read wrong in silence.**
+
+A failed bar is recorded in section 4 and the part it governs is withdrawn. No bar moves after a
+result. Arrays are named here by set and number only; the key from number to file is untracked,
+beside the runs, under `om-dev:/root/cr/`.
+
+## 0. The sets measured
+
+- **A.** The 104 adult parent arrays of GSE93353 Batch 1 already split one per file on om-dev
+  (52 fathers, 52 mothers, Illumina PsychArray-24).
+- **B.** The 114 adult parent arrays of GSE93353 Batch 2 (57 fathers, 57 mothers), cut one per file
+  from the published table on the NAS by an untracked script, in the shape of set A. Streamed to the
+  command line through a named pipe, so om-dev's disk holds none of them.
+- **C.** The 135 GSE148488 UK Biobank Axiom arrays on om-dev, the proven chip.
+- **D.** Four `om origin` runs on set C trios: two with the father alone, one with the father and
+  `--other` mother, one with the mother alone.
+- **M.** The GSE117672 mole: one Illumina Final Report, CytoSNP-12 v2.1, bulk tissue.
+- **S.** The first sample of the GSE186441 Axiom calls matrix, cut to a one-sample calls matrix.
+- **L.** The large public tables: GSE93353 Batch 1 and Batch 2, GSE25925 raw data, GSE33522 raw XY,
+  GSE33522 Final Report, each streamed from the NAS; and a prefix of the GSE33522 Final Report cut
+  past 536,870,888 characters unpacked, the longest string the command line's runtime makes.
+
+The flag route for sets A and B is
+`om stage <file> --marker-map psycharray24-v1-1-grch37.tsv.gz --bulk-heterozygosity 0.179`.
+
+## 1. The causes, read off the code
+
+1. **Flag route.** `platform.foreignChip` is `CYTOSNP12_FIELDS` with every field marked not
+   validated. `--bulk-heterozygosity` passes the one gate in `stage.inferStage` (an unvalidated
+   `BULK_HETEROZYGOSITY` infers no stage unless one is supplied), and from there the stage reads
+   CytoSNP-12's measured cuts: the rungs `[0.2892, 0.2892, 0.0844]`, the ceiling 0.316 the command
+   line passes explicitly, and the haploid line 0.0339. The supplied figure reaches only the dropout
+   `1 - h / bulk`. So an adult at 17.6% against 17.9% implies 1.9% dropout and lands on the
+   single-cell rung, whose floor 0.119 then replaces it. `oneParentOrigin.BULK_HETEROZYGOSITY` stays
+   CytoSNP-12's 0.310 on the same run, and the run prints "0.31 -> 0.179" as if 0.31 were shipped
+   for that chip.
+2. **`--panel`.** `cli/om.ts` `shippedKnown()` takes the marker ids the proven chip is recognised by
+   from `--panel` when given, and `platform.recogniseChip` reads a share over 0.5 as the proven chip
+   and hands it `AXIOM`. A panel is a frequency table: one built from PsychArray arrays holds
+   PsychArray ids, so a PsychArray file reads as the UK Biobank Axiom with Axiom's profile. Nothing
+   names the profile used.
+3. **The mole.** Not yet known: section 3.
+4. **Large tables.** `cli/om.ts` `readArray` holds the unpacked file as one string.
+5. **Gzipped maps.** `cli/om.ts` `otherChip` reads `--marker-map` with `readFileSync(m, 'utf8')`.
+6. **The shipped Axiom map.** The page (`dropped.asSamples`) places a format that carries no position
+   (`dropped.POSITIONLESS`) through the run chip's shipped marker map; the command line gives the
+   reader no map unless `--marker-map` is given.
+
+## 2. The rules
+
+**R1, the flag route.** A bulk heterozygosity given by `--bulk-heterozygosity` for a chip with none
+measured becomes that run's `BULK_HETEROZYGOSITY`, so every module reading the chip's figure reads
+it. The two stage cuts with a measured relation to it follow it, each at the proven chip's own
+ratio: the one-genome ceiling at 0.25/0.168 of it and the bulk rung at 0.158/0.168 of it (CytoSNP-12,
+measured separately, has its bulk rung at 0.2892/0.310, the same ratio within 0.01). The rungs under
+bulk and the haploid line are measured on no array of such a chip, so an array under the bulk rung,
+or demoted from it by an amplified allele-fraction spread, is given no material: stage `unknown`,
+with the cause. A ceiling refusal names the supplied figure. Chips with their own measured figure
+(the proven chip, CytoSNP-12 with `--chip cytosnp12`) are untouched.
+
+**R2, the panel.** Which chip a file is from is read against the proven chip's own marker list, the
+shipped founder panel, always. `--panel` names the frequency table scoring reads and nothing else.
+Every run that reads an array states the profile it read with: a `Chip profile:` line at the end of
+text output and a `chip` field in JSON, giving the profile's name, how many of its constants are not
+validated on it, and its bulk heterozygosity.
+
+**R3, the mole.** Find the cause first, among: the Final Report reading, the marker map, allele
+orientation, the stage arithmetic, the biology. Change code only where one of these is a defect.
+Section 3 records the diagnosis and the rule for any change.
+
+**R4, streaming.** The command line reads every file line by line, inflating gzip as it streams, in
+one pass, never holding the unpacked file whole. The head is read as the page reads it
+(`dropped.HEAD_BYTES` of the file, inflated), so a file whose head names more than one sample is
+refused from the head with the page's words.
+
+**R5, gzipped maps.** `--marker-map` and `--id-map` are inflated when their bytes are gzip, the test
+the page makes (`fileLines.isGzip`), whatever the name.
+
+**R6, the shipped map.** With no `--marker-map`, a file whose format carries no position is read
+through the run chip's shipped marker map, exactly where the page does; a file placed by none of it
+is refused with the page's `nonePlacedText`, and a chip with no shipped map with `noMapText`.
+
+## 3. The mole: diagnosis, and the rule for any change
+
+**Diagnosis, run before this file was written** (an independent Python read of the Final Report's
+own `Allele1 - AB`/`Allele2 - AB` columns against the shipped CytoSNP-12 map, untracked):
+
+- Reading: 298,563 rows; heterozygosity over all called rows 13.45%, the tool's 13.46%. Over placed
+  autosomes, 272,069 called of 277,160 (98.2%), 14.24% heterozygous. The reading is right.
+- Map: 277,160 of 298,563 rows placed on autosomes; heterozygosity is 13.45% placed or not. Not the
+  map.
+- Orientation: a heterozygote is two different allele letters whichever is A; allele fraction at the
+  38,740 heterozygous calls has mean 0.499. Not orientation.
+- Biology: in 551 windows of 5 Mb, 270 read under 2% heterozygous and 3 more under 5% (49.5% of
+  windows), and the windows over 15% sit at a median of 29.9%, the chip's bulk 31.0%. Chromosomes
+  4, 16 and 17 read 0.000; 13 and 14 read 0.306 and 0.300. Allele fraction at heterozygous calls
+  spreads 0.033, a third of the 0.11 bar for amplified material. This is two paternal genomes that
+  share one haplotype over about half their length, a dispermic androgenetic genome, read on
+  unamplified tissue. Dropout falls at random and cannot empty some chromosomes and leave others at
+  the bulk rate.
+- The stage then does what its code says: heterozygosity is its only material axis under bulk, and
+  `stage.ts` records that uniparental disomy and long homozygosity are "absorbed into the estimate",
+  "enough to classify bulk DNA as a single cell with nothing in the output indicating a problem".
+  That is reading wrong in silence, which the owner's bar does not allow, so it is a defect.
+
+**R3a, the change.** An array the ladder would put under bulk, whose own measurements say the
+shortfall is not dropout, is given no material and no dropout figure: stage `unknown`, with the
+cause. "Not dropout" is both of: the array calls and scatters as bulk DNA does by the measured
+rule `stageDoubt` already applies (call rate 0.94 or more, allele-fraction spread 0.115 or less),
+and its heterozygosity is localised across autosomes (`hetSpread` at or over
+`HET_SPREAD_LOCALISED`, 0.50). Nothing else moves.
+
+## 4. The bars
+
+Each is measured as stated, first on main (the "before"), then on the branch.
+
+**Global**
+- **G1. The proven chip unchanged.** Every array of set C through `om stage --json`, and every run of
+  set D through `om origin --json`: identical output before and after, field for field, apart from
+  the added `chip` field. Measured by a script that deletes `chip` and compares the parsed JSON.
+- **G2. The two surfaces agree.** On every file both read: rows (id, chromosome, position, genotype,
+  allele fraction, log R), profile (call rate, heterozygosity, band, spread) and `inferStage` from that
+  profile are identical between the page's read path (`dropped.asSamples`, then `fileLines.eachLine`
+  through `reader.lineReader`, run in node with the shipped map served from `web/public`) and
+  `om stage --json`. Measured on set S and on ten arrays of set C; and `cli/crossSurface.check.ts`
+  passes, including section 3 on one real set C trio.
+- **G3.** `npx tsc --noEmit -p .` in `web/`, `scripts/checks.sh` and `scripts/release-check.sh` clean.
+
+**Item 1**
+- **B1.1** Every array of sets A and B through the flag route reads `bulk`, or reads `unknown` or
+  `failed` with a cause its own printed numbers make true. Required: zero arrays read
+  `trophectoderm`, `single-cell`, `blastomere` or `haploid`.
+- **B1.2** No printed reason pairs a material with an implied dropout outside that material: every
+  `bulk` reason states an implied dropout under 1 - 0.158/0.168 = 5.95%.
+- **B1.3** The route without `--bulk-heterozygosity` refuses as before, same words.
+- **B1.4 (withdraws item 1)** Any array of A or B on an amplified rung or haploid after the change, or
+  G1 failing, withdraws the change.
+
+**Item 2**
+- **B2.1** Set A's first father with `--panel <the PsychArray panel>` alone: before, read as the UK
+  Biobank Axiom; after, refused as not the proven chip. With `--panel` and the flag route: read as the
+  undeclared chip, and the run says so.
+- **B2.2** Every run of every bar here states its chip profile in text and JSON.
+- **B2.3 (withdraws item 2)** Any array of set C refused after the change, or G1 failing.
+
+**Item 3**
+- **B3.1** Set M through `--marker-map <shipped CytoSNP map> --chip cytosnp12` reads stage `unknown`
+  with the cause; before, `single-cell`, 56.6%.
+- **B3.2 (withdraws item 3)** On set C, any array whose `om stage` output changes, or the condition of
+  R3a holding on any array of set C. On sets A and B, the condition holding on any array that read
+  `bulk` before.
+
+**Item 4**
+- **B4.1** Every table of set L: no crash; refused with a true cause or read. The prefix cut past the
+  string limit: before, the crash; after, it streams to the end.
+- **B4.2** Peak resident memory on the prefix cut, after: under 2,800 MB.
+- **B4.3** Rows unchanged on every file the old path read: covered by G1, B1 (call rate and
+  heterozygosity identical to four decimals before and after on every array of sets A and B that
+  reads), and set M (the same numbers on both runs).
+- **B4.4 (withdraws item 4)** Any file read before whose rows or profile differ after.
+
+**Item 5**
+- **B5.1** Set M with the shipped `cytosnp12-v2-1-grch37.tsv.gz` gives byte-identical output to the
+  same run with that map hand-gunzipped. Before: refused, "no markers on chromosomes 1 to 22".
+- **B5.2** Set A's first father with the gzipped and the plain PsychArray map: byte-identical output.
+- **B5.3 (withdraws item 5)** Any difference.
+
+**Item 6**
+- **B6.1** Set S reads on the command line with no `--marker-map`; before, refused with the false
+  cause "no markers on chromosomes 1 to 22". G2 holds on it.
+- **B6.2** The whole GSE186441 calls matrix is refused from its head, naming its sample count, with no
+  crash and no kill.
+- **B6.3 (withdraws item 6)** G1 failing, or set S differing between the two surfaces.
+
+## 5. Results
+
+Written after the measurements, below this line, without editing anything above it.
