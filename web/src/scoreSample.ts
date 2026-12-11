@@ -88,8 +88,8 @@ import {
 import { motherFromRun, routeGains, type RunMarker, type RouteChrom, type RunStatus } from './motherFromRun.ts'
 import {
   emptyCarryTally, addCarry, parentGenome, parentGenomeSentence, parentGenomeNotice,
-  parentGenomeRefusal, UNREAD, emptyPairTally, addPair, parentFile,
-  type CarryTally, type PairTally,
+  parentGenomeRefusal, UNREAD,
+  type CarryTally,
 } from './parentGenome.ts'
 import {
   inferStage, stageDefaults, type Stage, PANEL_ANCHOR_CALL_RATE, parentOverCeiling, MAX_DIPLOID_HET,
@@ -309,9 +309,6 @@ export interface Collected {
    *  founder frequencies. See parentGenome.ts. */
   carryByChrom: Map<string, CarryTally> | null
   carryMatByChrom: Map<string, CarryTally> | null
-  /** The file in each slot against the cell in stretches, on the same markers. See parentGenome.parentFile. */
-  pairPat: PairTally | null
-  pairMat: PairTally | null
   /** Per autosome, the markers the likelihood scans of otherParentLoss.ts read against each loaded
    *  parent. Null where that parent is not loaded or the panel carries no founder frequencies. */
   otherByChrom: Map<string, OtherMarker[]> | null
@@ -394,8 +391,6 @@ export function emptyCollected(
     shareByChrom: (panel as FounderPanel | null | undefined)?.freqB ? new Map() : null,
     carryByChrom: (panel as FounderPanel | null | undefined)?.freqB && !pat.absent ? new Map() : null,
     carryMatByChrom: (panel as FounderPanel | null | undefined)?.freqB && mat ? new Map() : null,
-    pairPat: (panel as FounderPanel | null | undefined)?.freqB && !pat.absent ? emptyPairTally() : null,
-    pairMat: (panel as FounderPanel | null | undefined)?.freqB && mat ? emptyPairTally() : null,
     otherByChrom: (panel as FounderPanel | null | undefined)?.freqB && !pat.absent ? new Map() : null,
     otherMatByChrom: (panel as FounderPanel | null | undefined)?.freqB && mat ? new Map() : null,
     shareWByChrom: (panel as FounderPanel | null | undefined)?.freqB && !mat && pat.inferred
@@ -495,8 +490,6 @@ export function collectRow(
         if (acc.carryMatByChrom && mat) {
           addCarry(carryTally(acc.carryMatByChrom, r.chrom), mg, r.genotype, fq)
         }
-        if (acc.pairPat) addPair(acc.pairPat, r.chrom, r.pos, fa, r.genotype, fq)
-        if (acc.pairMat && mat) addPair(acc.pairMat, r.chrom, r.pos, mg, r.genotype, fq)
       }
     }
     if (acc.otherByChrom) pushOther(acc.otherByChrom, fa, r, (acc.panel as FounderPanel).freqB!)
@@ -745,15 +738,10 @@ export async function scoreSample(input: {
   // same tallies as the copy state below, against the father in either configuration, so one
   // reconstructed parent and two measured ones give one stage.
   // WHOSE GENOME IS THIS, before any allele is read against a parent. See parentGenome.ts.
-  // And who the file in each slot is to this cell, read in stretches (parentGenome.parentFile).
-  const genomeOf = (m: Map<string, CarryTally> | null, pair: PairTally | null) => {
-    if (!m) return UNREAD
-    const auto = new Map([...m].filter(([c]) => isAutosome(c)))
-    const g = parentGenome([...auto.values()])
-    return pair ? { ...g, file: parentFile(pair, auto) } : g
-  }
-  const patGenome = genomeOf(acc.carryByChrom, acc.pairPat)
-  const matGenome = mat ? genomeOf(acc.carryMatByChrom, acc.pairMat) : undefined
+  const genomeOf = (m: Map<string, CarryTally> | null) => (m
+    ? parentGenome([...m].filter(([c]) => isAutosome(c)).map(([, t]) => t)) : UNREAD)
+  const patGenome = genomeOf(acc.carryByChrom)
+  const matGenome = mat ? genomeOf(acc.carryMatByChrom) : undefined
   // The copy states count genomes only where the parent's is among them: against an adult whose
   // genome is not in the array they read that adult's copy lost whatever the array holds.
   const parentShown = patGenome.verdict === 'carries' || patGenome.verdict === 'unread'
@@ -762,16 +750,12 @@ export async function scoreSample(input: {
   const copyStates = acc.shareByChrom && parentShown
     ? [...acc.shareByChrom].filter(([c]) => isAutosome(c)).map(([, t]) => shareCall(t).state)
     : undefined
-  const stageWith = (cs: typeof copyStates) => reconcileStage(
-    inferStage({ ...profile, dropIn: panelDropIn, information: panelInformation, copyStates: cs }, {
+  const stageAgreement = reconcileStage(
+    inferStage({ ...profile, dropIn: panelDropIn, information: panelInformation, copyStates }, {
       panelHeterozygosity: stageAnchors.length ? Math.min(...stageAnchors) : undefined,
       ...input.stageOpts,
     }), input.declaredStage, stageDefaults,
   )
-  const stageAgreement = stageWith(copyStates)
-  // The cell's own ploidy with the file's copy states left out, since the file is what is in question.
-  const ownPloidy = copyStates ? stageWith(undefined).inferred.ploidy : stageAgreement.inferred.ploidy
-  for (const g of [patGenome, matGenome]) if (g?.file) g.file.ploidy = ownPloidy
   // The material goes in because the whole-chromosome magnitude gate depends on it. Bulk here means
   // the stage reads bulk AND the array calls at a bulk rate: a single cell amplified by MDA can
   // read bulk heterozygosity through drop-in, and its call rate is what it cannot hide. See

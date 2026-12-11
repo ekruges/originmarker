@@ -11,18 +11,14 @@
  * is named: the check does not tell a parent from a parent's close relative, and a cell carries its
  * mother's genome as surely as its father's.
  */
-import {
-  addCarry, addPair, emptyCarryTally, emptyPairTally, parentFile, parentGenome,
-  type CarryTally, type PairTally, type ParentGenome,
-} from './parentGenome.ts'
+import { addCarry, emptyCarryTally, parentGenome, type CarryTally, type ParentGenome } from './parentGenome.ts'
 import { isAutosome } from './parentage.ts'
 
-/** Per candidate, per autosome, the parent check's tally against one array, and the stretch tally
- *  of parentGenome.parentFile. */
-export type CandidateTallies = { carry: Map<string, CarryTally>; pair: PairTally }[]
+/** Per candidate, per autosome, the parent check's tally against one array. */
+export type CandidateTallies = Map<string, CarryTally>[]
 
 export const emptyCandidateTallies = (candidates: number): CandidateTallies =>
-  Array.from({ length: candidates }, () => ({ carry: new Map(), pair: emptyPairTally() }))
+  Array.from({ length: candidates }, () => new Map())
 
 /**
  * One row of the array into every candidate's tally. The same markers scoreSample tallies for a
@@ -30,22 +26,20 @@ export const emptyCandidateTallies = (candidates: number): CandidateTallies =>
  */
 export function addCandidateRow(
   t: CandidateTallies, candidates: readonly ReadonlyMap<string, string>[],
-  r: { chrom: string; probesetId: string; genotype: string; pos?: number }, freqB: ReadonlyMap<string, number>,
+  r: { chrom: string; probesetId: string; genotype: string }, freqB: ReadonlyMap<string, number>,
 ): void {
   if (!isAutosome(r.chrom)) return
   const fq = freqB.get(r.probesetId)
   if (fq === undefined) return
   for (let i = 0; i < candidates.length; i += 1) {
-    let m = t[i].carry.get(r.chrom)
-    if (!m) t[i].carry.set(r.chrom, m = emptyCarryTally())
-    const g = candidates[i].get(r.probesetId)
-    addCarry(m, g, r.genotype, fq)
-    addPair(t[i].pair, r.chrom, r.pos, g, r.genotype, fq)
+    let m = t[i].get(r.chrom)
+    if (!m) t[i].set(r.chrom, m = emptyCarryTally())
+    addCarry(m, candidates[i].get(r.probesetId), r.genotype, fq)
   }
 }
 
 export const candidateGenomes = (t: CandidateTallies): ParentGenome[] =>
-  t.map(({ carry, pair }) => ({ ...parentGenome([...carry.values()]), file: parentFile(pair, carry) }))
+  t.map((m) => parentGenome([...m.values()]))
 
 /** One array: the candidates whose genome it carries. */
 export const carriers = (gs: readonly ParentGenome[]): number[] =>
