@@ -514,3 +514,57 @@ All of P0 to P7 must hold. P2 is the one that withdraws the route.
 - Anything about the id map, which is not touched. See the warning in section 5.
 
 ### 6.5 Results
+### P0 PASSES, and the route is comfortable rather than marginal
+
+Measured off `/srv/om/bench/gse39332-manifest.tsv` on the tesla host, 5,062 sample rows, with no
+corpus access at all. `tissue` by `platform`:
+
+| tissue | GPL13829 (v2.1) | GPL8856 (v1.0) |
+|---|---|---|
+| blood | **847** | 1,328 |
+| products of conception | 1,181 | 1,652 |
+| buccal | 1 | 50 |
+| semen, stem cell | 0 | 3 |
+
+**847 v2.1 blood arrays against a `MIN_FOUNDERS_CALLED` of 100**, so the ruling to exclude v1.0
+costs 1,328 arrays and still clears the founder floor by a factor of eight. The shortfall clause of
+section 6.1 is not exercised. By `subject`, the 847 are 762 mothers, 58 fathers, 26 surrogates and 1
+unknown. The blood total across both platforms is 2,175 rather than 2,173; the two extra are the
+`unknown`-subject rows.
+
+### Three findings that stop the build here, and one is a gap in this file
+
+**One. This pre-registration does not name duplicate filtering, and the shipped panel does.** The
+Axiom founder panel's own header says it is built from 182 unrelated adults "after quality and
+duplicate filtering". P1 to P7 name a call-rate floor and never name duplicate removal. The manifest
+carries `case` and `subject` but no person identifier, so it cannot say whether one mother appears
+across two cases, and a repeated person double-counts one genome and biases `freqB`. **So the
+evidence supports "847 blood sample records" and not "847 unrelated adults", and P1's founder floor
+rests on the second reading.** Recorded as a gap in the bars rather than patched after the fact: a
+duplicate check belongs in section 6 before it is run, not added once the number is known.
+
+**Two. GSE39332 publishes raw X and Y intensities, not genotype calls.** That is what forced 6.37.0
+to estimate cluster centres from these very arrays. A `freqB` panel therefore cannot be counted off
+the tables; it has to come through the `clusterCentres.ts` derivation, which makes the panel a
+property of the cohort as well as of the chip, in the same way the centres are and in the same way
+the position-keyed lane had to admit about orientation. The machinery shipped in 6.37.0, so this is
+a bigger run rather than a new method, but the panel's provenance line has to say it.
+
+A second join appears with it: the tables' columns are keyed by chip barcode position and the
+manifest by GEO accession, so building the panel needs the accession-to-column map that
+`manifest.py` reads out of the series matrix.
+
+**Three. The corpus is not reachable from the host the work runs on. Measured, not inferred.**
+
+    ssh: connect to host 192.168.1.6 port 22: No route to host
+
+There is no NAS mount on tesla and no NAS alias in root's SSH config. Of the ten gzipped tables, one
+is local at `/srv/om/fmtdl/gse39332full/f1.txt.gz`, 688 MB, and `/` on tesla has 3.6 GB free against
+6.6 GB of tables, so the remaining nine can neither be reached nor held. Fetching them again is a
+download and needs the owner's yes.
+
+**So the panel is pre-registered, its cohort is measured and sufficient, and the build is not
+started.** What it waits on, in order: a stated duplicate check added to section 6; a route to the
+nine remaining tables; and the accession-to-column map. None of the three is a measurement this lane
+can take on its own authority.
+
