@@ -672,7 +672,9 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
       for (const r of readRows(p)()) findParent.addCandidateRow(t, gts, r as never, freqB)
       return { id: idOf(p), genomes: findParent.candidateGenomes(t) }
     })
-    const found = findParent.findParent(cells.map((c) => c.genomes), cands.length)
+    // A candidate whose own file reads female is never named: see findParent.candidateSex.
+    const sexes = cands.map((c) => findParent.candidateSex(c.pat.sex, c.profile.sex))
+    const found = findParent.findParent(cells.map((c) => c.genomes), cands.length, sexes)
     const text = findParent.fatherSearchText(found, cands.map((c) => c.id))
     out({
       candidates: cands.map((c) => c.id), ...(refused.length ? { refused } : {}), outcome: found.outcome,
@@ -691,6 +693,7 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
           + `${String(r.none).padStart(4)}  ${String(r.unshown).padStart(9)}\n`)
       }
       process.stdout.write(`\n${text.line}\n`)
+      if (text.sex) process.stdout.write(`${text.sex}\n`)
       if (text.abstain) process.stdout.write(`${text.abstain}\n`)
       process.stdout.write(`Limit: ${text.limit}\n\n`)
       for (const c of cells) {

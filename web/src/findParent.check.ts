@@ -1,7 +1,7 @@
 // Run: node --experimental-strip-types src/findParent.check.ts
 import assert from 'node:assert/strict'
 import {
-  addCandidateRow, emptyCandidateTallies, candidateGenomes, carriers, findParent, fatherSearchText,
+  addCandidateRow, emptyCandidateTallies, candidateGenomes, candidateSex, carriers, findParent, fatherSearchText,
   FATHER_SEARCH_LIMIT,
 } from './findParent.ts'
 import type { ParentGenome } from './parentGenome.ts'
@@ -72,6 +72,27 @@ assert.equal(both.outcome, 'several'); assert.equal(both.named, null); assert.eq
 assert.deepEqual(both.counts.map((c) => c.carries), [2, 3, 0])
 assert.match(fatherSearchText(both, ['f', 'm', 's']).line, /^No father is named: f is in 2, m is in 3 of 3 arrays/)
 
+// A candidate whose file reads female is never named; a man who carries beside her still is, and
+// sex not read counts for no one. The readings are the tool's own: Y (sexCall) and X (callSex).
+const y = (yBearing: boolean | null, rebuilt?: string) => ({ yBearing, callRatio: NaN, lrrShift: NaN, ...(rebuilt === undefined ? {} : { rebuilt }) })
+const [man, woman, unread] = [candidateSex(y(true), 'male'), candidateSex(y(false), 'female'), candidateSex(y(null), 'female')]
+assert.deepEqual([man.female, woman.female, unread.female], [false, true, false])
+assert.equal(candidateSex(y(false), 'male').female, false, 'no Y with one X is not read, not female')
+assert.equal(candidateSex(y(false), 'ambiguous').female, false)
+assert.equal(candidateSex(y(false, 'female, from 5 products'), 'ambiguous').female, true, 'a rebuilt file records its sex')
+assert.equal(candidateSex(y(null, ''), 'ambiguous').female, false)
+assert.match(unread.said, /^sex not read \(.*\), so sex counts neither for nor against it$/)
+const sexed = findParent(cells.map((c) => read(c, [father, mother, stranger])), 3, [man, woman, unread])
+assert.equal(sexed.outcome, 'named'); assert.equal(sexed.named, 0); assert.deepEqual(sexed.barred, [1])
+const sexedText = fatherSearchText(sexed, ['f', 'm', 's'])
+assert.match(sexedText.line, /^f is the father: .* no other candidate who can be the father has a genome in any\. .* m is in 3 of 3 arrays, but its file reads female/)
+assert.equal(sexedText.sex, "Each candidate's sex, read from its own file: f reads male: it carries a chromosome Y; "
+  + 'm reads female: no chromosome Y, and two X; s ' + unread.said + '.')
+const motherOnly = findParent(cells.map((c) => read(c, [mother, stranger])), 2, [woman, man])
+assert.equal(motherOnly.outcome, 'none'); assert.equal(motherOnly.named, null)
+assert.match(fatherSearchText(motherOnly, ['m', 's']).line, /^None of the 2 candidates is shown to be the father: no array carries the genome of any candidate who can be the father\./)
+assert.equal(findParent(cells.map((c) => read(c, [mother, stranger])), 2, [unread, man]).named, 0, 'sex not read is not used')
+
 // And the table reaches the printed report.
 const { buildReportPdf } = await import('./syngamyPdf.ts')
 const pdf = await buildReportPdf({
@@ -79,6 +100,11 @@ const pdf = await buildReportPdf({
   tool: 'OriginMarker', reportId: 'CHECK', fromExamples: false, fatherSearch: text,
 })
 const txt = Buffer.from(await pdf.arrayBuffer()).toString('latin1')
+const sexedPdf = Buffer.from(await (await buildReportPdf({
+  files: [], donorHeterozygosity: NaN, startedAt: null, generatedAt: '2026-01-01 00:00:00Z',
+  tool: 'OriginMarker', reportId: 'CHECK', fromExamples: false, fatherSearch: sexedText,
+})).arrayBuffer()).toString('latin1')
+assert.ok(sexedPdf.includes("Each candidate's sex"), 'the report must print the sex readings')
 for (const s of ['Which file is the father', 'carries in 2, none in 1, not shown in 0', 'f.txt is the father']) {
   assert.ok(txt.includes(s), `the report must print "${s}"`)
 }

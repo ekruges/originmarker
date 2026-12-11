@@ -451,7 +451,7 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
     heading('Which file is the father')
     card(input.fatherSearch.rows.map((r) => [r.name, `carries in ${r.carries}, none in ${r.none}, `
       + `not shown in ${r.unshown}`] as [string, string]))
-    for (const s of [input.fatherSearch.line, input.fatherSearch.abstain, input.fatherSearch.limit]) {
+    for (const s of [input.fatherSearch.line, input.fatherSearch.sex, input.fatherSearch.abstain, input.fatherSearch.limit]) {
       if (s) text(s, 8, 'Helvetica', 3)
     }
   }

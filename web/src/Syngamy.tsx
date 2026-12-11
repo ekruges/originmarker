@@ -74,7 +74,7 @@ import { withheldCount, withheldHeading, withheldRows } from './withheld'
 import { figureFooter } from './svgPdf'
 import { reportMethods } from './syngamyPdf'
 import {
-  addCandidateRow, candidateGenomes, emptyCandidateTallies, findParent, fatherSearchText, type ParentSearchText,
+  addCandidateRow, candidateGenomes, candidateSex, emptyCandidateTallies, findParent, fatherSearchText, type ParentSearchText,
 } from './findParent'
 /**
  * Syngamy - whether the two gametic genomes fused, and which parts of each survived.
@@ -651,12 +651,14 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
             log('WARN', `${s.file.name}: ${err instanceof Error ? err.message : String(err)}`)
           }
         }
-        const search = findParent(cells, found.length)
+        // A candidate whose own file reads female is never named: see candidateSex.
+        const search = findParent(cells, found.length, found.map((x) => candidateSex(x.p.sex, x.e.profile?.sex ?? 'ambiguous')))
         const said = fatherSearchText(search, found.map((x) => x.e.file.name))
         for (const r of said.rows) {
           log('CALL', `${r.name}: carries in ${r.carries}, none in ${r.none}, not shown in ${r.unshown}`)
         }
         log(search.outcome === 'named' ? 'DONE' : 'WARN', said.line)
+        log('CALL', said.sex)
         const named = search.named === null ? null : found[search.named]
         index = named?.p ?? null
         setFatherSearch({ ...said, namedId: named?.e.id })
@@ -1028,6 +1030,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
             </Table.Tbody>
           </Table>
           <Text size="xs" mb={4}>{fatherSearch.line}</Text>
+          <Text size="xs" c="dimmed" mb={4}>{fatherSearch.sex}</Text>
           {fatherSearch.abstain && <Text size="xs" c="dimmed" mb={4}>{fatherSearch.abstain}</Text>}
           <Text size="xs" c="dimmed">{fatherSearch.limit}</Text>
         </Paper>
