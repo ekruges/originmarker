@@ -205,8 +205,8 @@ export interface ReadCounts {
  * The shares above which a file is refused (R4, R5): the largest share measured over every clean
  * public array, before either was used. See READER-I1-2026-12-11-shares.txt.
  */
-export const L_REP = Infinity
-export const L_GT = Infinity
+export const L_REP = 0
+export const L_GT = 0
 
 /** How many data rows R1 of the rule file reads before the calls-or-confidences verdict is fixed. */
 const R1_ROWS = 20

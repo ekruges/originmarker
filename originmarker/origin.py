@@ -677,8 +677,8 @@ _ID_CASE = {"ax-": "AX-", "affx-": "Affx-", "rs": "rs", "exm": "exm", "kgp": "kg
 _DECIMAL = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
 _DECIMAL_COMMA = re.compile(r"[+-]?\d*,\d+(?:[eE][+-]?\d+)?")
 #: The shares above which a file is refused, as web/src/reader.ts L_REP and L_GT.
-_L_REP = math.inf
-_L_GT = math.inf
+_L_REP = 0.0
+_L_GT = 0.0
 _UNKNOWN = "?unknown"
 
 
