@@ -342,6 +342,77 @@ the CytoSNP-12 set either.
 
 **G0 holds by construction for step f: no file changed.**
 
+### WARNING: an id map on tesla whose orientation was never determined
+
+`/srv/om/chip/cytosnp12-idmap.tsv` on the **tesla host**, built 29 November, 35,517 CytoSNP-12
+markers joined to the Axiom founder panel by dbSNP rs id.
+
+**Its own header says `flip 1 where the B alleles differ`. Every one of its 35,517 rows carries
+flip=0.** Counted over the file, the distribution is a single value: `flip=0 35517`.
+
+**Zero is not a plausible answer.** The only independent measurement of this quantity in the project,
+the cohort method on a position join in `PANEL-BY-PLACE-2-2026-12-10-rule.md`, found **4,108 of
+70,308 markers flipped, 5.9%**. The two chips' A and B assignments come from different conventions,
+Affymetrix probe design against Illumina TOP/BOT strand, and nothing makes them agree. The
+orientation was never determined; the column was filled with a default.
+
+**A wrong flip does not drop a marker, it crosses wires and prints anyway.** In
+`parentGenome.addCarry`, `own = parent === 'BB' ? freqB : 1 - freqB`, so a flip moves a marker out of
+the signal class and into the control class. The control class is the one that says the signal is not
+noise. Every number still appears.
+
+**This file must not be used until its orientation is measured.**
+
+**Nothing shipped reads it. Confirmed four ways, re-run before this was written down.**
+
+1. `find web/public -type f` lists 22 shipped files: the two chip marker maps, the founder panel,
+   18 example arrays, the logo, favicon and feature table. **No id map ships.**
+2. `parseIdMap` has **two call sites that read a file**, and both require a path given by hand:
+   `cli/om.ts:315`, reached only behind the `--id-map` flag, and `audit/truth/score-array.ts:49`, an
+   audit harness taking it as an argument. The other matches are the definition at
+   `answerKeys.ts:149`, two imports, and an inline test string at `answerKeys.check.ts:125`.
+3. Every page call passes no second chip: `Syngamy.tsx:301` and `Germline.tsx:161` call
+   `recogniseChip` with three arguments and no `other`, so a page run can only return the proven
+   chip's profile or a refusal and can never construct a profile holding an id map.
+   `audit/validate/known-answer-run.ts:86` likewise passes none.
+4. `AXIOM.PANEL_ID_MAP` is `null` at `platform.ts:360`, and the only assignment is
+   `platform.ts:447`, from the argument `cytoSnp12` is called with.
+
+Grepping the whole tree for the filename returns one hit, and it is this rule file. So the file is
+reachable only by someone typing its path: **a latent trap, not a live defect.** The native panel of
+section 6 removes the reason to reach for it at all.
+
+### Where each step's closing work actually lives
+
+Three different answers with three different consequences, kept apart so the closing list cannot
+read as done while part of it sits on an unlanded branch.
+
+| | d | e | f |
+|---|---|---|---|
+| closed by what is on **main** | the two dropped families (`507b373`, `bc5a329`) | the unknown-chip refusal itself, measured above | the CytoSNP-12 v2.1 profile, 23 fields on 29 arrays |
+| closes pending **`panel-by-place`** landing | nothing | the `cli/om.ts:315` hole, commit `109f2bd` | nothing |
+| closed by **neither**, so this lane's to build | the question whether the bin is empty: **built** | nothing | the second chip's **panel**: blocked, see below |
+
+**d: built here.** `chipMeasurable.check.ts` and the `DEFAULT_Q` withdrawal. No dependency on
+`panel-by-place`. `BULK_HETEROZYGOSITY` not becoming a run-time measure is a step-d answer that
+stands on main's own code; what `109f2bd` adds is the step-e consequence of that, which is to refuse
+rather than borrow another chip's figure.
+
+**e: nothing in the third bucket, and that was checked rather than assumed.** `Syngamy.tsx:301` and
+`Germline.tsx:161` call `recogniseChip` without `other`, so a page run can only return the proven
+chip's profile or a refusal and can never construct a foreign one. The hole is the command line's
+alone. So no code was written for e.
+
+**f: the panel is in the third bucket, not the second.** `panel-by-place`'s native-panel route does
+not close it either: `MIN_FOUNDERS_CALLED` is 100 and GSE60909 supplies 8 adults. It is blocked on
+the public Axiom na35 annotation, which is on neither host, and the brief's instruction where a step
+truly needs a download is to say so and stop rather than work around it. Both sides of the
+orientation question are measured above so the work is ready the moment that file is present.
+
+**Not merged, not rebased, not cherry-picked.** `panel-by-place` is cited here and nothing more. Its
+HEAD is a pre-registration for an unrelated defect whose withdrawing bar is still under diagnosis,
+so it is not in a landable state and landing it is not this lane's work.
+
 ### What closed, and what did not
 
 - **d closes, measured.** The bin is enumerated at 153 / 11 / 2, the one movable field is
