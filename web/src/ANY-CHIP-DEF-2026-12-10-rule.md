@@ -250,3 +250,38 @@ the result above. `web/src/platform.ts` and every scoring module are byte-identi
 - **G1 PASSES.** `scripts/checks.sh` on `main` in this worktree, baseline: **102 ok, 0 FAIL**. With
   the step-d check added: **103 ok, 0 FAIL**, `all checks passed`.
 - **G2 PASSES.** `scripts/release-check.sh` exits **0**.
+
+### Step e. E1 PASSES on a real array. E2 records the one hole, which is closed on another branch.
+
+**E1, measured on a real foreign-chip export, not a fixture.** A single-sample PLINK text set from
+the public HapMap 3 material, 419,280 autosomal markers, through `om stage` on this worktree:
+
+    Not scored: this file is not from the UK Biobank Axiom chip, the only chip this tool is proven
+    on, so none of its numbers apply. The founder panel holds 0 of its 419,280 autosomal markers
+    (0.0%); a UK Biobank Axiom file has all of its autosomal markers in the panel. Genome build not
+    recognised: 3,484 of 419,280 markers fall outside GRCh37 and 2,290 outside GRCh38. No intensity
+    (log2 ratio) column (looked for ...). No B allele fraction column (looked for ...).
+
+Exit status **2**. Every cause named: the panel share with its two counts, the build with the
+illegal-position counts on both assemblies, and each missing column with every alias the reader
+tried. **No stage, no material, no ploidy, no class, no call and no Axiom-measured number appears**,
+which is the half of step e's sentence that matters: never Axiom's numbers.
+
+A second real file, an Illumina GenomeStudio Final Report carrying no chromosome or position column,
+also exits **2** and names the three causes it has, including that a file exported without positions
+is placed only by the marker map of a chip the tool is proven on.
+
+**E2. The hole, and it is on main.** `cli/om.ts:315` reads any chip given with `--marker-map` and
+`--id-map` as `platform.cytoSnp12`, so an undeclared foreign chip inherits CytoSNP-12's measured
+biology. Measured by the lane that found it: an Illumina PsychArray-24 reads 0.179 bulk
+heterozygosity against CytoSNP-12's 0.310, `1 - 0.179/0.310` is 0.42, and a healthy adult man's bulk
+blood came back **single-cell, dropout 0.436** and then **gynogenetic**, with no line of the output
+naming the constant that produced it, because a field `CYTOSNP12_MEASURED` holds is excluded from
+`NOT_VALIDATED`. Closed on branch `panel-by-place` by commit `109f2bd`, which adds
+`platform.foreignChip` (a profile claiming nothing measured), makes `stage.ts` infer no stage without
+a validated baseline, and refuses the file naming `--bulk-heterozygosity`. **Not merged to main.**
+
+This lane writes no second implementation of a fix already committed elsewhere. Recorded so the
+integration is a decision and not a rediscovery.
+
+**G0 holds by construction for step e: no file changed.**
