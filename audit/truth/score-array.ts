@@ -41,12 +41,14 @@ export let panel = axiomPanel
 const panels = new Map<ChipProfile, typeof panel>([[AXIOM, axiomPanel]])
 
 /**
- * A second chip for this run, from its two input files: the marker map that places its markers on
- * GRCh37 and the id map that joins them to the panel. With none, every array reads as before.
+ * A second chip for this run, from the marker map that places its markers on GRCh37. With none,
+ * every array reads as before. An id map is optional and is the older route: with one the chip
+ * reads the proven chip's panel re-keyed, without one it reads its own.
  */
 let other: OtherChip | undefined
-export function useMaps(markerMap: string, idMap: string): void {
-  other = { markers: parseMarkerMap(text(markerMap)), profile: cytoSnp12(parseIdMap(text(idMap))) }
+export function useMaps(markerMap: string, idMap?: string): void {
+  other = { markers: parseMarkerMap(text(markerMap)),
+            profile: cytoSnp12(idMap ? parseIdMap(text(idMap)) : null) }
 }
 const chipOfPath = new Map<string, ChipProfile>()
 /** Every array of a run read as one chip, or the run refused with the cause; the run's chip set. */
@@ -58,7 +60,15 @@ export function runChip(paths: readonly (string | undefined)[]): void {
   if (mixed) throw new ChipRefused(ps[0], { text: mixed, causes: [mixed] })
   const profile = chipOfPath.get(ps[0])!
   useChip(profile)
-  if (!panels.has(profile)) panels.set(profile, panelThrough(rawPanel, profile.PANEL_ID_MAP))
+  // EACH CHIP READS ITS OWN PANEL FILE. A chip with a native panel has its own frequencies on its
+  // own ids; only a chip given with an id map reads the proven chip's file re-keyed. Reading
+  // rawPanel for both would score the second chip against the proven chip's frequencies.
+  if (!panels.has(profile)) {
+    panels.set(profile, panelThrough(
+      profile.FOUNDER_PANEL_PATH === AXIOM.FOUNDER_PANEL_PATH ? rawPanel
+        : parsePanel(text(new URL(`../../web/public/${profile.FOUNDER_PANEL_PATH}`, import.meta.url).pathname)),
+      profile.PANEL_ID_MAP))
+  }
   panel = panels.get(profile)!
 }
 export class ChipRefused extends Error {

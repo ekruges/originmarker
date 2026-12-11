@@ -299,20 +299,23 @@ function founderPanel(): Map<string, 'AA' | 'BB'> | null {
 }
 
 /**
- * A second chip, given as two input files: `--marker-map F` (its markers placed on GRCh37) and
- * `--id-map F` (its markers joined to the founder panel). Neither is shipped. With both, a file
- * whose markers the map holds is read as that chip with its profile (platform.cytoSnp12); with
- * neither, nothing changes.
+ * A second chip, given as `--marker-map F`: its markers placed on GRCh37. The map is not shipped;
+ * the chip's own founder panel is. A file whose markers the map holds is read as that chip with
+ * its profile (platform.cytoSnp12), which reads that panel by the chip's own ids. With no map,
+ * nothing changes.
+ *
+ * `--id-map F` is the older route and still works: with one, the chip reads the proven chip's
+ * panel re-keyed by the map instead of its own.
  */
 let otherCache: platform.OtherChip | null | undefined
 function otherChip(): platform.OtherChip | null {
   if (otherCache !== undefined) return otherCache
   const m = args.flags.get('marker-map'), i = args.flags.get('id-map')
   if (!m && !i) return (otherCache = null)
-  if (!m || !i) die('--marker-map and --id-map are given together')
+  if (!m) die('--id-map needs --marker-map: the marker map is what says which chip a file is')
   return (otherCache = {
-    markers: platform.parseMarkerMap(readFileSync(m!, 'utf8')),
-    profile: platform.cytoSnp12(answerKeys.parseIdMap(readFileSync(i!, 'utf8'))),
+    markers: platform.parseMarkerMap(readFileSync(m, 'utf8')),
+    profile: platform.cytoSnp12(i ? answerKeys.parseIdMap(readFileSync(i, 'utf8')) : null),
   })
 }
 const chipOf: { role: string; chip: string }[] = []
@@ -1181,8 +1184,10 @@ Common flags
   --role paternal|maternal     which parent the loaded array is
   --region chr6:39302-294904   score one interval instead of the detected ones
   --out FILE            write the result, or the reconstructed array, to a file
-  --marker-map F --id-map F    read a second chip: its marker map on GRCh37 and its id map
-                        to the founder panel (Illumina HumanCytoSNP-12 v2.1)
+  --marker-map F        read a second chip: its markers placed on GRCh37
+                        (Illumina HumanCytoSNP-12 v2.1, whose own founder panel ships)
+  --id-map F            with it, that chip reads the proven chip's panel re-keyed by this
+                        map instead of its own
 
 \`om constants\` lists the tool's named constants with their values and marks the few a flag can
 set. The browser tool at originmarker.app offers no knobs, on purpose. Those flags are the knobs.

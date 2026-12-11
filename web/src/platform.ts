@@ -431,6 +431,13 @@ const CYTOSNP12_FIELDS: ChipProfile = {
   })) as unknown as ChipProfile['STAGE_BOUNDS'],
   NAME: CYTOSNP12_NAME,
   MARKER_MAP_PATH: 'chip/cytosnp12-v2-1-grch37.tsv.gz',
+  // This chip's OWN founder panel, keyed by its own marker ids, so it needs no id map: 846 adult
+  // blood arrays of GSE39332, built by audit/norm/cytopanel.py. NOT READ FROM PUBLISHED GENOTYPES.
+  // That series publishes raw X and Y only, so every frequency in it was derived through cluster
+  // centres estimated on those same arrays, which makes the panel a property of that cohort as well
+  // as of the chip. The file's own header says so. A run that gives an id map instead reads the
+  // proven chip's panel re-keyed: see cytoSnp12 below.
+  FOUNDER_PANEL_PATH: 'panel/cytosnp12-v21-founders-gse39332.tsv.gz',
   // Not counted on this chip: its counts need its marker map, which the tool does not ship, so every
   // file of it says completeness is not checked (fileScope.UNCHECKED).
   CHROM_MARKERS: null,
@@ -442,9 +449,21 @@ const CYTOSNP12_FIELDS: ChipProfile = {
   ],
 }
 
-/** The CytoSNP-12 v2.1 profile, reading the panel through the id map given with the run. */
-export const cytoSnp12 = (idMap: PanelIdMap): ChipProfile =>
-  Object.freeze({ ...CYTOSNP12_FIELDS, PANEL_ID_MAP: idMap })
+/**
+ * The CytoSNP-12 v2.1 profile. With no argument it reads this chip's own founder panel, by this
+ * chip's own marker ids.
+ *
+ * `idMap` is the older route and still works: with one, the panel is the PROVEN chip's file
+ * re-keyed, so FOUNDER_PANEL_PATH goes back to that file. The two panels are different
+ * measurements and a map joins to only one of them, so a run reads one or the other and never a
+ * mixture. Whether a given map's orientation was ever established is the caller's to say.
+ */
+export const cytoSnp12 = (idMap: PanelIdMap | null = null): ChipProfile =>
+  Object.freeze({
+    ...CYTOSNP12_FIELDS,
+    PANEL_ID_MAP: idMap,
+    ...(idMap ? { FOUNDER_PANEL_PATH: AXIOM_FIELDS.FOUNDER_PANEL_PATH } : {}),
+  })
 
 /**
  * A chip's marker map: each of its markers, its GRCh37 place (null where none is known), and the

@@ -235,4 +235,8 @@ onChip((p) => {
   PANEL_DROPIN_INTERCEPT = p.PANEL_DROPIN_INTERCEPT
   MIN_FOUNDERS_CALLED = p.MIN_FOUNDERS_CALLED
   FOUNDER_PANEL_PATH = p.FOUNDER_PANEL_PATH
+  // The memo above holds ONE chip's panel. Two chips share neither the file nor the id map, so a
+  // chip change has to drop it: without this the second chip is read against the first chip's
+  // frequencies and nothing says so.
+  panelPromise = null
 })
