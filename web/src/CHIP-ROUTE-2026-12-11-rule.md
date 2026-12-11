@@ -198,6 +198,52 @@ position (`dropped.asSamples`); a format that carries one it streams whole and r
   in entry 4an; main is not run on them, because main reads the compressed file whole and inflates
   it in memory, which at this size would take memory two other lanes are using.
 
+### Amendment 2: item 7, a ploidy read from a channel the file does not carry
+
+Added on the coordinator's word, before any code or measurement for it. Found by the reader lane: a
+file carrying no B allele fraction reads `haploid` while both parents' genomes are read in it.
+
+**Sets.** Cell D (GSM4552364; clean, with both parents: blastomere, diploid) and cell C (GSM4472409),
+each as its clean array and as two copies built by the reader lane's `mk.py` (untracked): the BAF
+column removed (`nobaf`, added to a copy of the script as one op) and every BAF cell emptied
+(`bafempty`). Each read alone (`om stage`) and with both parents (`om origin <father> <cell>
+--role paternal --other <mother>`, father GSM4472397, mother GSM4472408), and each copy loaded as
+the father of the clean cell.
+
+**Cause, read off the code and the reader lane's run records** (release 6.35.0, untracked):
+
+- D reads 9.49% heterozygous, under the proven chip's haploid line, 10.5%. Two readings veto the
+  line: the BAF band (`bandSaysDiploid`) and the alleles against a loaded parent (`allelePloidy`,
+  from the one-parent copy states). Both read the B allele fraction: the copy states are tallied
+  from it (`oneParentState.addShare`). Clean, with both parents, the alleles read two genomes and D
+  stays diploid; with no BAF every copy state is `undecided`, neither veto can run, and the line
+  alone reads one genome. Meanwhile the parent-genome reading (`parentGenome.ts`), from genotypes,
+  finds both parents' genomes. Clean D with no parent already reads haploid: there the band is
+  read and does not reach the diploid line. That reading is the clean file's and stays.
+- C's six stretches seen once are not the stage: C is staged the same with and without BAF. Clean,
+  its no-template chromosomes are read as such from the BAF share (`oneParentState.shareCall`,
+  state `no-template`); without BAF they read `undecided`, and their parental-absence stretches are
+  listed. That reading lives in `oneParentState.ts` and the scoring around it, not in the files of
+  this lane, so it is reported to the coordinator and not changed here.
+
+**R7.** The haploid reading on a measured line rests on heterozygosity AND on no veto reaching the
+diploid line, and both vetoes read the B allele fraction. Where the array carries none (its BAF band
+and its allele-fraction spread both unmeasured), the second half is unread, so an array under the
+line is given no ploidy: stage `unknown`, ploidy `unknown`, with the cause naming the absent
+channel. Every rung above the line reads heterozygosity alone and is untouched; an array that
+carries allele fractions is untouched.
+
+**Bars.**
+- **B7.1** D's two copies, alone and with both parents: before, haploid; after, no haploid reading,
+  stage `unknown` with a cause naming the absent allele fractions.
+- **B7.2** Every clean file's stage unchanged: G1 (sets C and D), and clean C and D alone and with
+  both parents, every stage field identical.
+- **B7.3** The parent-role refusal (`scoreSample.parentRoleRefusal`, the parent lane's file) refuses
+  a file reading haploid. Each copy loaded as the father: refused before, and after. If the stage
+  change alone loses a refusal, the change is not committed, and the one change it needs in the
+  parent lane's file is reported instead.
+- **B7.4 (withdraws item 7)** B7.2 failing.
+
 ## 5. Results
 
 Written after the measurements, below this line, without editing anything above it.
