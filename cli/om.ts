@@ -110,11 +110,23 @@ function die(msg: string): never {
   process.exit(2)
 }
 
+/**
+ * The chip profile a run that read an array read it with: its name, how many of its constants are
+ * not validated on it, and its bulk heterozygosity (CHIP-ROUTE-2026-12-11-rule.md R2). A run used to
+ * be able to read a file with another chip's profile and say nothing of which.
+ */
+const chipStated = () => (chipOf.length ? {
+  name: platform.CHIP.NAME,
+  notValidated: platform.CHIP.NOT_VALIDATED.length,
+  bulkHeterozygosity: platform.CHIP.BULK_HETEROZYGOSITY,
+} : null)
+
 function out(obj: unknown, text: () => void): void {
+  const chip = chipStated()
   if (JSON_OUT) {
-    process.stdout.write(`${JSON.stringify(
-      overrides.length ? { ...(obj as object), tuning: overrides } : obj, null, 1,
-    )}\n`)
+    process.stdout.write(`${JSON.stringify({
+      ...(obj as object), ...(chip ? { chip } : {}), ...(overrides.length ? { tuning: overrides } : {}),
+    }, null, 1)}\n`)
   } else {
     text()
     if (overrides.length) {
@@ -122,6 +134,12 @@ function out(obj: unknown, text: () => void): void {
         + `${overrides.map((o) => `${o.name} ${o.from} -> ${o.to}`).join(', ')}. `
         + 'Numbers produced under a changed constant are not comparable with numbers produced '
         + 'under the defaults, and the validation figures in the audit do not apply to them.\n')
+    }
+    if (chip) {
+      process.stdout.write(`\nChip profile: ${chip.name}; ${chip.notValidated
+        ? `${chip.notValidated} of its constants not validated on it` : 'every constant measured on it'}; `
+        + `bulk heterozygosity ${pct(chip.bulkHeterozygosity)}`
+        + `${platform.validated('BULK_HETEROZYGOSITY') ? '' : ', given with the run'}.\n`)
     }
   }
 }
@@ -517,15 +535,17 @@ const chipOf: { role: string; chip: string }[] = []
 const buildOf: { role: string; build: string }[] = []
 
 /**
- * The marker ids the proven chip is recognised by: those of the frequency panel `--panel` names,
- * which is built from the arrays of the chip it serves, or else the shipped founder panel.
- * `--no-panel` does not turn the check off; it only chooses what a score is read against. See
+ * The marker ids the proven chip is recognised by: the shipped founder panel's, always
+ * (CHIP-ROUTE-2026-12-11-rule.md R2). `--panel` names the frequency table a score is read against
+ * and nothing else. Taken from `--panel`, a panel built from another chip's arrays made that chip's
+ * files the proven chip, read with its profile and nothing said: an Illumina PsychArray-24 father
+ * read as the UK Biobank Axiom. `--no-panel` does not turn the check off either. See
  * web/src/platform.ts.
  */
 let knownCache: Map<string, number> | null | undefined
 function shippedKnown(): Map<string, number> | null {
   if (knownCache !== undefined) return knownCache
-  const path = args.flags.get('panel') ?? join(dirname(W.replace(/\/$/, '')), 'public', answerKeys.FOUNDER_PANEL_PATH)
+  const path = join(dirname(W.replace(/\/$/, '')), 'public', platform.AXIOM.FOUNDER_PANEL_PATH)
   if (!existsSync(path)) return (knownCache = null)
   return (knownCache = (answerKeys.parsePanel(textOf(path)) as { freqB?: Map<string, number> }).freqB ?? null)
 }
