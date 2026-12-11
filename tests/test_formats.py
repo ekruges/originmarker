@@ -118,3 +118,37 @@ def test_one_sample_can_be_pulled_out_of_a_multi_sample_file(tmp_path):
     assert origin.read_sample(p, "B").probes["rs1"].gt == "AG"
     with pytest.raises(ValueError, match="no sample"):
         origin.read_sample(p, "Z")
+
+
+def test_rule_i1_cells_read_as_the_web_reader_reads_them(tmp_path, monkeypatch):
+    """Rule I1 (web/src/READER-I1-2026-12-11-rule.md): quoted cells, `x` and `23`, lower-case ids,
+    lower-case, slashed and 0/1 genotypes and decimal commas are read; an equal repeat is read once;
+    an id with different values is left out; an unknown cell and an empty column are said."""
+    p = w(tmp_path, "s.tsv", "\n".join([
+        '"probeset_id"\t"chr"\t"position"\t"genotype"\t"baf"\t"log2r"',
+        '"ax-1"\t"x"\t"100"\t"ab"\t""\t"0,25"',
+        "AX-2\t23\t200\tB/B\t\t0.1",
+        "AX-2\t23\t200\tB/B\t\t0.1",
+        "AX-3\t1\t300\t0/1\t\t0.2",
+        "AX-4\t1\t400\t0\t\t0.3",
+        "AX-4\t1\t400\t2\t\t0.3",
+        "AX-5\t1\t500\tQQ\t\tzz",
+    ]))
+    monkeypatch.setattr(origin, "_L_REP", float("inf"))
+    monkeypatch.setattr(origin, "_L_GT", float("inf"))
+    s = origin.read_sample(p)
+    assert {k: (v.chrom, v.gt, v.lrr) for k, v in s.probes.items()} == {
+        "AX-1": ("X", "AB", 0.25), "AX-2": ("X", "BB", 0.1), "AX-3": ("1", "AB", 0.2),
+        "AX-5": ("1", "NC", None)}
+    said = " ".join(s.notes)
+    for part in ("B allele fraction column holds no number", "'QQ'", "'zz'",
+                 "1 lines repeated", "1 marker ids are written more than once"):
+        assert part in said
+    # Past the shares, the true cause is named.
+    monkeypatch.setattr(origin, "_L_REP", 0.0)
+    with pytest.raises(ValueError, match="different values"):
+        origin.read_sample(p)
+    monkeypatch.setattr(origin, "_L_REP", float("inf"))
+    monkeypatch.setattr(origin, "_L_GT", 0.0)
+    with pytest.raises(ValueError, match="'QQ'"):
+        origin.read_sample(p)

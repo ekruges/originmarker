@@ -31,8 +31,10 @@ Full tests:  python -m pytest tests/test_origin.py
 
 from __future__ import annotations
 
+import csv
 import gzip
 import math
+import re
 import statistics as st
 import sys
 from dataclasses import dataclass, field, replace
@@ -661,6 +663,80 @@ def estimate_dropout(
 _GT = {"0": "AA", "1": "AB", "2": "BB",
        "AA": "AA", "AB": "AB", "BA": "AB", "BB": "BB"}
 
+# Rule I1 (web/src/READER-I1-2026-12-11-rule.md), read as the web reader (web/src/ingest.ts) reads
+# it: a value in a known form is read, a known spelling of absence is no value, and anything else is
+# counted and said in the sample's notes, never a silent no-call. Nucleotide pairs are read here, as
+# before, because `harmonise` pools them across the samples compared.
+_NO_CALL = {"", "NC", "--", "---", "NOCALL", "?", ".", "-1", "./.", ".|."}
+_NO_VALUE = {"", "NAN", "NA", "N/A", "NULL", "NONE", "-", ".",
+             "INF", "+INF", "-INF", "INFINITY", "+INFINITY", "-INFINITY"}
+_CHROM_SET = {str(i) for i in range(1, 23)} | {"X", "Y", "XY", "MT"}
+_CHROM_ALIAS = {"23": "X", "24": "Y", "25": "XY", "26": "MT", "M": "MT"}
+_ID_FAMILY = re.compile(r"(ax-|affx-|rs|exm|kgp)(\d+)", re.I)
+_ID_CASE = {"ax-": "AX-", "affx-": "Affx-", "rs": "rs", "exm": "exm", "kgp": "kgp"}
+_DECIMAL = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
+_DECIMAL_COMMA = re.compile(r"[+-]?\d*,\d+(?:[eE][+-]?\d+)?")
+#: The shares above which a file is refused, as web/src/reader.ts L_REP and L_GT.
+_L_REP = math.inf
+_L_GT = math.inf
+_UNKNOWN = "?unknown"
+
+
+def _cells(line: str, delim: Optional[str]) -> list[str]:
+    """R1: a line's cells with double quotes removed; a line with no quote splits as before."""
+    if delim is None or '"' not in line:
+        return line.split(delim)
+    return next(csv.reader([line], delimiter=delim, skipinitialspace=True))
+
+
+def _chrom(raw: str) -> str:
+    """R2: one chromosome set; a name outside it is kept as written."""
+    c = raw.strip()
+    if c[:3].lower() == "chr":
+        c = c[3:]
+    u = c.upper()
+    return _CHROM_ALIAS.get(u, u if u in _CHROM_SET else c)
+
+
+def _marker_id(raw: str) -> str:
+    """R3: a known id family written in another case, digits after, in its own case."""
+    i = raw.strip()
+    m = _ID_FAMILY.fullmatch(i)
+    return _ID_CASE[m.group(1).lower()] + m.group(2) if m else i
+
+
+def _gt(raw: str) -> str:
+    """R5: a genotype, `NC` for a known no-call, or _UNKNOWN."""
+    u = raw.strip().upper()
+    if u in _NO_CALL:
+        return "NC"
+    if u in _GT:
+        return _GT[u]
+    pair = u.replace("/", "").replace("|", "") if len(u) == 3 and u[1] in "/|" else u
+    if _is_nucleotide(pair):
+        return pair
+    if len(pair) == 2 and pair != u:
+        a, b = pair
+        if "." in pair:
+            return "NC"
+        if set(pair) <= {"A", "B"}:
+            return _GT[pair]
+        if set(pair) <= {"0", "1"}:
+            return ("AA", "AB", "BB")[int(a) + int(b)]
+    return _UNKNOWN
+
+
+def _value(raw: str) -> Optional[float] | str:
+    """R5: a number of a signal column, None for a known spelling of absence, or _UNKNOWN."""
+    t = raw.strip()
+    if _DECIMAL.fullmatch(t):
+        v = float(t)
+    elif _DECIMAL_COMMA.fullmatch(t):
+        v = float(t.replace(",", "."))
+    else:
+        return None if t.upper() in _NO_VALUE else _UNKNOWN
+    return v if math.isfinite(v) else None
+
 #: Column aliases in normalised form, mirroring `ingest.ts`.
 _ALIASES: dict[str, tuple[str, ...]] = {
     "rsid": ("probesetid", "snpname", "name", "rsid", "id", "markername", "rs#", "snp"),
@@ -750,7 +826,7 @@ def _header_line(lines: Sequence[str]) -> tuple[int, str, list[str], dict[str, i
         if not raw.strip():
             continue
         for d in _DELIMS:
-            cols = [_norm(c) for c in raw.rstrip("\n").split(d)]
+            cols = [_norm(c) for c in _cells(raw.rstrip("\n"), d)]
             if len(cols) < 3:
                 continue
             idx = _resolve(cols)
@@ -794,7 +870,7 @@ def read_plink(prefix: str | Path) -> dict[str, Sample]:
         for line in bim.read_text().splitlines():
             f = line.split()
             if len(f) >= 6:
-                markers.append((f[1], f[0].removeprefix("chr"), int(f[3]), f[4], f[5]))
+                markers.append((f[1], _chrom(f[0]), int(f[3]), f[4], f[5]))
         ids = [ln.split()[1] for ln in fam.read_text().splitlines() if ln.split()]
         raw = bed.read_bytes()
         if raw[:2] != b"\x6c\x1b":
@@ -819,7 +895,7 @@ def read_plink(prefix: str | Path) -> dict[str, Sample]:
         for line in mp.read_text().splitlines():
             f = line.split()
             if len(f) >= 4:
-                markers.append((f[1], f[0].removeprefix("chr"), int(f[3])))
+                markers.append((f[1], _chrom(f[0]), int(f[3])))
         out = {}
         for line in ped.read_text().splitlines():
             f = line.split()
@@ -871,7 +947,7 @@ def read_samples(path: str | Path) -> dict[str, Sample]:
         raise ValueError(f"{path.name}: no column for {', '.join(missing)}. "
                          f"Found: {', '.join(cols[:20])}")
 
-    raw_cols = lines[hdr_i].rstrip("\n").split(delim)
+    raw_cols = _cells(lines[hdr_i].rstrip("\n"), delim)
     width = len(cols)
     long_mode = "sample" in idx
     # A wide export names each per-sample column `<sample>.GType`, so the sample ids are the
@@ -911,52 +987,63 @@ def read_samples(path: str | Path) -> dict[str, Sample]:
                         wide_gt_col[c.strip()] = j
 
     out: dict[str, dict[str, Probe]] = {}
+    # What rule I1 counts: cells in an unknown form by column, numbers read by column, chromosome
+    # names outside the set, and repeated ids, equal or with different values (R4).
+    unknown: dict[str, list[str]] = {}
+    valued: dict[str, int] = {}
+    outside: dict[str, int] = {}
+    equal = 0
+    conflicting: dict[str, set[str]] = {}
+    gts = 0
+
+    def cell(key: str, v: object, raw: str) -> object:
+        if v == _UNKNOWN:
+            unknown.setdefault(key, []).append(raw.strip())
+            return "NC" if key == "gt" else None
+        if key != "gt" and v is not None:
+            valued[key] = valued.get(key, 0) + 1
+        return v
+
+    def put(sid: str, rsid: str, chrom: str, pos: int, g: str,
+            vals: dict[str, int], f: list[str]) -> None:
+        nonlocal equal, gts
+        gts += 1
+        p = Probe(chrom=chrom, pos=pos, gt=cell("gt", _gt(g), g),  # type: ignore[arg-type]
+                  **{k: cell(k, _value(f[j]) if j < len(f) else None, f[j] if j < len(f) else "")
+                     for k, j in vals.items()})
+        d = out.setdefault(sid, {})
+        was = d.get(rsid)
+        if was is None:
+            d[rsid] = p
+        elif was == p:
+            equal += 1
+        else:
+            conflicting.setdefault(sid, set()).add(rsid)
+
+    signal = {k: idx[k] for k in ("baf", "lrr", "cn") if k in idx}
     for line in lines[hdr_i + 1:]:
-        f = line.rstrip("\n").split(delim)
+        f = _cells(line.rstrip("\n"), delim)
         if len(f) < width:
             continue
-
-        def num(key: str) -> Optional[float]:
-            if key not in idx:
-                return None
-            try:
-                v = float(f[idx[key]])
-            except (ValueError, IndexError):
-                return None
-            return v if math.isfinite(v) else None
 
         try:
             pos = int(float(f[idx["pos"]]))
         except (ValueError, IndexError):
             continue
-        chrom = f[idx["chrom"]].strip().removeprefix("chr")
-        rsid = f[idx["rsid"]]
+        chrom = _chrom(f[idx["chrom"]])
+        if chrom not in _CHROM_SET:
+            outside[chrom] = outside.get(chrom, 0) + 1
+        rsid = _marker_id(f[idx["rsid"]])
         if wide_gt_col:
             for sid, j in wide_gt_col.items():
-                g = f[j].strip()
-                out.setdefault(sid, {})[rsid] = Probe(
-                    chrom=chrom, pos=pos,
-                    gt=_GT.get(g, g if _is_nucleotide(g) else "NC"))
+                put(sid, rsid, chrom, pos, f[j], {}, f)
             continue
         if len(wide_ids) > 1 and wide_cols:
             for sid, cmap in wide_cols.items():
                 if "gt" not in cmap:
                     continue
-                g = f[cmap["gt"]].strip()
-
-                def wnum(key: str) -> Optional[float]:
-                    if key not in cmap:
-                        return None
-                    try:
-                        v = float(f[cmap[key]])
-                    except (ValueError, IndexError):
-                        return None
-                    return v if math.isfinite(v) else None
-
-                out.setdefault(sid, {})[rsid] = Probe(
-                    chrom=chrom, pos=pos,
-                    gt=_GT.get(g, g if _is_nucleotide(g) else "NC"),
-                    baf=wnum("baf"), lrr=wnum("lrr"), cn=wnum("cn"))
+                put(sid, rsid, chrom, pos, f[cmap["gt"]],
+                    {k: j for k, j in cmap.items() if k in ("baf", "lrr", "cn")}, f)
             continue
         if "gt" in idx:
             raw_gt = f[idx["gt"]].strip()
@@ -966,18 +1053,47 @@ def read_samples(path: str | Path) -> dict[str, Sample]:
             continue
         sid = f[idx["sample"]].strip() if long_mode else (wide_ids[0] if wide_ids
                                                           else path.name.split(".")[0])
-        out.setdefault(sid, {})[rsid] = Probe(
-            chrom=chrom, pos=pos,
-            gt=_GT.get(raw_gt, raw_gt if _is_nucleotide(raw_gt) else "NC"),
-            baf=num("baf"), lrr=num("lrr"), cn=num("cn"),
-        )
+        put(sid, rsid, chrom, pos, raw_gt, signal, f)
 
     if not out or not any(out.values()):
         raise ValueError(
             f"{path.name}: found marker columns but no genotypes. Expected a genotype column, "
             f"a pair of allele columns, per-sample columns named <sample>.GType, or columns "
             f"named for the samples themselves. Header: {', '.join(cols[:20])}")
-    return {k: Sample(k, v, cols) for k, v in out.items()}
+    ids = sum(len(v) for v in out.values())
+    clash = sum(len(v) for v in conflicting.values())
+    bad_gt = len(unknown.get("gt", []))
+    if clash / ids > _L_REP:
+        raise ValueError(f"{path.name}: {clash:,} marker ids ({100 * clash / ids:.1f}% of {ids:,}) are "
+                         "written more than once with different values, so which value is the "
+                         "measurement cannot be read from the file")
+    if gts and bad_gt / gts > _L_GT:
+        raise ValueError(f"{path.name}: {100 * bad_gt / gts:.1f}% of genotypes are in a spelling this "
+                         f"reader does not read; the forms include "
+                         f"{', '.join(repr(x) for x in dict.fromkeys(unknown['gt']).keys() if x)}"[:400])
+    labels = {"gt": "genotype", "baf": "B allele fraction", "lrr": "log R", "cn": "copy number"}
+    notes: list[str] = []
+    used = set(signal) | {k for c in wide_cols.values() for k in c if k in ("baf", "lrr", "cn")}
+    for k in sorted(used):
+        if not valued.get(k):
+            notes.append(f"the {labels[k]} column holds no number on any row, so it is read as absent")
+    for k, forms in unknown.items():
+        shown = ", ".join(repr(x) for x in list(dict.fromkeys(forms))[:3])
+        notes.append(f"{len(forms):,} {labels[k]} cells in a form the reader does not know ({shown}) "
+                     "were left out")
+    if outside:
+        notes.append(f"{sum(outside.values()):,} rows name a chromosome outside 1 to 22, X, Y, XY "
+                     f"and MT ({', '.join(f'{k!r} {v:,}' for k, v in outside.items())})")
+    if equal:
+        notes.append(f"{equal:,} lines repeated a marker already read with the same values; "
+                     "each was read once")
+    if clash:
+        notes.append(f"{clash:,} marker ids are written more than once with different values; "
+                     "every row of them was left out")
+    for sid, gone in conflicting.items():
+        for rsid in gone:
+            out[sid].pop(rsid, None)
+    return {k: Sample(k, v, cols, list(notes)) for k, v in out.items()}
 
 
 def harmonise(samples: Sequence[Sample]) -> list[Sample]:
