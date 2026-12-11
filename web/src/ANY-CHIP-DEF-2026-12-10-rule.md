@@ -568,3 +568,76 @@ started.** What it waits on, in order: a stated duplicate check added to section
 nine remaining tables; and the accession-to-column map. None of the three is a measurement this lane
 can take on its own authority.
 
+## 7. AMENDMENT to section 6, made before any panel was built
+
+**Dated 2026-12-10. No panel had been built and no panel result existed when this was written.** The
+only panel-related measurement taken at this point is P0, the cohort count, which is in section 6.5.
+This is pre-registration and not rescue: it adds two bars that were missing, it does not move one
+that was measured. Section 6 stands unedited above.
+
+**Why it was needed.** Section 6 named a call-rate floor and never named duplicate filtering. The
+shipped Axiom panel's own header says its 182 founders are "unrelated adults ... after quality and
+duplicate filtering", so a CytoSNP panel built without that step is not the same kind of object, and
+the governing bar of this whole item is parity with Axiom. A repeated person double-counts one
+genome in `freqB`, which is a silent bias. The benchmark index carries `case` and `subject` but no
+person identifier, so it supports a count of blood SAMPLE RECORDS and not a count of unrelated
+adults, and P1's founder floor rests on the second reading.
+
+### 7.1 The duplicate check, with no new threshold invented
+
+- Pairwise genotype agreement between contributing arrays, on a stated marker subset rather than all
+  294,602: **every 20th placed autosomal marker of the chip's shipped marker map**, stated here
+  before it is run.
+- A pair is compared only where co-called markers reach **`CO_CALLED_MIN` = 1,000**, the committed
+  constant, so a thin pair is not judged.
+- Two arrays are the **same genome** where agreement reaches **`SISTER_AGREE_MIN` = 0.86**. This
+  threshold is reused and not invented: it was calibrated on real data by the same-genome work,
+  which admitted 16 true same-genome pairs out of 51 with **no false pair**. The page's older 0.90
+  identity gate is not used, having been shown to be set on biopsies.
+- One array is kept per duplicate group, **the one with the highest call rate**. The rest do not
+  contribute.
+- **The number of duplicate groups and the number of arrays removed are reported either way. Zero
+  duplicates is a result and is reported as one.**
+
+### 7.2 The frequencies come through cluster centres, and the provenance says so
+
+GSE39332 publishes raw X and Y intensities and no genotype calls, so `freqB` is derived through
+`clusterCentres.ts` rather than counted off published calls.
+
+**This is not harmful circularity, and the reason is worth stating.** The panel describes allele
+frequencies in normal diploid adults; what the tool detects is embryo genotypes. Deriving a cohort's
+genotypes from its own clusters and counting frequencies in it is how an array panel is made. What
+WOULD be circular is estimating centres on abnormal material, and 6.37.0 refused exactly that: it
+estimated from the blood arrays alone and excluded the products-of-conception tissue, which is
+roughly 60% abnormal, because clustering on it would calibrate on the thing being detected.
+
+- **The panel's provenance line must state** that the frequencies came through cluster centres
+  estimated on these v2.1 blood arrays, name that cohort, and **not imply the frequencies were read
+  from published genotypes.**
+
+### 7.3 The two bars this amendment adds
+
+- **P8. Duplicates removed, and reported.** The check of 7.1 is run, and the count of duplicate
+  groups and of arrays removed is recorded. The panel is built from the surviving arrays, and P1's
+  founder floor is read against that number and not against 847.
+- **P9. The derivation behaves on this cohort.** 6.37.0 measured that **98.16%** of the known-diploid
+  blood arrays read every autosome within 0.15 of zero. The v2.1-only derivation must reproduce that
+  figure **to within one percentage point, so at least 97.16%**. Below that, the derivation does not
+  behave on v2.1 alone, and the panel is withdrawn rather than shipped with a caveat. The tolerance
+  is stated here before measurement and is the same shape as D2's.
+
+All of P0 to P9 now apply. P2 remains the bar that withdraws the route on the gating quantity; P9 is
+a second bar that can withdraw it on the derivation.
+
+### 7.4 Transport, and the order the tables are read in
+
+No attempt is made to reach the NAS and no part of the corpus is copied about. Tables are read from
+NCBI **one at a time, each into its own new empty directory, processed, then deleted**, holding never
+more than two at once, which is what 688 MB each against 3.6 GB free allows. One table is already
+local.
+
+**The reading stops as soon as the floors are cleared with margin.** A panel needing 100 founders
+and 10,000 markers does not need all ten tables, so the first measurement is how many of the 847
+v2.1 blood arrays the already-local table covers.
+
+### 7.5 Results
