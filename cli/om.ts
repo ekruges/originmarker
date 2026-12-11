@@ -308,6 +308,14 @@ function founderPanel(): Map<string, 'AA' | 'BB'> | null {
     platform.CHIP.PANEL_ID_MAP))
 }
 
+/** `--bulk-heterozygosity` as given: a share, or the run is refused. */
+function bulkGiven(): number {
+  const raw = args.flags.get('bulk-heterozygosity') ?? ''
+  const v = Number(raw)
+  if (!(v > 0 && v < 1)) die(`--bulk-heterozygosity needs a share between 0 and 1, got ${raw}`)
+  return v
+}
+
 /**
  * A second chip, given as `--marker-map F`: its markers placed on GRCh37. The map is not shipped.
  * A file whose markers the map holds is read as that chip; with no map, nothing changes.
@@ -365,10 +373,13 @@ function otherChip(): platform.OtherChip | null {
       + 'adults, the share of their called genotypes that are heterozygous), or --chip cytosnp12 '
       + 'if the file is an Illumina CytoSNP-12 v2.1.')
   }
+  const idMap = i ? answerKeys.parseIdMap(readFileSync(i, 'utf8')) : null
   return (otherCache = {
     markers: platform.parseMarkerMap(readFileSync(m, 'utf8')),
-    profile: (args.flags.get('chip') === 'cytosnp12' ? platform.cytoSnp12 : platform.foreignChip)(
-      i ? answerKeys.parseIdMap(readFileSync(i, 'utf8')) : null),
+    // The figure given is the run's own bulk heterozygosity, read by every module (R1); a chip that
+    // has its own measured figure keeps it, and the flag then moves it as a tuning, said as one.
+    profile: args.flags.get('chip') === 'cytosnp12' ? platform.cytoSnp12(idMap)
+      : platform.foreignChip(idMap, bulkGiven()),
   })
 }
 const chipOf: { role: string; chip: string }[] = []
@@ -1249,7 +1260,9 @@ Common flags
                         are measured and whose own founder panel ships
   --bulk-heterozygosity S   for any other chip: the share of a bulk diploid's called genotypes
                         that are heterozygous ON THAT CHIP. One of these two is required,
-                        because every reading of how many genomes an array holds needs it
+                        because every reading of how many genomes an array holds needs it.
+                        The one-genome ceiling and the bulk rung follow the figure; an
+                        array under bulk on such a chip is given no material
   --id-map F            read the proven chip's panel re-keyed to that chip, instead of a
                         panel of the chip's own
 

@@ -498,9 +498,29 @@ const FOREIGN_FIELDS: ChipProfile = {
   ) as ChipProfile['NOT_VALIDATED'],
 }
 
-/** A chip given as a marker map and an id map, with nothing measured on it. */
-export const foreignChip = (idMap: PanelIdMap | null): ChipProfile =>
-  Object.freeze({ ...FOREIGN_FIELDS, PANEL_ID_MAP: idMap })
+/**
+ * A chip given as a marker map and an id map, with nothing measured on it.
+ *
+ * WITH A BULK HETEROZYGOSITY MEASURED ON IT (`om --bulk-heterozygosity`), that figure is the run's
+ * BULK_HETEROZYGOSITY, so every module reading the chip's figure reads it, and the two stage cuts
+ * with a measured relation to it follow it at the proven chip's own ratio: the one-genome ceiling
+ * (0.25 to 0.168) and the bulk rung (0.158 to 0.168; CytoSNP-12, measured apart, sits at 0.2892 to
+ * 0.310, the same within 0.01). All stay not validated. The rungs under bulk and the haploid line
+ * have no such relation and stay CytoSNP-12's, which stage.ts does not read on this route
+ * (CHIP-ROUTE-2026-12-11-rule.md R1). Inheriting all of them read a PsychArray-24 adult at 17.6%
+ * against its chip's 17.9% on CytoSNP-12's single-cell rung.
+ */
+export const foreignChip = (idMap: PanelIdMap | null, bulkHeterozygosity?: number): ChipProfile => {
+  if (bulkHeterozygosity === undefined) return Object.freeze({ ...FOREIGN_FIELDS, PANEL_ID_MAP: idMap })
+  const r = bulkHeterozygosity / AXIOM_FIELDS.BULK_HETEROZYGOSITY
+  return Object.freeze({
+    ...FOREIGN_FIELDS, PANEL_ID_MAP: idMap,
+    BULK_HETEROZYGOSITY: bulkHeterozygosity,
+    MAX_DIPLOID_HET: AXIOM_FIELDS.MAX_DIPLOID_HET * r,
+    STAGE_BOUNDS: FOREIGN_FIELDS.STAGE_BOUNDS.map((b) => (b.stage === 'bulk'
+      ? { ...b, minHet: AXIOM_FIELDS.STAGE_BOUNDS[0].minHet * r } : b)) as unknown as ChipProfile['STAGE_BOUNDS'],
+  })
+}
 
 /**
  * A chip's marker map: each of its markers, its GRCh37 place (null where none is known), and the

@@ -58,7 +58,7 @@
  * genomes no matter how few heterozygous calls survived, and that is the one path by which a
  * heavily dropped-out diploid was still being called haploid after the quality gate.
  */
-import { CHIP, NOT_VALIDATED_TEXT, onChip, validated } from './platform.ts'
+import { AXIOM, CHIP, NOT_VALIDATED_TEXT, onChip, validated } from './platform.ts'
 import type { SampleProfile } from './ingest.ts'
 import { NO_INFORMATION_MIN } from './informationRatio.ts'
 import { BULK_HETEROZYGOSITY, DROP_IN } from './oneParentOrigin.ts'
@@ -516,6 +516,41 @@ export function inferStage(
     dropInCorrected = d
     h = corrected * (1 - DROP_IN) + DROP_IN
   }
+  const sd = profile.hetBafSd
+  const amplified = sd !== undefined && Number.isFinite(sd) && sd > (opts.bulkMaxBafSd ?? BULK_MAX_BAF_SD)
+  const bulkRung = BOUNDS.find((b) => b.stage === 'bulk')!.minHet
+  const implied = Math.min(0.6, Math.max(0.005, 1 - h / bulkHet))
+  const pc = (x: number) => `${(x * 100).toFixed(1)}%`
+  // A BULK HETEROZYGOSITY GIVEN FOR A CHIP THAT HAS MEASURED NONE names bulk or nothing
+  // (CHIP-ROUTE-2026-12-11-rule.md R1). The run's profile carries the figure, with the ceiling and the
+  // bulk rung at the proven chip's own ratio to it (platform.foreignChip). No array of such a chip has
+  // measured a rung under bulk or a haploid line, and read against CytoSNP-12's a healthy adult's
+  // blood on an Illumina PsychArray-24, 1.9% short of its chip's figure, staged single-cell.
+  if (opts.bulkHeterozygosity !== undefined && !validated('BULK_HETEROZYGOSITY')) {
+    const ratio = `the proven chip's ratio, ${AXIOM.MAX_DIPLOID_HET} to ${AXIOM.BULK_HETEROZYGOSITY}`
+    if (h > maxDiploid) {
+      return {
+        stage: 'failed', ploidy: 'not one genome', dropout: NaN, basis: 'none',
+        templates: 'not applicable', markerFloor: 200, refusedBy: 'heterozygosity-ceiling',
+        caveat: 'the ceiling is the bulk heterozygosity given for this chip at the proven chip\'s ratio, not measured on this chip',
+        why: `${pc(h)} heterozygous exceeds the ${pc(maxDiploid)} one genome reaches against the `
+          + `${pc(bulkHet)} given for bulk DNA on this chip (${ratio}). No genome reads this way, so this is not a stage`,
+      }
+    }
+    if (h < bulkRung || amplified) {
+      return {
+        stage: 'unknown', ploidy: 'unknown', dropout: NaN, basis: 'none', templates: 'unknown', markerFloor: 200,
+        caveat: 'on a chip with no rung measured under bulk, only bulk is read',
+        why: (h < bulkRung
+          ? `${pc(h)} heterozygous against the ${pc(bulkHet)} given for bulk DNA on this chip implies `
+            + `${pc(implied)} dropout, under the ${pc(bulkRung)} bulk DNA reaches`
+          : `${pc(h)} heterozygous reaches the ${pc(bulkRung)} of bulk DNA on this chip, but the allele `
+            + `fraction at heterozygous calls spreads ${(sd as number).toFixed(4)}, over the `
+            + `${opts.bulkMaxBafSd ?? BULK_MAX_BAF_SD} that separates unamplified DNA from amplified material`)
+          + '. The rungs that name amplified material are measured on no array of this chip, so no material is named',
+      }
+    }
+  }
   if (h > maxDiploid) {
     return {
       stage: 'failed', ploidy: 'not one genome', dropout: NaN, basis: 'none',
@@ -586,8 +621,6 @@ export function inferStage(
   // BULK NEEDS THE SECOND AXIS. Heterozygosity alone put 176 amplified arrays on this rung and gave
   // them the tightest drift constant in the module. Where a BAF spread is available and says the
   // sample was amplified, it is demoted to the rungs below and its heterozygosity picks which.
-  const sd = profile.hetBafSd
-  const amplified = sd !== undefined && Number.isFinite(sd) && sd > (opts.bulkMaxBafSd ?? BULK_MAX_BAF_SD)
   let demotedFrom: string | null = null
   if (amplified && hit.stage === 'bulk') {
     demotedFrom = 'bulk'
@@ -640,7 +673,6 @@ export function inferStage(
           + 'a heavily dropped-out diploid rather than one genome',
     }
   }
-  const implied = Math.min(0.6, Math.max(0.005, 1 - h / bulkHet))
   // The dropout used is the larger of the shortfall and this stage's floor, and its basis is whichever
   // of the two it is, so the label beside the figure names what produced it.
   const floor = hit.dropout * CHIP.DROPOUT_SHRINK
