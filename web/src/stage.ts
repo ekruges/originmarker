@@ -449,6 +449,27 @@ export function inferStage(
       why: 'the array does not report a heterozygous rate and a call rate, so no stage is inferred',
     }
   }
+  // NO BASELINE, NO STAGE. Every rung and the dropout figure are read against this chip's bulk
+  // heterozygosity: the rungs as `h >= b.minHet` and the dropout as `1 - h / bulkHet`. That
+  // baseline is a property of WHICH VARIANTS THE CHIP CARRIES, not of the sample, so a value
+  // measured on another chip is not a weaker version of this one's, it is a different quantity.
+  // Used anyway it does not widen an interval, it moves the answer: against CytoSNP-12's 0.310 a
+  // healthy adult on an Illumina PsychArray-24 (0.179 heterozygous) read 43.6% dropout, which
+  // staged it single-cell and from there called a man's own blood gynogenetic.
+  // A caller that has measured the baseline passes it in opts; otherwise an unvalidated constant
+  // infers no stage, and the calls downstream of the stage are withheld with it.
+  if (opts.bulkHeterozygosity === undefined && !validated('BULK_HETEROZYGOSITY')) {
+    return {
+      stage: 'unknown', ploidy: 'unknown', dropout: CHIP.DEFAULT_DROPOUT, basis: 'none', templates: 'unknown', markerFloor: 200,
+      caveat: 'no bulk heterozygosity is measured on this chip',
+      why: `${(h * 100).toFixed(1)}% of this array's calls are heterozygous, but what share a bulk `
+        + `diploid reaches on this chip is ${NOT_VALIDATED_TEXT}, and every stage is read against `
+        + 'that share. A chip carrying different variants has a different one: 16.8% on the UK '
+        + 'Biobank Axiom, 31.0% on the Illumina CytoSNP-12 v2.1. Read against the wrong chip\'s '
+        + 'figure a bulk adult reads as a heavily dropped-out single cell, so no stage is inferred '
+        + 'and nothing that needs one is reported',
+    }
+  }
   // OVER THE CEILING, THE ANSWER KEYS SAY WHY, where they are supplied. Heterozygosity over what one
   // genome can reach has three physical causes and they call for different answers. Calls that carry
   // nothing are refused. Heterozygosity that is still too high once drop-in is removed is a second

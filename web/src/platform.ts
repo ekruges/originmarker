@@ -443,8 +443,39 @@ const CYTOSNP12_FIELDS: ChipProfile = {
 }
 
 /** The CytoSNP-12 v2.1 profile, reading the panel through the id map given with the run. */
-export const cytoSnp12 = (idMap: PanelIdMap): ChipProfile =>
+export const cytoSnp12 = (idMap: PanelIdMap | null): ChipProfile =>
   Object.freeze({ ...CYTOSNP12_FIELDS, PANEL_ID_MAP: idMap })
+
+/**
+ * AN UNDECLARED CHIP, WHICH IS NOT THE SECOND CHIP. A marker map and an id map place a foreign
+ * chip's markers and join them to the founder panel. They say nothing about its BIOLOGY, and a
+ * chip's biology is not a detail: the measured bulk heterozygosity of CytoSNP-12 is 0.310 and of
+ * the UK Biobank Axiom 0.168, because the two chips carry different variants. An Illumina
+ * PsychArray-24, whose content is a GWAS backbone plus exome and psychiatric markers, reads 0.179
+ * in a healthy adult.
+ *
+ * Reading such a file with CytoSNP-12's measured constants called a healthy adult man's bulk blood
+ * DNA `single-cell, dropout 0.436` and `gynogenetic`, because stage.ts computes
+ * `1 - h / BULK_HETEROZYGOSITY` and 1 - 0.179/0.310 is 0.42. Nothing in the output named the
+ * constant that produced it, because a field CYTOSNP12_MEASURED holds is not in NOT_VALIDATED.
+ *
+ * So an undeclared chip claims NOTHING measured. Every chip-dependent field is named in
+ * NOT_VALIDATED, and the claims that need one are withheld rather than labelled: see stage.ts,
+ * where an unvalidated BULK_HETEROZYGOSITY infers no stage at all. Positions and panel membership
+ * are the two things the input files do establish, so those still work.
+ */
+const FOREIGN_FIELDS: ChipProfile = {
+  ...CYTOSNP12_FIELDS,
+  NAME: 'a chip this tool has measured nothing on',
+  MARKER_MAP_PATH: null as unknown as ChipProfile['MARKER_MAP_PATH'],
+  NOT_VALIDATED: Object.keys(CYTOSNP12_FIELDS).filter((k) => !['PANEL_ID_MAP', 'NAME',
+    'NOT_VALIDATED', 'FOUNDER_PANEL_PATH', 'MARKER_MAP_PATH', 'CHROM_MARKERS'].includes(k)
+  ) as ChipProfile['NOT_VALIDATED'],
+}
+
+/** A chip given as a marker map and an id map, with nothing measured on it. */
+export const foreignChip = (idMap: PanelIdMap | null): ChipProfile =>
+  Object.freeze({ ...FOREIGN_FIELDS, PANEL_ID_MAP: idMap })
 
 /**
  * A chip's marker map: each of its markers, its GRCh37 place (null where none is known), and the

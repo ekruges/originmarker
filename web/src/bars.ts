@@ -196,7 +196,9 @@ const SPECS: Spec[] = [
   // parentage.ts
   ['parentage.ts', 'ABSENCE_ERROR_FLOOR', 'Residual absence from genotyping error, added to the noise bound.', P],
   ['parentage.ts', 'ABSENCE_MARGIN', 'How many times the noise bound an absence must reach before it is called.', P, 'x'],
-  ['parentage.ts', 'HET_BAND_DIPLOID', 'Heterozygous band a clean diploid array reaches, the reference the report prints beside it.'],
+  ['parentage.ts', 'HET_BAND_DIPLOID', 'Boundary between one and two parental contributions on an unamplified array, the reference '
+    + 'the report prints beside it. It lies between the band a diploid array reaches and the '
+    + 'band a uniparental one reaches, at neither of them.'],
   ['parentage.ts', 'HET_BAND_LO', 'Low edge of the heterozygous allele-fraction band.'],
   ['parentage.ts', 'HET_BAND_HI', 'High edge of the heterozygous allele-fraction band.'],
   ['parentage.ts', 'CHROM_MIN_MARKERS', 'Fewest markers a chromosome needs before its own rate, call rate or intensity median is used.', undefined, 'markers'],

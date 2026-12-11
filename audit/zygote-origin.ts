@@ -37,10 +37,33 @@ import { join } from 'node:path'
 const W = new URL('../web/src/', import.meta.url).pathname
 const ingest = await import(`${W}ingest.ts`)
 const score = await import(`${W}scoreSample.ts`)
+const answerKeys = await import(`${W}answerKeys.ts`)
+const platform = await import(`${W}platform.ts`)
+
+/**
+ * THE PANEL THE PRODUCT LOADS, because a harness that measures the foundational call has to
+ * measure the configuration the foundational call runs in. cli/om.ts reads this file off web/public
+ * by default and the browser fetches the same one. Scoring without a panel is a real mode,
+ * `--no-panel`, kept for what the tool did before panels existed; it is not the default, and every
+ * figure this file printed before this was measured in it.
+ */
+const PANEL_PATH = join(new URL('../web/public/', import.meta.url).pathname,
+  platform.CHIP.FOUNDER_PANEL_PATH)
+const PANEL = existsSync(PANEL_PATH)
+  ? answerKeys.panelThrough(
+    answerKeys.parsePanel((PANEL_PATH.endsWith('.gz')
+      ? gunzipSync(readFileSync(PANEL_PATH)) : readFileSync(PANEL_PATH)).toString('utf8')),
+    platform.CHIP.PANEL_ID_MAP)
+  : null
 
 const DIR = process.env.OM_TRIOS
 if (!DIR || !existsSync(DIR)) {
   console.log('zygote-origin: OM_TRIOS is not set to a readable directory. NOT RUN.')
+  process.exit(0)
+}
+if (!PANEL) {
+  console.log(`zygote-origin: no founder panel at ${PANEL_PATH}, so this would measure a `
+    + 'configuration the product does not run. NOT RUN.')
   process.exit(0)
 }
 
@@ -137,6 +160,14 @@ function resolveDonor(childGsm: string): { id: string; who: string } | null {
 
 const pronuclei = recs.filter((r) => r.pronucleus && has(r.gsm))
 console.log(`pronuclei: ${pronuclei.length}, donor arrays: ${donors.length}`)
+// NOTHING MEASURED IS NOT A PASS. The verdict below reads `wrong === 0`, which an empty set
+// satisfies, so without this the harness guarding the foundational call is loudest when it has
+// read no array at all. A manifest that lacks the columns this file reads lands here.
+if (pronuclei.length === 0 || donors.length === 0) {
+  console.log(`zygote-origin: ${DIR} yielded no pronucleus with both a manifest row and an array `
+    + 'file, so nothing was measured. NOT RUN.')
+  process.exit(0)
+}
 console.log('')
 console.log('THE QUESTION: does the whole pipeline give a zygote-stage genome the right parent?')
 console.log('Truth is the dissection: a MATERNAL pronucleus carries only the egg donor, so it is')
@@ -146,6 +177,7 @@ console.log('')
 let correct = 0
 let wrong = 0
 let silent = 0
+let wrongClass = 0
 let unresolved = 0
 let armCollapsed = 0
 const wrongDetail: string[] = []
@@ -165,7 +197,7 @@ for (const p of pronuclei) {
     ['own', res.id, ownRole], ['other', otherId, otherRole],
   ] as [string, string, 'paternal' | 'maternal'][]) {
     const pat = parentOf(pid)
-    const acc = score.emptyCollected(pat as never, null)
+    const acc = score.emptyCollected(pat as never, null, PANEL as never)
     const byChrom = new Map(); const bafSums = ingest.emptyBafSums(); let first = ''
     for (const r of rowsFromText(textOf(p.gsm))()) {
       if (!first) first = r.probesetId
@@ -186,11 +218,19 @@ for (const p of pronuclei) {
   // THE ANSWER. A maternal pronucleus should read gynogenetic, a paternal one androgenetic.
   const want = p.pronucleus === 'maternal' ? 'gynogenetic' : 'androgenetic'
   const got = runs.own.originClass
+  // A REFUSAL AND A WRONG CLASS ARE NOT THE SAME RESULT. `unclear` asserts nothing; `biparental`
+  // asserts two parental contributions in a genome the dissection says carries one. Counting the
+  // second as silent let the headline below read as a clean pass.
   const verdict = got === want ? 'CORRECT'
-    : (got === 'gynogenetic' || got === 'androgenetic') ? 'WRONG PARENT' : 'silent'
+    : (got === 'gynogenetic' || got === 'androgenetic') ? 'WRONG PARENT'
+      : got === 'biparental' ? 'WRONG CLASS' : 'silent'
   if (verdict === 'CORRECT') correct += 1
   else if (verdict === 'WRONG PARENT') { wrong += 1; wrongDetail.push(`${p.gsm}: wanted ${want}, got ${got}`) }
-  else silent += 1
+  else if (verdict === 'WRONG CLASS') {
+    wrongClass += 1
+    wrongDetail.push(`${p.gsm}: wanted ${want}, got biparental, a second contribution in a genome `
+      + 'the dissection says has one')
+  } else silent += 1
   // The two arms should AGREE: see the header. Disagreement means the class moved with the loaded
   // array, which is what the role inversion did.
   if (runs.other.originClass !== runs.own.originClass) armCollapsed += 1
@@ -201,18 +241,25 @@ for (const p of pronuclei) {
       ? `   [other arm gave the SAME: ${runs.other.originClass}]` : ''))
 }
 
-const n = correct + wrong + silent
+const n = correct + wrong + wrongClass + silent
 console.log('')
 console.log(`resolved and scored: ${n}, unresolved by linkage: ${unresolved}`)
 console.log(`  CORRECT parent at genome level  ${correct}/${n}`
   + (n ? ` (${(100 * correct / n).toFixed(0)}%)` : ''))
 console.log(`  WRONG parent                    ${wrong}/${n}`)
+console.log(`  WRONG CLASS, read biparental    ${wrongClass}/${n}`)
 console.log(`  silent, no uniparental call     ${silent}/${n}`)
 console.log(`  the two arms DISAGREED on: ${armCollapsed}/${n}   `
   + '(agreement is correct here: the class belongs to the genome, not to the loaded array)')
 for (const d of wrongDetail) console.log(`  ${d}`)
 console.log('')
-console.log(wrong === 0
-  ? 'zygote-origin: the foundational call names no wrong parent through the whole pipeline.'
-  : `zygote-origin: ${wrong} WRONG PARENT at genome level. This is the original use case.`)
-process.exit(wrong ? 1 : 0)
+console.log(n === 0
+  ? 'zygote-origin: every pronucleus was left unresolved by linkage, so no genome-level call was '
+    + 'measured. NOT RUN.'
+  : wrong > 0
+    ? `zygote-origin: ${wrong} WRONG PARENT at genome level. This is the original use case.`
+    : wrongClass > 0
+      ? `zygote-origin: no wrong parent, but ${wrongClass} genome(s) the dissection calls `
+        + 'uniparental read BIPARENTAL. This is the original use case.'
+      : 'zygote-origin: the foundational call names no wrong parent through the whole pipeline.')
+process.exit(wrong || wrongClass ? 1 : 0)

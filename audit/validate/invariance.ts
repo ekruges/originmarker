@@ -15,7 +15,7 @@
  *
  * Run: OM_TRIOS=<dir> [OM_FATHER=<file>] node --experimental-strip-types audit/validate/invariance.ts <shard> <shards> <out>
  */
-import { readFileSync, appendFileSync, readdirSync } from 'node:fs'
+import { readFileSync, appendFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { join } from 'node:path'
 
@@ -27,6 +27,11 @@ const inferredArray = await import(`${W}inferredArray.ts`)
 
 const TRIOS = process.env.OM_TRIOS!
 const [shard, shards, out] = [Number(process.argv[2]), Number(process.argv[3]), process.argv[4]]
+// A shard owns its output file and every write below appends. Truncate it once, here: a second run
+// over the same path otherwise leaves two complete sets of records in one file, which still ends in
+// DONE, and the scorecard counts rows, so every constructed count doubles. Appending does not change
+// the directory's mtime, so nothing about the directory shows that it happened.
+writeFileSync(out, '')
 const FATHER = 'GSM4472397'
 
 const file = (gsm: string) => join(TRIOS, readdirSync(TRIOS).find((f) => f.startsWith(gsm) && /probes/.test(f))!)

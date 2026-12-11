@@ -19,7 +19,8 @@ import { breathe, buildScanIndex, copyNeutralWindows, gatherInterval, type Inter
 import { type AB } from './informativity.ts'
 import type { ProbeRow, SampleProfile } from './ingest.ts'
 import {
-  classify, emptyTally, isAutosome, knownBiparental, pct, tallyRow, PANEL_HET_FLOOR,
+  classify, emptyTally, isAutosome, knownBiparental, pct, tallyRow, uniparentalClass,
+  PANEL_HET_FLOOR,
   type ParentageResult,
 } from './parentage.ts'
 import {
@@ -852,6 +853,20 @@ export async function scoreSample(input: {
     result.limits = result.limits.filter((l) => !l.includes('Zygosity is '))
     result.notes.push(`Zygosity is read from the alleles against the loaded parent: ${allelesSay === 'two genomes'
       ? 'most chromosomes carry a second genome' : 'most chromosomes carry one parent\'s copy alone'}.`)
+    // AND THE CLASS FOLLOWS IT. `classify` decided the class from the band read; where that read was
+    // withheld it fell through to `unclear` and said nothing, because that is the one route to
+    // `unclear` there that pushes no limit. The allele read is the better one, so the class comes
+    // from it too. Only where no class was reached: a class already decided is never overwritten,
+    // and only the uniparental direction, since the diploid one needs the second-parent comparison
+    // on numbers `classify` has finished with.
+    if (allelesSay === 'one genome' && result.originClass === 'unclear') {
+      result.originClass = uniparentalClass(soloRole, result.verdict === 'parent_genome_present',
+        result.verdict)
+      if (result.originClass !== 'unclear') {
+        result.notes.push(`The genome class follows that read rather than the heterozygous band: `
+          + `${result.originClass}.`)
+      }
+    }
   }
   // A reconstruction whose banner could not be read is NOT a measured array, and proceeding as
   // though it were is the failure this whole path exists to stop. Say so where the operator reads.

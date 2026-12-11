@@ -18,7 +18,7 @@
  * Run: OM_TRIOS=<dir> OM_FATHER=<reconstruction> [OM_RUN=1 OM_UNITS=<units.tsv>] node --experimental-strip-types \
  *        audit/validate/constructed-gains.ts <shard> <shards> <out>
  */
-import { readFileSync, appendFileSync, readdirSync } from 'node:fs'
+import { readFileSync, appendFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { join } from 'node:path'
 
@@ -30,6 +30,11 @@ const inferredArray = await import(`${W}inferredArray.ts`)
 
 const TRIOS = process.env.OM_TRIOS!
 const [shard, shards, out] = [Number(process.argv[2]), Number(process.argv[3]), process.argv[4]]
+// A shard owns its output file and every write below appends. Truncate it once, here: a second run
+// over the same path otherwise leaves two complete sets of records in one file, which still ends in
+// DONE, and the scorecard counts rows, so every constructed count doubles. Appending does not change
+// the directory's mtime, so nothing about the directory shows that it happened.
+writeFileSync(out, '')
 const FATHER = 'GSM4472397'
 const CELLS = ['GSM4472410', 'GSM4472421', 'GSM4472448', 'GSM4552365', 'GSM4552369']
 // Pass 1 of audit/one-parent-gain-preregistration.txt; OM_CHROMS gives the held-out set.

@@ -217,7 +217,17 @@ const parentNamed = (verdict: string, loaded: 'paternal' | 'maternal'): string |
 const stageOpts = () => ({
   maxDiploidHet: num('max-diploid-het', stageMod.MAX_DIPLOID_HET),
   haploidMaxHet: num('haploid-max-het', stageMod.HAPLOID_MAX_HET),
-  bulkHeterozygosity: num('bulk-heterozygosity', stageMod.BULK_HETEROZYGOSITY),
+  // THE SHIPPED VALUE IS NOT AN ANSWER ON A CHIP IT WAS NOT MEASURED ON. Every other constant here
+  // is a threshold, so the shipped figure is a defensible default on any chip. This one is a
+  // measured property of which variants the chip carries, and passing it where it was not measured
+  // does not widen an interval, it moves the answer: see web/src/platform.ts on foreignChip. So
+  // where the chip does not have it, nothing is passed and stage.ts infers no stage, unless the
+  // flag supplies a figure measured on this chip. A chip that has it is unaffected, which keeps
+  // every score on the proven chip identical.
+  bulkHeterozygosity: !args.flags.has('bulk-heterozygosity')
+      && !platform.validated('BULK_HETEROZYGOSITY')
+    ? undefined
+    : num('bulk-heterozygosity', stageMod.BULK_HETEROZYGOSITY),
   bandDiploidCertain: num('band-diploid-certain', stageMod.BAND_DIPLOID_CERTAIN),
   bulkMaxBafSd: num('bulk-max-baf-sd', stageMod.BULK_MAX_BAF_SD),
 })
@@ -301,18 +311,57 @@ function founderPanel(): Map<string, 'AA' | 'BB'> | null {
 /**
  * A second chip, given as two input files: `--marker-map F` (its markers placed on GRCh37) and
  * `--id-map F` (its markers joined to the founder panel). Neither is shipped. With both, a file
- * whose markers the map holds is read as that chip with its profile (platform.cytoSnp12); with
- * neither, nothing changes.
+ * whose markers the map holds is read as that chip; with neither, nothing changes.
+ *
+ * WHICH chip has to be said, because the two input files place markers and say nothing about a
+ * chip's biology. `--chip cytosnp12` reads the file with the constants measured on the 8 parents
+ * and 4 cells of GSE148488; without it the file is read as a chip nothing is measured on
+ * (platform.foreignChip), where every chip-dependent constant is not validated and the calls that
+ * need one are withheld. Defaulting the other way read a healthy adult's blood as a single cell.
  */
 let otherCache: platform.OtherChip | null | undefined
 function otherChip(): platform.OtherChip | null {
   if (otherCache !== undefined) return otherCache
   const m = args.flags.get('marker-map'), i = args.flags.get('id-map')
   if (!m && !i) return (otherCache = null)
-  if (!m || !i) die('--marker-map and --id-map are given together')
+  if (!m) die('--id-map needs --marker-map: a panel id does not place a marker on the genome')
+  // AN ID MAP IS A TRANSLATION, SO A PANEL ALREADY IN THIS CHIP'S IDS NEEDS NONE. It exists to read
+  // a panel keyed on another chip's part numbers. Given `--panel` built from arrays of THIS chip,
+  // the ids already match and answerKeys.panelThrough passes a null map straight through. That is
+  // also the only route measured to deliver the markers parentGenome.addCarry reads: joining the
+  // shipped panel by position placed 66,194 markers and only 347 where a parent is homozygous for
+  // the minor allele, against the 50 per autosome MIN_CARRY_MARKERS asks.
+  // A CHIP WITH NO MEASURED BULK HETEROZYGOSITY IS REFUSED, not scored with a caveat.
+  //
+  // Three separate readings compare an array's heterozygosity against what a bulk diploid reaches
+  // ON THAT CHIP: the stage rungs and the dropout in stage.ts, and the zygosity axis in
+  // parentage.ts that decides uniparental against biparental. The figure is a property of which
+  // variants the chip carries, not of the sample: 16.8% on the UK Biobank Axiom, 31.0% on the
+  // Illumina CytoSNP-12 v2.1, 17.9% on an Illumina PsychArray-24.
+  //
+  // Measured, not argued: an Illumina PsychArray-24 trio read against CytoSNP-12's 31.0% called a
+  // healthy adult man's bulk blood `single-cell, dropout 0.436` and `gynogenetic`, and called a
+  // normal placenta `androgenetic` where 18,927 of its 18,948 opposite-homozygote parent markers
+  // are heterozygous in it, which is biparental and nothing else. Gating the three readings one at
+  // a time was tried and leaked: the stage was withheld and the zygosity axis reached the same
+  // constant by another route and printed the same wrong class. There is no useful subset of this
+  // tool's output that survives not knowing this number, so the file is refused where it is not
+  // known, and the refusal names the flag that supplies it.
+  if (args.flags.get('chip') !== 'cytosnp12' && !args.flags.has('bulk-heterozygosity')) {
+    die('--marker-map reads this file as a chip this tool has measured nothing on, and every '
+      + 'reading of how many genomes an array holds is read against what share of a bulk '
+      + 'diploid\'s calls are heterozygous ON THAT CHIP. That share is a property of which '
+      + 'variants the chip carries: 16.8% on the UK Biobank Axiom, 31.0% on the Illumina '
+      + 'CytoSNP-12 v2.1. Read against another chip\'s figure a healthy adult reads as a single '
+      + 'cell and a normal conceptus reads as uniparental, so nothing is reported.\n\n'
+      + 'Pass --bulk-heterozygosity <share> measured on bulk arrays OF THIS CHIP (unrelated '
+      + 'adults, the share of their called genotypes that are heterozygous), or --chip cytosnp12 '
+      + 'if the file is an Illumina CytoSNP-12 v2.1.')
+  }
   return (otherCache = {
-    markers: platform.parseMarkerMap(readFileSync(m!, 'utf8')),
-    profile: platform.cytoSnp12(answerKeys.parseIdMap(readFileSync(i!, 'utf8'))),
+    markers: platform.parseMarkerMap(readFileSync(m, 'utf8')),
+    profile: (args.flags.get('chip') === 'cytosnp12' ? platform.cytoSnp12 : platform.foreignChip)(
+      i ? answerKeys.parseIdMap(readFileSync(i, 'utf8')) : null),
   })
 }
 const chipOf: { role: string; chip: string }[] = []
