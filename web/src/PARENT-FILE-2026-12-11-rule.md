@@ -170,3 +170,75 @@ too: MISFIT on every slot of T.
   for flip10 and flip20 the file is the father's own, damaged.
 - A cell whose two copies cover under a tenth of its genome, and an array the license does not
   admit, are not read by either rule.
+
+## What it did, graded after the fact
+
+Written after the measurement. Nothing above is edited. Records of commit `c52c4eb` (the reading
+in place, no refusal wired), run on the tesla pool with `audit/truth/run.ts`: S2's 53 rows and the
+93 public rows of the open list. GSM4552389 against the three arrays of K8 read by `om father`.
+Open-list rows are numbered as in `list-h-read.tsv`; S2 rows by their tag.
+
+### R1b: the two distributions overlap, so R1b stops
+
+T, read and licensed: 83 slots (50 more not read or not licensed). Largest shares:
+
+| slot | stretches read | NONE | BOTH | share |
+|---|---|---|---|---|
+| open row 60 / S2 `clean-two`, cell 4552420, mother A | 14 | 5 | 0 | 0.357 |
+| open row 14 / S2 `clean-two`, cell 4472413, mother D | 54 | 10 | 0 | 0.185 |
+| open row 80, cell 4472423, rebuilt father | 82 | 15 | 0 | 0.183 |
+| open rows 45 and 46, cell 4552384, father | 226 | 38 | 1 | 0.173 |
+| open rows 59, 60, S2 `clean-father`, cell 4552420, father | 12 | 2 | 0 | 0.167 |
+
+On cells with little drop-in the reading does what it was built for: 4472448 with both parents
+reads 0 of 272 stretches otherwise, 4472410 0 of 278, 4552390's father 1 of 234.
+
+W, every reading that is read (5 of 10):
+
+| file | stretches read | NONE | BOTH | share |
+|---|---|---|---|---|
+| `F1-sibM-D`, female sibling in the mother slot of 4472413 | 54 | 11 | 8 | 0.352 |
+| `F1-sibF-D` (K3), male sibling as father of 4472413 | 56 | 19 | 5 | 0.429 |
+| `F1-sameF-A` (K4), same-embryo cell as father of 4472422 | 124 | 0 | 59 | 0.476 |
+| GSM4552389 against 4472422 in `om father` (K8) | 124 | 0 | 59 | 0.476 |
+| `F3-mixcell50` (K6), half-overwritten father of 4552420 | 17 | 2 | 15 | 1.000 |
+
+Not read (under 10 stretches): `F1-sibF` (9), `F1-sibM-only` (6), `F1-sameF` (8), GSM4552389
+against 4552420 (7) and against 4472405 (2).
+
+`a` = 0.357, `b` = 0.352. `a >= b`, so by the rule R1b is not built. `Lnone` overlaps too: 0.357
+on T against 0.204 on the sibling files.
+
+### R2: the line is 1, and it cannot fire on the 5% flipped father
+
+MISFIT on the built cases at 0%: 0 for 4552420 with the father, 0 for 4552420 with mother A, 1 for
+4472422 with the father. `L2` = 1. On `F2-flip05`, `F2-flip10` and `F2-flip20` MISFIT reads 0, so
+R2 cannot refuse any of them: bar 5 fails for flip05, and R2 is withdrawn. It would also have
+refused true parents: MISFIT on T reaches 13 (open row 26, a mother), 11 (rows 45 and 46, a
+father) and 10 (row 10, a mother).
+
+### Why
+
+The two-copy test leans on drop-in read at monomorphic markers, and on the amplified cells of these
+lists that reads 0.25 (4552420), 0.25 (4472413), 0.32 (4472422) and up to 0.70, against about 0.06
+to 0.10 on the cells that read cleanly. With the two-copy level at 0.35 to 0.50, the midpoint lets
+few stretches through on some cells (12 on 4552420, whose 12 monosomies leave about 110 stretches
+with two copies), and on others it likely lets one-copy stretches through: 4552420 has six
+maternal monosomies, where a one-copy stretch reads NONE against the mother, and 5 of its 14
+stretches read NONE against mother A. That cause is the likeliest, not checked stretch by stretch.
+MISFIT asks most stretches of a chromosome to show two copies, which on 4552420 none of the 12
+chromosomes the 5% flipped file reads absent does; on some true mothers the parent check reads her genome absent on up to 13
+chromosomes where most stretches do show two copies.
+Separately, the license would have stopped bar 2: cell 4472422 reads ploidy `unknown` once the
+file's copy states are left out.
+
+### Bars
+
+1 to 4 (K3, K4, K6, K8): fail, R1b not built. 5 (K5): fails, R2 withdrawn; on `main` flip10 and
+flip20 are already refused by the refuse-loud check and flip05 still prints "GENOME TOO DISTURBED".
+6 and 7: hold, since nothing ships. 8: not reached. 9: run on the branch after the withdrawal.
+
+### Withdrawn
+
+Both parts. The reading of `c52c4eb` is reverted; the branch carries this file only. Kills 3, 4, 5
+(at 5%), 6 and 8 stand as `main` prints them.
