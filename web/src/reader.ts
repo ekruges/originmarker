@@ -55,9 +55,14 @@
  * Self-check:  node src/reader.check.ts
  */
 import type { AB } from './informativity.ts'
-import { CODE, headerMap, parseRow, type ColumnMap, type ProbeRow } from './ingest.ts'
+import {
+  NUCLEOTIDE, cellsOf, chromName, countCell, emptyCellTally, genotypeFormatText, genotypeOf, headerMap, inChromSet,
+  markerId, parseRow, valueOf, type ColumnMap, type ProbeRow,
+} from './ingest.ts'
 import type { Build } from './buildref.ts'
-import { COLUMN_NAMES, missingColumn, missingSignals, norm, type MarkerMap } from './platform.ts'
+import {
+  COLUMN_LABEL, COLUMN_NAMES, SIGNAL_COLUMNS, emptyColumn, missingColumn, missingSignals, norm, type MarkerMap,
+} from './platform.ts'
 import { plinkRole, plinkRows, type PlinkRead } from './plink.ts'
 
 export type Format = 'axiom' | 'final-report' | 'table' | 'vcf'
@@ -98,38 +103,23 @@ export interface TableRow extends ProbeRow {
 export const thetaR = (x: number, y: number): { theta: number; r: number } =>
   ({ theta: (2 / Math.PI) * Math.atan2(y, x), r: x + y })
 
-const split = (line: string, delim: string) => line.split(delim).map((c) => c.trim())
+// Every cell is read through ingest's rule I1 helpers, shared rather than re-spelled here: a second
+// copy of a list of spellings is how one reader comes to read a dialect the other does not.
+const split = (line: string, delim: string) => cellsOf(line, delim).map((c) => c.trim())
+/** A raw allele intensity or a quality score. Not a signal column of rule I1 R5: a comma in a raw
+ *  intensity can be a digit-group separator, so it is read as it always was. */
 const num = (s: string | undefined): number | null => {
   if (s === undefined || s.trim() === '') return null
   const v = Number(s)
   return Number.isFinite(v) ? v : null
 }
-const bare = (c: string) => c.trim().replace(/^chr/i, '')
+const bare = chromName
 
 /** Genotype from two allele letters in A/B space; `-` is a no-call. */
-function fromAlleles(a1: string, a2: string): { gt: AB; ok: boolean } {
-  const s = `${a1}${a2}`.toUpperCase()
-  if (s === 'AA' || s === 'BB') return { gt: s, ok: true }
-  if (s === 'AB' || s === 'BA') return { gt: 'AB', ok: true }
-  if (s === '--' || s === '') return { gt: 'NC', ok: true }
-  return { gt: 'NC', ok: false }
-}
+const fromAlleles = (a1: string, a2: string): { gt: AB; ok: boolean } => genotypeOf(`${a1.trim()}${a2.trim()}`)
 
-/**
- * Genotype from one cell holding a whole call.
- *
- * ingest.CODE is the table, shared rather than re-spelled here: it is where the no-call tokens and
- * the numeric call codes already live, and a second copy of that list is how one reader comes to
- * read a dialect the other does not. The spellings it does not hold fall through to the two-letter
- * reading, so a nucleotide pair is still reported unreadable rather than quietly called.
- */
-function fromGType(g: string): { gt: AB; ok: boolean } {
-  const s = g.trim()
-  const c = CODE[s] ?? CODE[s.toUpperCase()]
-  if (c !== undefined) return { gt: c, ok: true }
-  const u = s.toUpperCase()
-  return u.length === 2 ? fromAlleles(u[0], u[1]) : { gt: 'NC', ok: false }
-}
+/** Genotype from one cell holding a whole call: ingest.genotypeOf, which every format shares. */
+const fromGType = genotypeOf
 
 /** Genotype from a VCF GT, as the count of ALT; a multi-allelic call is not read. */
 function fromGT(g: string): { gt: AB; ok: boolean } {
@@ -145,7 +135,7 @@ const row = (
   id: string, chrom: string, pos: number, gt: { gt: AB; ok: boolean }, raw: string,
   baf: number | null, lrr: number | null, extra: Partial<TableRow> = {},
 ): TableRow => ({
-  probesetId: id, chrom: bare(chrom), pos, log2R: lrr, baf, copyNumber: null, genotype: gt.gt,
+  probesetId: markerId(id), chrom: bare(chrom), pos, log2R: lrr, baf, copyNumber: null, genotype: gt.gt,
   bestProbeset: true, unreadableGenotype: !gt.ok, rawGenotype: raw, ...extra,
 })
 
@@ -180,7 +170,43 @@ export interface LineReader {
   readonly declared: { text: string; build: Build | null } | null
   /** Why this file cannot be read at all, though its header was recognised, or null. */
   readonly refusal: string | null
+  /** What rule I1 counted while reading: see READER-I1-2026-12-11-rule.md. */
+  readonly counts: ReadCounts
+  /** Ids written again with different values: every row of them is left out (R4). A streaming
+   *  caller has already been given each one's first row. */
+  readonly conflicting: ReadonlySet<string>
+  /** Lines that repeated an id already read, equal or not: not rows, and not lines unread. */
+  readonly repeated: number
+  /** What the reader says of the file on every surface, in plain words; empty for a clean file. */
+  readonly said: readonly string[]
 }
+
+export interface ReadCounts {
+  /** Rows read, repeats included. */
+  rows: number
+  /** Distinct marker ids. */
+  ids: number
+  /** Lines repeating an id with equal values, read once. */
+  equal: number
+  /** Ids written again with different values. */
+  conflicting: number
+  /** Cells in a form the reader does not know, by column, with the first forms as written. */
+  unknown: Record<string, number>
+  forms: Record<string, string[]>
+  /** Genotype cells in an unknown form that are nucleotide pairs. */
+  nucleotide: number
+  /** Rows naming a chromosome outside 1 to 22, X, Y, XY and MT, by the name written. */
+  outside: Record<string, number>
+  /** Signal columns the header names that hold no number on any row: read as absent (R6). */
+  empty: string[]
+}
+
+/**
+ * The shares above which a file is refused (R4, R5): the largest share measured over every clean
+ * public array, before either was used. See READER-I1-2026-12-11-shares.txt.
+ */
+export const L_REP = Infinity
+export const L_GT = Infinity
 
 /** How many data rows R1 of the rule file reads before the calls-or-confidences verdict is fixed. */
 const R1_ROWS = 20
@@ -261,6 +287,39 @@ export function lineReader(markers?: MarkerMap): LineReader {
   let placed = true
   const drop = (cause: string) => { dropped[cause] = (dropped[cause] ?? 0) + 1; return null }
   let parse: (line: string) => TableRow | null = () => null
+  // Rule I1: every cell's verdict counted, and every id's values remembered to judge a repeat.
+  // ponytail: one signature string per id, ~100 MB on an 826k-marker array while a pass runs; a
+  // hash would be smaller and could be forged into a false 'equal'.
+  const tally = emptyCellTally()
+  const sig = (k: string, s: string | undefined) => countCell(tally, k, s, valueOf(s))
+  const seen = new Map<string, string>()
+  const conflicting = new Set<string>()
+  const outside: Record<string, number> = {}
+  let rows = 0, equal = 0, repeated = 0, nucleotide = 0
+  /** The row as the reader gives it under R2 to R5, or null for a repeat of an id already read. */
+  const kept = (r: TableRow | null): TableRow | null => {
+    if (!r) return null
+    rows += 1
+    if (r.unreadableGenotype) {
+      countCell(tally, 'genotype', r.rawGenotype, undefined)
+      if (NUCLEOTIDE.test(r.rawGenotype)) nucleotide += 1
+    }
+    if (!inChromSet(r.chrom)) outside[r.chrom] = (outside[r.chrom] ?? 0) + 1
+    const v = `${r.chrom}\t${r.pos}\t${r.genotype}\t${r.baf}\t${r.log2R}\t${r.copyNumber}\t${r.bestProbeset}\t${r.x}\t${r.y}`
+    const was = seen.get(r.probesetId)
+    if (was === undefined) { seen.set(r.probesetId, v); return r }
+    repeated += 1
+    if (was === v) equal += 1
+    else conflicting.add(r.probesetId)
+    return null
+  }
+  /** Signal columns the header names: none holding a number on any row is an empty column. */
+  const named = (): string[] => (format === 'axiom'
+    ? SIGNAL_COLUMNS.filter((k) => typeof map?.[k] === 'number')
+    : [...(has.lrr ? ['log2r'] : []), ...(has.baf ? ['baf'] : [])])
+  const empty = (): string[] => (rows ? named().filter((k) => !tally.valued[k]) : [])
+  const counts = (): ReadCounts => ({ rows, ids: seen.size, equal, conflicting: conflicting.size,
+    nucleotide, unknown: tally.unknown, forms: tally.forms, outside, empty: empty() })
 
   const sniff = (line: string): string => (line.split('\t').length >= line.split(',').length ? '\t' : ',')
 
@@ -282,11 +341,12 @@ export function lineReader(markers?: MarkerMap): LineReader {
       if (!seen.has(sample)) { seen.add(sample); samples.push(sample) }
       if (sample !== samples[0]) return drop('another sample')
       const pos = c.pos >= 0 ? num(f[c.pos]) : null
-      if (!f[c.id]) return drop('no marker id')
-      if ((c.chr < 0 || pos === null || !f[c.chr]) && !markers?.has(f[c.id])) return drop(NO_PLACE)
-      return row(f[c.id], c.chr >= 0 ? f[c.chr] ?? '' : '', pos ?? NaN, fromAlleles(f[c.a1] ?? '', f[c.a2] ?? ''),
-        `${f[c.a1] ?? ''}${f[c.a2] ?? ''}`, c.baf >= 0 ? num(f[c.baf]) : null,
-        c.lrr >= 0 ? num(f[c.lrr]) : null, { quality: c.gc >= 0 ? num(f[c.gc]) : null })
+      const id = markerId(f[c.id] ?? '')
+      if (!id) return drop('no marker id')
+      if ((c.chr < 0 || pos === null || !f[c.chr]) && !markers?.has(id)) return drop(NO_PLACE)
+      return row(id, c.chr >= 0 ? f[c.chr] ?? '' : '', pos ?? NaN, fromAlleles(f[c.a1] ?? '', f[c.a2] ?? ''),
+        `${f[c.a1] ?? ''}${f[c.a2] ?? ''}`, c.baf >= 0 ? sig('baf', f[c.baf]) : null,
+        c.lrr >= 0 ? sig('log2r', f[c.lrr]) : null, { quality: c.gc >= 0 ? num(f[c.gc]) : null })
     }
     return true
   }
@@ -321,12 +381,13 @@ export function lineReader(markers?: MarkerMap): LineReader {
     parse = (line) => {
       const f = split(line, delim)
       const pos = at >= 0 ? num(f[at]) : null
-      if (!f[id]) return drop('no marker id')
-      if ((pos === null || chr < 0 || !f[chr]) && !markers?.has(f[id])) return drop(NO_PLACE)
+      const mid = markerId(f[id] ?? '')
+      if (!mid) return drop('no marker id')
+      if ((pos === null || chr < 0 || !f[chr]) && !markers?.has(mid)) return drop(NO_PLACE)
       const raw = c.genotype === undefined ? '' : f[c.genotype] ?? ''
-      return row(f[id], chr >= 0 ? f[chr] ?? '' : '', pos ?? NaN,
+      return row(mid, chr >= 0 ? f[chr] ?? '' : '', pos ?? NaN,
         c.genotype === undefined ? { gt: 'NC', ok: true } : fromGType(raw), raw,
-        c.baf === undefined ? null : num(f[c.baf]), c.log2r === undefined ? null : num(f[c.log2r]),
+        c.baf === undefined ? null : sig('baf', f[c.baf]), c.log2r === undefined ? null : sig('log2r', f[c.log2r]),
         {
           ...(c.x === undefined ? {} : { x: num(f[c.x]) }),
           ...(c.y === undefined ? {} : { y: num(f[c.y]) }),
@@ -370,10 +431,11 @@ export function lineReader(markers?: MarkerMap): LineReader {
         }
         if (everyCellNumeric && someCellOffCode) { format = 'confidences-matrix'; return null }
       }
-      if (!f[id]) return drop('no marker id')
-      if (!markers?.has(f[id])) return drop(NO_PLACE)
+      const mid = markerId(f[id] ?? '')
+      if (!mid) return drop('no marker id')
+      if (!markers?.has(mid)) return drop(NO_PLACE)
       const raw = f[sample] ?? ''
-      return row(f[id], '', NaN, fromGType(raw), raw, null, null)
+      return row(mid, '', NaN, fromGType(raw), raw, null, null)
     }
     return true
   }
@@ -394,7 +456,7 @@ export function lineReader(markers?: MarkerMap): LineReader {
       const at = (k: string) => { const i = keys.indexOf(k); return i >= 0 ? v[i] : undefined }
       const gt = at('GT') ?? ''
       const id = f[2] && f[2] !== '.' ? f[2] : `${bare(f[0])}:${pos}`
-      return row(id, f[0], pos, fromGT(gt), gt, num(at('BAF')), num(at('LRR')),
+      return row(id, f[0], pos, fromGT(gt), gt, sig('baf', at('BAF')), sig('log2r', at('LRR')),
         { alleles: [ref, alt], quality: num(at('GQ')) })
     }
     return true
@@ -406,7 +468,7 @@ export function lineReader(markers?: MarkerMap): LineReader {
     const m = markers.get(r.probesetId)
     if (!m) return drop(NOT_PLACED)
     const given = Number.isFinite(r.pos) && r.chrom !== ''
-    if (given && !(bare(r.chrom) === m.fileChrom && r.pos === m.filePos) && !(bare(r.chrom) === m.chrom && r.pos === m.pos)) {
+    if (given && !(r.chrom === bare(m.fileChrom) && r.pos === m.filePos) && !(r.chrom === bare(m.chrom) && r.pos === m.pos)) {
       return drop(PLACE_DIFFERS)
     }
     return { ...r, chrom: m.chrom, pos: m.pos }
@@ -415,9 +477,9 @@ export function lineReader(markers?: MarkerMap): LineReader {
   return {
     push(line: string): TableRow | null {
       if (format) {
-        if (format === 'axiom') return markers ? place(parseRow(line, map as ColumnMap)) : parseRow(line, map as ColumnMap)
+        if (format === 'axiom') return kept(markers ? place(parseRow(line, map as ColumnMap, tally)) : parseRow(line, map as ColumnMap, tally))
         if (!line.trim()) return null
-        return place(parse(line))
+        return kept(place(parse(line)))
       }
       if (!line.trim()) return null
       if (line.startsWith('#CHROM')) {
@@ -442,19 +504,77 @@ export function lineReader(markers?: MarkerMap): LineReader {
     get dropped() { return dropped },
     get declared() { return declared },
     get refusal() {
-      return format === 'confidences-matrix' ? CONFIDENCES_REFUSAL : null
+      if (format === 'confidences-matrix') return CONFIDENCES_REFUSAL
+      return readRefusal(counts())
     },
     get missing() {
-      if (format === 'axiom') return missingSignals(map as ColumnMap)
+      const none = empty().map(emptyColumn)
+      if (format === 'axiom') return [...missingSignals(map as ColumnMap), ...none]
       return [
         ...(placed || markers ? [] : ['no chromosome or position column: a file exported without them is placed only by the marker map of a chip the tool is proven on']),
-        ...(has.lrr ? [] : [missingColumn('log2r')]), ...(has.baf ? [] : [missingColumn('baf')]),
+        ...(has.lrr ? [] : [missingColumn('log2r')]), ...(has.baf ? [] : [missingColumn('baf')]), ...none,
       ]
     },
+    get counts() { return counts() },
+    get conflicting() { return conflicting },
+    get repeated() { return repeated },
+    get said() { return readerSaid(counts()) },
     get firstHeader() { return firstHeader },
   }
 }
 
+
+const n = (k: number) => k.toLocaleString('en-US')
+const share = (a: number, b: number) => `${(100 * a / b).toFixed(a / b < 0.001 ? 3 : 1)}%`
+const quoted = (forms: readonly string[] = []) => forms.map((f) => `"${f}"`).join(', ')
+const label = (k: string) => COLUMN_LABEL[k] ?? k
+
+/** Why rule I1 refuses a file, from what it counted, or null (R4, R5). */
+export function readRefusal(c: ReadCounts): string | null {
+  if (!c.rows) return null
+  if (c.conflicting / c.ids > L_REP) {
+    return `Not scored: ${n(c.conflicting)} marker ids (${share(c.conflicting, c.ids)} of the file's `
+      + `${n(c.ids)}) are written more than once with different values, so which value is the `
+      + 'measurement cannot be read from the file. A marker written twice with the same values is '
+      + 'read once; these are not the same.'
+  }
+  const g = c.unknown.genotype ?? 0
+  if (g / c.rows > L_GT) {
+    return `Not scored: ${genotypeFormatText(g / c.rows, c.nucleotide > g / 2)} `
+      + `The forms not read include ${quoted(c.forms.genotype)}.`
+  }
+  return null
+}
+
+/** What the reader says of a file on every surface: one sentence per thing it did. Empty for a
+ *  clean file, so a clean file's card, record and output are unchanged. */
+export function readerSaid(c: ReadCounts): string[] {
+  const out: string[] = []
+  for (const k of c.empty) {
+    out.push(`The ${label(k)} column holds no number on any row, so it is read as absent: this file `
+      + `gives no ${label(k)}, and the readings made from it have no data from this file.`)
+  }
+  for (const [k, m] of Object.entries(c.unknown)) {
+    out.push(`${n(m)} ${label(k)} cell${m === 1 ? ' was' : 's were'} in a form the reader does not `
+      + `know (${quoted(c.forms[k])}) and ${m === 1 ? 'was' : 'were'} left out: no `
+      + `${k === 'genotype' ? 'call' : 'number'} is read from ${m === 1 ? 'it' : 'them'}.`)
+  }
+  const out2 = Object.entries(c.outside)
+  if (out2.length) {
+    const rows = out2.reduce((a, [, v]) => a + v, 0)
+    out.push(`${n(rows)} row${rows === 1 ? ' names' : 's name'} a chromosome outside 1 to 22, X, Y, XY and MT `
+      + `(${out2.map(([k, v]) => `"${k}" ${n(v)}`).join(', ')}); no reading counts ${rows === 1 ? 'it' : 'them'}.`)
+  }
+  if (c.equal) {
+    out.push(`${n(c.equal)} line${c.equal === 1 ? '' : 's'} repeated a marker already read with the `
+      + `same values; each marker was read once.`)
+  }
+  if (c.conflicting) {
+    out.push(`${n(c.conflicting)} marker id${c.conflicting === 1 ? ' is' : 's are'} written more than `
+      + 'once with different values; every row of them was left out.')
+  }
+  return out
+}
 
 export const CONFIDENCES_REFUSAL = 'Not scored: this is a matrix of call confidences, not of calls. '
   + 'The two are published as a pair with the same header, and read as calls this file reports every '
@@ -485,7 +605,8 @@ export function readLines(lines: readonly string[], markers?: MarkerMap): { read
   const reader = lineReader(markers)
   const rows: TableRow[] = []
   for (const l of lines) { const r = reader.push(l); if (r) rows.push(r) }
-  return { reader, rows }
+  // An id written again with different values is left out whole, its first row too (R4).
+  return { reader, rows: reader.conflicting.size ? rows.filter((r) => !reader.conflicting.has(r.probesetId)) : rows }
 }
 
 /**

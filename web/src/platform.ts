@@ -580,9 +580,9 @@ export const COLUMN_NAMES: Record<string, readonly string[]> = {
  */
 
 /** Plain names for the reader, in refusals and log lines. */
-const COLUMN_LABEL: Record<string, string> = {
+export const COLUMN_LABEL: Record<string, string> = {
   probeset_id: 'marker id', chr: 'chromosome', position: 'position', genotype: 'genotype call',
-  log2r: 'intensity (log2 ratio)', baf: 'B allele fraction',
+  log2r: 'intensity (log2 ratio)', baf: 'B allele fraction', copy_number: 'copy number',
 }
 
 export const REQUIRED_COLUMNS = ['probeset_id', 'chr', 'position', 'genotype'] as const
@@ -592,10 +592,14 @@ export const SIGNAL_COLUMNS = ['log2r', 'baf'] as const
 export const missingColumn = (key: string): string =>
   `no ${COLUMN_LABEL[key] ?? key} column (looked for ${COLUMN_NAMES[key].join(', ')})`
 
+/** A signal column the header names and that holds no number on any row: read as absent. */
+export const emptyColumn = (key: string): string =>
+  `no ${COLUMN_LABEL[key] ?? key} values (the column is in the header and holds no number on any row)`
+
 /** The required columns a header line lacks, for a file whose header the reader could not resolve. */
 export function missingRequired(headerLine: string): string[] {
   const best = ['\t', ',']
-    .map((d) => headerLine.trim().split(d).map(norm))
+    .map((d) => cellsOf(headerLine.trim(), d).map(norm))
     .sort((a, b) => b.length - a.length)[0]
   return REQUIRED_COLUMNS.filter((k) => !COLUMN_NAMES[k].some((n) => best.includes(n))).map(missingColumn)
 }
@@ -603,6 +607,37 @@ export function missingRequired(headerLine: string): string[] {
 /** The intensity and allele-fraction columns a resolved header lacks. Named, never dropped. */
 export const missingSignals = (map: ColumnMap): string[] =>
   SIGNAL_COLUMNS.filter((k) => typeof map[k] !== 'number').map(missingColumn)
+
+// --- rule I1, R1 and R3 (READER-I1-2026-12-11-rule.md); every reader reaches them through ingest.ts
+
+/** R1. One line's cells, with double quotes removed (RFC 4180: a delimiter inside quotes is part
+ *  of the cell, `""` is one quote mark). A line with no quote mark splits as it always has. */
+export function cellsOf(line: string, delim: string): string[] {
+  if (!line.includes('"')) return line.split(delim)
+  const out: string[] = []
+  let cell = ''
+  let quoted = false
+  for (let i = 0; i < line.length; i += 1) {
+    const c = line[i]
+    if (quoted) {
+      if (c !== '"') cell += c
+      else if (line[i + 1] === '"') { cell += '"'; i += 1 } else quoted = false
+    } else if (c === '"' && !cell.trim()) { quoted = true; cell = '' } else if (c === delim) {
+      out.push(cell); cell = ''
+    } else cell += c
+  }
+  out.push(cell)
+  return out
+}
+
+/** R3. A known id family written in another letter case, followed by digits only, in its own case. */
+const ID_FAMILY = /^(ax-|affx-|rs|exm|kgp)(\d+)$/i
+const ID_CASE: Record<string, string> = { 'ax-': 'AX-', 'affx-': 'Affx-', rs: 'rs', exm: 'exm', kgp: 'kgp' }
+export function markerId(raw: string): string {
+  const id = raw.trim()
+  const m = ID_FAMILY.exec(id)
+  return m ? ID_CASE[m[1].toLowerCase()] + m[2] : id
+}
 
 /** Lower-cased and trimmed, as headers are compared. */
 export const norm = (c: string): string => c.trim().toLowerCase()
@@ -805,14 +840,14 @@ export function mixedBuilds(arrays: readonly { role: string; build: string }[]):
  */
 export function idColumn(headerLine: string): { index: number; delim: string } | null {
   for (const delim of ['\t', ',']) {
-    const cols = headerLine.trim().split(delim).map(norm)
+    const cols = cellsOf(headerLine.trim(), delim).map(norm)
     const index = cols.findIndex((c) => COLUMN_NAMES.probeset_id.includes(c))
     if (index >= 0 && cols.length > 1) return { index, delim }
   }
   return null
 }
 export const idAt = (line: string, col: { index: number; delim: string }): string =>
-  (line.split(col.delim)[col.index] ?? '').trim()
+  markerId(cellsOf(line, col.delim)[col.index] ?? '')
 
 /** Share of every row's id the panel holds, with no chromosome to restrict to. Measured on Axiom
  *  exports: 0.9737, the X and Y rows being the rest. */

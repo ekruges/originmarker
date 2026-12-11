@@ -252,6 +252,8 @@ function readArray(path: string) {
   if (rd.refusal) die(`${path}: ${rd.refusal}`)
   const many = reader.manySamples(rd)
   if (many) die(`${path}: ${many}`)
+  // What the reader did to the file (rule I1), said as it is read; nothing for a clean file.
+  for (const s of rd.said) process.stderr.write(`om: ${path}: ${s}\n`)
   provenChip(path, rows, rd.missing)
   return rows
 }

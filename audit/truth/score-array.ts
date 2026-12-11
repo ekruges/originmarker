@@ -29,11 +29,15 @@ export function rows(path: string): any[] {
   const { reader, rows: o } = readLines(lines, other?.markers)
   if (!reader.format) throw new ChipRefused(path, { text: unreadableLines(lines, axiomPanel.freqB),
     causes: missingRequired(reader.firstHeader) })
+  if (reader.refusal) throw new ChipRefused(path, { text: reader.refusal, causes: [reader.refusal] })
   const many = manySamples(reader)
   if (many) throw new ChipRefused(path, { text: many, causes: [many] })
+  if (reader.said.length) readerSaid.set(path, reader.said)
   checkChip(path, o, reader.missing)
   return o
 }
+/** What the file reader said of each file read (rule I1), by path; a clean file has no entry. */
+export const readerSaid = new Map<string, readonly string[]>()
 const rawPanel = parsePanel(text(new URL(`../../web/public/${FOUNDER_PANEL_PATH}`, import.meta.url).pathname))
 const axiomPanel = panelThrough(rawPanel, AXIOM.PANEL_ID_MAP)
 /** The panel as the run's chip reads it. */

@@ -5,7 +5,7 @@ import {
   type ParentIndex,
 } from './scoreSample'
 import { loadFounderPanel } from './answerKeys'
-import { addCall, emptyPrint, fileReadOf, notInFile, parentNotice, printKey, sameFiles, scopeOf } from './fileScope'
+import { addCall, emptyPrint, fileReadOf, notInFile, parentNotice, printKey, readerNotice, sameFiles, scopeOf } from './fileScope'
 import {
   emptyChipTally, idAt, idColumn, missingRequired, PANEL_UNREADABLE, recogniseChip,
   tallyChip, unreadableRefusal, useChip,
@@ -166,7 +166,7 @@ function pairedRowsFor(entries: readonly Entry[]): PairedSample[] {
 }
 
 /** Parents whose file is cut short, by their index: kept across Run presses with the index. */
-const parentGaps = new WeakMap<object, { notIn: string[]; unread: number }>()
+const parentGaps = new WeakMap<object, { notIn: string[]; unread: number; said: readonly string[] }>()
 
 /** How many log lines are kept. The oldest are dropped, so a run cannot grow the page without end. */
 const LOG_LINES = 500
@@ -193,6 +193,8 @@ interface Entry {
   unread?: number
   /** The file's genotype calls as one key, from loading: equal keys are one array. See fileScope.ts. */
   calls?: string
+  /** What the file reader said of the file on loading (rule I1, reader.readerSaid). */
+  said?: readonly string[]
 }
 
 /** One parent held as a call per marker. The shape is scoreSample's, so the two cannot diverge.
@@ -239,7 +241,7 @@ async function profileFile(
   pass = '',
   /** Chromosomes the file does not hold (fileScope.notInFile): their rows are not read at all. */
   skip?: ReadonlySet<string>,
-): Promise<{ profile: SampleProfile; gates: Gate[]; unread: number; calls: string }> {
+): Promise<{ profile: SampleProfile; gates: Gate[]; unread: number; calls: string; said: readonly string[] }> {
   const byChrom = new Map<string, ChromStats>()
   const baf = emptyBafSums()
   const builds = emptyBuildSums()
@@ -293,7 +295,10 @@ async function profileFile(
   const many = manySamples(reader)
   if (many) throw new Error(many)
   tick({ markers: n })
+  // A repeated marker is not a line unread: the reader says it, read once or left out (rule I1 R4).
+  skipped -= reader.repeated
   if (skipped) log('WARN', `${int(skipped)} rows unparseable, skipped`)
+  for (const s of reader.said) log('WARN', `${file.name}: ${s}`)
 
   const profile: SampleProfile = {
     ...finishProfile(file.name, byChrom, baf, firstId, builds), build: buildVerdict(builds),
@@ -312,7 +317,7 @@ async function profileFile(
       log('WARN', `gate ${x.name}: ${x.verdict}`)
     }
   }
-  return { profile, gates: g, unread: skipped, calls: printKey(print) }
+  return { profile, gates: g, unread: skipped, calls: printKey(print), said: reader.said }
 }
 
 /**
@@ -450,7 +455,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
     for (const e of fresh) {
       setStage({ id: e.id, markers: 0, bytes: 0, total: e.file.size })
       try {
-        const { profile, gates: g, unread, calls } = await profileFile(
+        const { profile, gates: g, unread, calls, said } = await profileFile(
           e.file, null,
           (x) => setStage((p) => ({
             id: e.id,
@@ -460,7 +465,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
           })),
           log, !!e.inferred, 'sample', 'read on loading for its chip and quality; a file is streamed, not held, so a run reads it again',
         )
-        patch(e.id, { state: 'waiting', profile, gates: g, unread, calls })
+        patch(e.id, { state: 'waiting', profile, gates: g, unread, calls, said })
       } catch (err) {
         const m = err instanceof Error ? err.message : String(err)
         log('WARN', `${e.file.name}: ${m}`)
@@ -594,7 +599,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
         // A file that is not a parent's own DNA is refused in the role: see parentRoleRefusal.
         const refused = parentRoleRefusal(profile, !!e.inferred, e.role === 'oocyte' ? 'maternal' : 'paternal')
         if (refused) throw new Error(`${e.file.name} is ${refused}`)
-        if (notIn.length || e.unread) parentGaps.set(idx, { notIn, unread: e.unread ?? 0 })
+        if (notIn.length || e.unread || e.said?.length) parentGaps.set(idx, { notIn, unread: e.unread ?? 0, said: e.said ?? [] })
         if (banner) {
           log('WARN', `${what} is a RECONSTRUCTED reference: ${banner.products} products, `
             + `${pct(banner.contamination, 3)} contamination. Its own heterozygosity of `
@@ -719,6 +724,8 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
         // Which arrays are units of one embryo is a property of the run, not of this sample.
         const result = await scoreSample({ acc, profile, pat, mat, soloRole, sibs, sampleName: s.file.name, log })
         Object.assign(result, fileReadOf(profile.byChrom, s.unread ?? 0, profile.build))
+        const rn = readerNotice(s.said ?? [])
+        if (rn) result.fileNotices = [...result.fileNotices ?? [], rn]
         const maternal = acc.tm && mat
           ? classify(acc.tm, mat.heterozygosity, { role: 'maternal', yBearing: sexCall(acc.sex).yBearing })
           : undefined
@@ -729,8 +736,9 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
         const gm = mat ? parentGaps.get(mat) : undefined
         for (const [g, who, on] of [[gp, soloRole === 'paternal' ? 'father' : 'mother', result], [gm, 'mother', maternal]] as const) {
           if (!g) continue
-          const n = parentNotice(who, g.notIn, g.unread)
-          if (n) result.fileNotices = [...result.fileNotices ?? [], n]
+          for (const n of [parentNotice(who, g.notIn, g.unread), readerNotice(g.said, who)]) {
+            if (n) result.fileNotices = [...result.fileNotices ?? [], n]
+          }
           if (on) dropParentGaps(on, g.notIn)
         }
         const pn = [...gp?.notIn ?? [], ...gm?.notIn ?? []]

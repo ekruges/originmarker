@@ -92,6 +92,16 @@ export function parentNotice(who: 'father' | 'mother', notIn: readonly string[],
   }
 }
 
+/** What the card says of what the file reader did to a file (rule I1); null where it did nothing. */
+export function readerNotice(said: readonly string[], who?: 'father' | 'mother'): { key: string; headline: string; body: string } | null {
+  if (!said.length) return null
+  return {
+    key: who ? `${who}-file-read` : 'file-read',
+    headline: who ? `THE ${who.toUpperCase()}'S FILE WAS NOT READ AS WRITTEN IN FULL.` : 'THIS FILE WAS NOT READ AS WRITTEN IN FULL.',
+    body: said.join(' '),
+  }
+}
+
 /**
  * What the card says where the assembly of the file's positions is not determined (ingest.buildVerdict);
  * null where it is. Positions are read as the file gives them, and the chromosome arms, features and

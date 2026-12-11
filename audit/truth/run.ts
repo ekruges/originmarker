@@ -45,7 +45,7 @@
  */
 import { readFileSync, appendFileSync, existsSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
-import { ChipRefused, panel, calls, chromOf, collectArray, scoreArray as scoreFresh, useMaps } from './score-array.ts'
+import { ChipRefused, panel, calls, chromOf, collectArray, readerSaid, scoreArray as scoreFresh, useMaps } from './score-array.ts'
 import { openStore, openList, treeKey, only } from '../gate/store.ts'
 
 const W = new URL('../../web/src/', import.meta.url).pathname
@@ -365,6 +365,11 @@ async function recordOf(id: string, path: string, parentPath: string, tag: strin
     card: card(),
     surfaces: await surfaces(),
   }
+  // What the file reader said of the sample's and the parents' files (rule I1 R7): written only
+  // when it said something, so a clean file's record is unchanged.
+  const said = Object.fromEntries([['sample', path], ['parent', parentPath], ['other', otherPath]]
+    .filter(([, p]) => p && readerSaid.has(p)).map(([k, p]) => [k, readerSaid.get(p as string)]))
+  if (Object.keys(said).length) rec.reader = said
   if (!run.length) return { rec, unit: null }
   const unit = sisterUnit(res, acc, path)
   unitOf.set(unitKey(path, parentPath, otherPath, role, run), unit)
