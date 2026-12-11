@@ -1,0 +1,183 @@
+# Any chip as a core layer: steps d, e and f, against what is already built
+
+Written 2026-12-10 before any code change in this lane, after reading the tree. Item 3.11 steps d,
+e and f. The governing constraint is the owner's and is quoted exactly: **Axiom must come out
+identical after every step, or the step is not taken.**
+
+Results go in section 5, pass or fail.
+
+## 0. The inventory, read off the code before anything was designed
+
+### 0.1 What steps a, b and c left behind, on main
+
+- **a.** `web/src/platform.ts:50` holds `AXIOM_FIELDS`, frozen as `AXIOM` at line 366, and
+  `ChipProfile` is its type. `web/src/bars.check.ts` fails the build when a scoring module holds a
+  chip number of its own, when a profile field no module reads, when a value is computed at load
+  from a chip constant, and when a profile read is kept in a `const` rather than a `let` the
+  module's `onChip` sets again. Commit `67f11bf`, then `2febe3e` for the registry.
+- **b.** One reader layer and one internal table, commit `3779302`, widened to every major format in
+  6.37.0 by commit `680fa4b`. `COLUMN_NAMES` in `platform.ts:507` is the one table of column roles.
+- **c.** `answerKeys.PanelIdMap` and `answerKeys.panelThrough`, commit `a65ccf9`. The proven chip
+  reads its own panel through a null map; another chip reads it by the panel marker each of its
+  markers is, with the allele flipped where its B is the panel's A.
+
+### 0.2 Step d: what the tree already records as tried
+
+Step d is the bin the 16 November recheck called "measurable on the array (becomes run-time)". Two
+families of candidates were examined and dropped, and both results are already in the code:
+
+- **The five lengths written as a count of markers** (`MIN_SEGMENT_MARKERS`, `BLOCK_MARKERS`,
+  `LOH_SEGMENT_MARKERS`, `SEARCH_RADIUS`, `MIN_INTERVAL_MARKERS`). Commit `507b373`: a measure of
+  the file's own density gives three different counts over the gate arrays, so none moves. The
+  reason sits at `platform.ts:337`.
+- **The cuts fitted on the chip's arrays** (`MOSAIC_Z`, `ALLELE_GAIN_Z`, `ONE_PARENT_ORIENT_Z`,
+  `ALLELE_GAIN_LRR_Z`, `GAIN_NOMINATION_QUANTILE`, `NULL_FLOOR`, `NOISE_FLOOR`, and the `VIF_*` and
+  `DRIFT_TAU` tables). Commit `bc5a329`, reason at `platform.ts:325`: none is a measure one array
+  can take of itself.
+
+Two things are already run-time measures and are not step-d work:
+
+- **Drop-out.** `oneParentOrigin.ts:292` reaches `CHIP.DEFAULT_DROPOUT` only where the sample's own
+  heterozygosity is unreadable; the live figure is `1 - h / BULK_HETEROZYGOSITY`.
+  `stage.dropoutFromReplicates` is the second route.
+- **The intensity null.** `intensityNull.ts` takes the null from the sample's own reference
+  chromosomes; `Z_CHROMOSOME` and `Z_WINDOW` are the cuts on it, not the null.
+
+**The one candidate left, and it was answered three hours before this file was written.**
+`BULK_HETEROZYGOSITY` is the reference level the drop-out measure divides by. It cannot be measured
+from the array being judged, because that array's heterozygosity is the numerator: measured from the
+same file the drop-out is identically zero. It needs a cohort of bulk adults **of that chip**, which
+one run does not hold. On branch `panel-by-place`, commit `109f2bd` (2026-12-10 09:59 UTC), the
+answer taken was not a run-time measure but a declared input or a refusal: a chip with no measured
+bulk heterozygosity is refused, `cli/om.ts` names `--bulk-heterozygosity`, and `stage.ts` infers no
+stage without the baseline. That branch is **not merged to main**.
+
+So the step-d question this lane can still put is not "which number do I move" but "**is the bin
+empty**". Section 2 bar D1 puts it field by field rather than by argument.
+
+### 0.3 Step e: what main refuses today, and the one hole in it
+
+Built and on main:
+
+- `platform.recogniseChip` (`platform.ts:646`) asks WHICH chip first, by the share of the file's
+  autosomal markers the shipped founder panel holds, bar `KNOWN_SHARE_MIN = 0.5`, measured 1.0000 on
+  362 Axiom arrays and 0.0000 on 68 arrays of two outside chips. Refusal text names every cause:
+  the panel share, an unrecognised genome build, missing columns. Commits `4ca84ff`, `9ebd02c`,
+  released as 6.8.0 (item 3.11a).
+- `platform.notEnoughFile` (`platform.ts:610`) then asks whether there is enough of that chip,
+  against the chip's own per-chromosome counts. 6.37.0.
+- `PANEL_UNREADABLE` refuses a run whose shipped panel could not be read, rather than scoring
+  without it (commit `45fe2c5`), and the command line exits 2 there.
+- `mixedChips` and `mixedBuilds` refuse a run that is not all one chip and not all one build.
+
+**The hole, and it is on main.** `cli/om.ts:315` reads any chip given with `--marker-map` and
+`--id-map` as `platform.cytoSnp12`, so an undeclared foreign chip inherits CytoSNP-12's measured
+biology. That is step e's own sentence failing: an unknown chip gets another chip's numbers. It was
+found and closed on `panel-by-place` by commit `109f2bd`, which adds `platform.foreignChip`, a
+profile claiming nothing measured, and the refusal above. **Not merged to main.** This lane does not
+write a second implementation of a fix that is already committed elsewhere; bar E1 measures what
+main does, and the integration is the owner's call.
+
+A second gap, smaller: `Syngamy.tsx:301` and `Germline.tsx:161` call `recogniseChip` without the
+`other` argument, so the page can never read a second chip at all. It refuses it correctly, as not
+the proven chip, so no wrong number is printed. The second chip is command-line only.
+
+### 0.4 Step f: the profile is built, and the panel has been tried three ways
+
+- **The profile is built and measured.** `CYTOSNP12_MEASURED` at `platform.ts:386`: Illumina
+  HumanCytoSNP-12 v2.1, measured on the open GSE60909 material, the 8 parents of PGD004, 006, 008
+  and 014 and their 21 day-4 blastomeres. 23 fields measured, every other field named in
+  `NOT_VALIDATED` and printed as not validated on this chip. Commits `9861513`, `c9baf8e`, `d958f60`,
+  shipped in 6.36.0. GSE60909 is not held-out material.
+- **The panel, route one: an id map from the two vendor annotations.** `tools/build_panel_idmap.py`
+  exists on `panel-by-place`. It needs Axiom's allele letters, which the shipped Axiom marker map
+  does not carry: its header records `columns read Probe Set ID, Chromosome, Physical Position`.
+  Those letters are public, in
+  `GPL28377_Axiom_UKB_WCSG.na35.annot.csv.gz` on NCBI GEO, sha256 `49ee07c8…20d8` as the map's own
+  header records, 185,452,563 bytes. **They are not on the box and they are not in
+  `Array_UKB_34.zip`'s gift**: the UK Biobank resource is the same annotation at na34 behind a
+  sign-in, and the na35 copy already used to build the shipped map is public. This route is blocked
+  on a download, not on the owner's UK Biobank login.
+- **The panel, route two: keyed by place.** Abandoned on its own measurement, `panel-by-place`
+  commit `109f2bd` and `web/src/PANEL-BY-PLACE-2-2026-12-10-rule.md`. Coverage 20.61% against a 50%
+  bar; put again as absolute counts it placed 66,194 markers and cleared both floors, but
+  `parentGenome.addCarry` admits a marker only where the parent is homozygous for the MINOR allele,
+  and 347 of those arrived across 22 autosomes against the 1,100 that `MIN_CARRY_MARKERS = 50` per
+  autosome asks.
+- **The panel, route three: native to the chip.** `tools/build_native_panel.py` on
+  `panel-by-place`, built from 102 unrelated adults of the chip itself in its own allele convention,
+  504,518 markers, no orientation to infer. This is the route that works, it needs no download, and
+  it is **not merged to main**.
+- **Held-out scoring is Phase 8 and is not done here.** The 123 sealed arrays are run once, then.
+
+## 1. The rule
+
+- **d.** Every field of `AXIOM` is classified into exactly one of: a cut or a validation result
+  (stays a profile field), a fact about the chip's content or annotation that no array reports
+  (stays a profile field), or a property of the run's own loaded arrays (becomes a run-time
+  measure). The classification is mechanical and is recorded in full. **Each member of the third
+  class becomes a run-time measure, one at a time, each defined so it gives Axiom's value on
+  Axiom.** If that class holds no member this lane has not already found answered elsewhere, step d
+  closes as measured with the classification as its evidence, and no source file changes.
+- **e.** No new code. What main refuses is measured on a real refusal, and the one hole named in
+  section 0.3 is recorded against the commit that closes it.
+- **f.** No new code. The profile that is built is confirmed to be measured on material that is not
+  held out. The three panel routes are recorded with their measured numbers. Held-out scoring is
+  deferred to Phase 8 and recorded as deferred.
+
+Nothing in this lane tunes a number. A bar that fails withdraws its change once and is recorded as
+a failure.
+
+## 2. The bars
+
+- **G0. GOVERNING, the owner's own. Axiom comes out identical.** No change in this lane alters a
+  scored result on the proven chip. Where a step changes no source file this holds by construction
+  and is stated so. Where a step does change one, the committed `6.37.0.json` scorecard's 88 lines
+  must come back identical on GSE148488. **This lane does not run `scripts/scorecard.sh`**: that
+  host is serialized by the caller. Where a step changes a scoring file, this bar is written and
+  left unmeasured for the caller, and the step does not close until it is read.
+- **G1. `scripts/checks.sh` passes**, with the same pass and fail counts as the baseline taken on
+  `main` in this worktree before any change.
+- **G2. `scripts/release-check.sh` exits 0.**
+- **D1. The measurable bin is enumerated, not argued.** Every field of `AXIOM` is placed in one of
+  the three classes of section 1, with the reason, and the three counts are recorded. **The bar is
+  completeness, not an outcome**: every field placed, none left over, and the classification
+  reproducible by a script committed with it. A field placed in the third class and not already
+  answered elsewhere obliges a run-time measure in this lane, which then has to meet G0 and D2.
+- **D2. A run-time measure reproduces the value it replaces.** Any measure adopted under D1 must
+  give the committed Axiom value on Axiom data to within **2%** of that value, per entry and in
+  total. 2% is read off the bar the number feeds, not chosen: `IN_FILE_SHARE` and `KNOWN_SHARE_MIN`
+  are both 0.5, so a denominator 2% out moves a half-share bar to 0.510 of the true count, which
+  cannot flip a file not already within 2% of it. **A measure outside 2% is withdrawn**, the field
+  stays a profile field, and that is the recorded result. This is the bar that can withdraw the
+  change.
+- **E1. An unknown chip gets a named refusal and never an Axiom number.** A file whose markers the
+  founder panel does not hold is refused; the refusal names the panel share and every other cause;
+  and no stage, no class, no call and no Axiom-measured figure appears in the output. Measured on a
+  real run, not on a fixture alone.
+- **E2. The hole is recorded with its closing commit.** Section 0.3's `cli/om.ts:315` finding is
+  stated with the commit that closes it and the branch it sits on, so the integration is a decision
+  and not a rediscovery.
+- **F1. The second chip's profile is measured on material that is not held out.** The material
+  behind every one of `CYTOSNP12_MEASURED`'s fields is named, and none of it is a sealed array.
+- **F2. The held-out scoring is deferred, in writing.** Section 5 records that step f's closing
+  sentence is Phase 8 and that this lane did not run it.
+
+All of G0, G1, G2, D1, D2, E1, E2, F1 and F2 must hold for the three steps to close.
+
+## 3. What this file does not decide
+
+- Whether `panel-by-place` is merged. It holds the closing work for e's hole and f's working panel
+  route, it declares itself as not passing its own D5, and that is the owner's call, not a lane's.
+- Whether the Axiom na35 annotation is downloaded. Route one of f stays blocked until it is, and a
+  download needs the owner's yes.
+- Whether the second chip is reachable from the page. Section 0.3's second gap is named and left.
+- Whether CytoSNP-12's own bars are measured. 23 fields are; the rest sit in `NOT_VALIDATED`, which
+  is where this lane leaves them.
+
+## 4. Why the order is d, then e, then f
+
+Each is measured against its own bars before the next starts, as the item's own build order says.
+d touches the profile, e touches what refuses a file, f touches neither and only records.
+
+## 5. Results
