@@ -32,7 +32,7 @@ import {
 import { siteVerdict as readSite, verdictText, type Nomination, type SiteReading } from './siteVerdict.ts'
 import { cutCall, indexCell, readCut, type CnMarker } from './cutLadder.ts'
 import { calibrate } from './copyRuler.ts'
-import { applyAll, biasSpread, type ProbeReference } from './probeRef.ts'
+import { applyAll, biasSpread, sharedLoss, type ProbeReference } from './probeRef.ts'
 import { readLostChromosome, RESTATED_SHARE, type PartLost } from './partLost.ts'
 import { armSegment, readArms, type ArmReading } from './wholeArms.ts'
 import {
@@ -2136,6 +2136,44 @@ export async function scoreSample(input: {
           .map((w) => ({ window: w, channel: 'low-intensity' as const, deltaLrr: deltaIn(w),
             shift: SEGMENT_LRR_SHIFT })),
       ]
+      // THE REFERENCE CAN ABSORB A REAL EVENT ITS OWN COHORT SHARES, so a copy is never printed
+      // without the reference's own level at that locus beside it.
+      //
+      // Measured leave-one-out, the test cell in neither reference, on a cohort where 39 of its 90
+      // distinct cells carry the same 16q loss: the naive reference built from the other 89 reads
+      // 16q at -0.2974 where a reference built from the unaffected cells reads +0.1500, so the
+      // naive one sits 0.4473 log2 low, which is 0.95 of a copy. The harm is two-sided and nearly
+      // symmetric. On the 39 cells that carry the loss it erases 0.80 of a copy of real signal,
+      // 37.4% of the step. On the 51 that do not it FLIPS THE SIGN, -0.1605 becoming +0.2271, and
+      // manufactures 0.82 of a copy of gain. Dose-response with reference size fixed at 40 and only
+      // composition varying: 10% affected keeps 96.2% of signal, 20% keeps 91.8%, 30% keeps 79.4%,
+      // 40% keeps 72.4%, 50% keeps 60.4%. The cohort measured sits at 43%.
+      //
+      // REPORTED, NOT GATED, and here is why that is the honest choice rather than the lazy one.
+      // A median is unmoved until over half the cohort carries the event, so this deficit grows
+      // sharply only as that share approaches a half: it is a loud alarm for the severe case and
+      // insensitive in the 20% to 30% band where a fifth of the signal has already gone. Worse, the
+      // reference median carries its own sampling error, roughly 1.25 x 0.37 / sqrt(n) at a probe,
+      // about 0.07 log2 over 40 cells, and this structure does not carry n. So no threshold stated
+      // here would be measured rather than guessed, and a guessed one would either fire constantly
+      // or miss the band that matters. The number goes next to the copy instead, where it cannot be
+      // read without being seen.
+      //
+      // The rule this does not implement, because it needs the cohort's composition and not one
+      // cell: exclude by locus and never globally, since a cell affected on 16q is sound for chr7;
+      // record which cells built each reference and the affected share per chromosome; and above
+      // 20% affected at a locus, build that chromosome's reference without those cells or declare
+      // it absent. An absent reference that says so is safe; a contaminated one that does not is
+      // the case this note exists to make visible.
+      const absorbed = input.probeReference
+        ? sharedLoss(input.probeReference, [{ chrom, posBp }])[0]
+        : null
+      const absorbedNote = absorbed && Number.isFinite(absorbed.reference)
+        ? ' The per-probe reference\'s own level here is ' + absorbed.reference.toFixed(4)
+          + ' log2 over ' + absorbed.markers + ' markers; a deficit means the cohort that built it'
+          + ' shares an event at this locus, which moves this copy reading toward diploid on a cell'
+          + ' that carries that event and toward a gain on a cell that does not.'
+        : ''
       const cut = readCut({ chrom, posBp, cell,
         channelR: CHIP.CUT_LADDER_SCORE.channelR ?? undefined })
       const call = cutCall(cut, ruler)
@@ -2195,7 +2233,7 @@ export async function scoreSample(input: {
         // nothing and a scan that proposed and refused are different facts, and `verdictKind`
         // keeps them apart.
         verdictScore: 'segment' in verdict && verdict.segment ? verdict.segment.score : null,
-        reading: call.text + unconfirmed + referenceNote + rulerNote,
+        reading: call.text + unconfirmed + referenceNote + rulerNote + absorbedNote,
         cut,
         copies: call.kind === 'change' ? call.copies : null,
       })
