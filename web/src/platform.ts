@@ -180,6 +180,66 @@ const AXIOM_FIELDS = {
   // read by segments.ts
   SEGMENT_LRT: 250,
   SEGMENT_LRR_SHIFT: 1.0,
+  // read by cutLadder.ts
+  /**
+   * Megabases under which the sliding null is the better standardiser, where the event also covers
+   * under COVERAGE_LOCAL of the null's own windows. The measured crossover is 2 to 5 Mb and it is
+   * the span together with the coverage, never the span alone.
+   */
+  SLIDING_NULL_MAX_MB: 2,
+  /** Share of the null's own windows an event may cover before the sliding null stops being the
+   *  better instrument. Under 25% it holds; 25 to 60% it collapses to 13.8% recall. */
+  COVERAGE_LOCAL: 0.25,
+  /** The B-allele band a locus that has lost an allele lands in: the SHOULDER of its pole, not the
+   *  pole and not the middle band. Measured, the shoulders grow 0.182 to 0.325 between a normal
+   *  chromosome and a real one-copy one while the band falls 0.100 to 0.027. */
+  SHOULDER_LO: 0.05,
+  SHOULDER_HI: 0.25,
+  /**
+   * THE CUT-LADDER THRESHOLD, THE POPULATION IT WAS READ OFF AND BOTH RATES, AS ONE RECORD, so no
+   * surface can take one without the others and a printed rate cannot drift from the threshold that
+   * produced the call. cutLadder.cutPoint() is the only reader.
+   *
+   * The threshold is read off NULL WINDOWS OF VERIFIED-CLEAN CELLS and never off a normal quantile:
+   * the two standardisers here are differently calibrated by construction, calibration is
+   * irrelevant to a ranking, and a threshold read off the negatives absorbs a uniform rescale.
+   */
+  CUT_LADDER_SCORE: {
+    /** |z| the most extreme rung of the ladder must reach. Null until it has been measured. */
+    threshold: null as number | null,
+    /** Lowest and highest the evidence supports. Empty until a cluster bootstrap lands. */
+    interval: null as readonly [number, number] | null,
+    /** The share of verified-clean null windows at or past the threshold: the rate the threshold
+     *  was read at, on the only population here with a verified answer. */
+    windowRate: null as number | null,
+    windows: 0,
+    population: 'null windows of the 45 verified-clean cells, at every rung of the ladder',
+    /** Measured null correlation of the intensity and the shoulder channel on those windows, which
+     *  is the divisor of the small-end pool. Null until measured, and the pool then runs on
+     *  intensity alone and says so. */
+    channelR: null as number | null,
+    /** Said wherever a rate from this record appears. */
+    limits: 'The verified-clean set is verified against nullisomy of 10 Mb and larger and partly '
+      + 'against one-copy segments of 20 Mb and larger, and NOT AT ALL against one-copy segments '
+      + 'below 10 Mb, so a rate quoted from it is an upper bound at the small end with residual '
+      + 'contamination of at most 0.58 events per cell and plausibly about 0.26.',
+  },
+  // read by copyRuler.ts
+  /** One copy, in log2R against the array's own two-copy anchor. Pooled over four cohorts. */
+  LEVEL_ONE: -0.39,
+  /** A real AUTOSOMAL near-nullisomy, from 50 events over 31 cells. chrY in a cell with no Y reads
+   *  -0.87, a full copy higher, and is not usable as an autosomal floor. */
+  LEVEL_ZERO: -1.82,
+  /** The one-copy step with the probe set held fixed: Y-bearing cells' chrX less no-Y cells' chrX,
+   *  so probe affinity cancels. -0.467 to -0.493 across three cohorts. */
+  STEP_SAME_PROBE: 0.48,
+  /** The two-copy anchor's own width, in copies. */
+  COPY_ANCHOR_WIDTH: 0.08,
+  /** The step's own width, as a share of the distance from two copies. */
+  COPY_STEP_WIDTH: 0.24,
+  /** How far a Y-bearing cell's chrX must sit below its autosomal median before chrX can carry a
+   *  dosage level: one cohort normalizes chrX against a sex-matched reference and reads -0.009. */
+  X_DOSAGE_DROP: 0.195,
   // read by refine.ts
   REFINE_CALL_FLOOR: 0.70,
   LR_DROP: 12,

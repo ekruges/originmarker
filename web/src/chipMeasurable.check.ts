@@ -70,6 +70,15 @@ const CUT_OR_RESULT: readonly string[] = [
   'ALLELE_GAIN_LRR_Z', 'GAIN_NOMINATION_QUANTILE', 'NULL_FLOOR', 'NOISE_FLOOR',
   'MIN_SEGMENT_MARKERS', 'BLOCK_MARKERS', 'LOH_SEGMENT_MARKERS', 'SEARCH_RADIUS',
   'MIN_INTERVAL_MARKERS', 'VIF_CHROMOSOME', 'VIF_SEGMENT', 'DRIFT_TAU',
+  // The cut ladder's regime boundary and its coverage band, both measured as a crossover on arrays
+  // of this chip against a known answer; the allele shoulder, measured between real one-copy
+  // chromosomes and normal ones; the three dosage levels and the two widths of the ruler, each
+  // pooled over cohorts of this platform; the chrX dosage drop, which separates two normalization
+  // pipelines; and the ladder's own threshold with the rate it was read at, which is a validation
+  // result and needs a cohort with a known answer. NONE IS A MEASURE ONE RUN CAN TAKE.
+  'SLIDING_NULL_MAX_MB', 'COVERAGE_LOCAL', 'SHOULDER_LO', 'SHOULDER_HI', 'CUT_LADDER_SCORE',
+  'LEVEL_ONE', 'LEVEL_ZERO', 'STEP_SAME_PROBE', 'COPY_ANCHOR_WIDTH', 'COPY_STEP_WIDTH',
+  'X_DOSAGE_DROP',
 ]
 
 /**

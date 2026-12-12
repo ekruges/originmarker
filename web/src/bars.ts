@@ -15,6 +15,8 @@ import * as abnormalities from './abnormalities.ts'
 import * as alleleChannel from './alleleChannel.ts'
 import * as answerKeys from './answerKeys.ts'
 import * as comparison from './comparison.ts'
+import * as copyRuler from './copyRuler.ts'
+import * as cutLadder from './cutLadder.ts'
 import * as dosageOrigin from './dosageOrigin.ts'
 import * as features from './features.ts'
 import * as gainOrigin from './gainOrigin.ts'
@@ -47,7 +49,7 @@ import * as untransmitted from './untransmitted.ts'
 const MODULES: Record<string, Record<string, unknown>> = {
   'abnormalities.ts': abnormalities, 'alleleChannel.ts': alleleChannel,
   'answerKeys.ts': answerKeys, 'comparison.ts': comparison,
-  'dosageOrigin.ts': dosageOrigin, 'features.ts': features, 'gainOrigin.ts': gainOrigin,
+  'copyRuler.ts': copyRuler, 'cutLadder.ts': cutLadder, 'dosageOrigin.ts': dosageOrigin, 'features.ts': features, 'gainOrigin.ts': gainOrigin,
   'informationRatio.ts': informationRatio, 'ingest.ts': ingest, 'intensityNull.ts': intensityNull,
   'motherFromRun.ts': motherFromRun, 'obligateHet.ts': obligateHet, 'oneParentOrigin.ts': oneParentOrigin,
   'oneParentState.ts': oneParentState, 'originPosterior.ts': originPosterior,
@@ -294,10 +296,33 @@ const SPECS: Spec[] = [
   ['untransmitted.ts', 'MIN_MARKERS_MECHANISM', 'Fewest markers before the mechanism of an extra copy is read.', P, 'markers'],
   // siteVerdict.ts
   ['siteVerdict.ts', 'CUT_EDGE_TOLERANCE_BP', 'How near a segment edge must fall to a named site before the segment is attributed to it.', undefined, 'bp'],
+  // cutLadder.ts
+  ['cutLadder.ts', 'SLIDING_NULL_MAX_MB', 'Span under which a cut\'s reading is standardised by the sliding null rather than by the marker-count error.', undefined, 'Mb'],
+  ['cutLadder.ts', 'COVERAGE_LOCAL', 'Share of the null\'s own windows an event may cover before the sliding null stops being the better instrument.'],
+  // copyRuler.ts
+  ['copyRuler.ts', 'DIRECTION_Z', 'Least |z| of a copy reading before it names a direction rather than no change.'],
+  ['copyRuler.ts', 'X_DOSAGE_DROP', 'How far a Y-bearing cell\'s chrX must sit below its autosomal median before chrX can carry a dosage level at all.', undefined, 'log2'],
 ]
 
 /** Named numeric constants of the scoring code that decide nothing on their own, and why. */
 export const NOT_BARS: Readonly<Record<string, string>> = {
+  'cutLadder.ts:SPAN_MIN_MARKERS': 'the fewest markers a span is read on at all, so that a median and a robust spread are defined; no cut is refused for being near an arm boundary',
+  'cutLadder.ts:NULL_MIN_WINDOWS': 'the fewest sliding-null windows a scale is quoted from, a count a statistic reads',
+  'cutLadder.ts:NULL_WINDOWS_PER_CHROM': 'how finely the null is slid along one chromosome, which sets the running time and not a result: the spread is already measured at forty windows',
+  'cutLadder.ts:REST_EXACT_SHARE': 'the share at which a null window\'s reference is recomputed exactly rather than read off the chromosome median, an arithmetic tolerance of a thousandth of a copy',
+  'cutLadder.ts:SHOULDER_LO': 'the near edge of the B-allele band a lost allele lands in, the width of a measurement and not a bar on a result',
+  'cutLadder.ts:SHOULDER_HI': 'the far edge of the same band',
+  'cutLadder.ts:RATE_SECOND_FIGURE_COUNT': 'the calls a measured share must rest on before it is printed with a second significant figure, a rule about how a number is written and not a bar on a result',
+  'cutLadder.ts:NULL_COUNT_STEP': 'the step the sliding null\'s marker count is rounded down to so one null serves every candidate within a step of it, an arithmetic tolerance of about a hundredth of a standard error',
+  'cutLadder.ts:DISP_COUNT_STEP': 'the step the dispersion factor\'s bin size is rounded down to so the factor is measured once per span band rather than once per cut, a few percent on a scale the threshold is read off in the same units',
+  'cutLadder.ts:SHOULDER_MIN': 'the fewest B-allele readings a shoulder share is quoted from',
+  'copyRuler.ts:LEVEL_TWO': 'where two copies sits by definition, the point every level is measured against',
+  'copyRuler.ts:LEVEL_ONE': 'the measured one-copy level, a model value the reading is interpolated through',
+  'copyRuler.ts:LEVEL_ZERO': 'the measured autosomal near-nullisomy level, the same',
+  'copyRuler.ts:STEP_SAME_PROBE': 'the pooled one-copy step with the probe set held fixed, printed beside an array\'s own step as a cross-check and deciding nothing',
+  'copyRuler.ts:ANCHOR_COPIES': 'the two-copy anchor\'s own measured width, a term of the interval',
+  'copyRuler.ts:STEP_FRACTION': 'the step\'s own measured width, the other term of the interval',
+  'copyRuler.ts:X_MIN_MARKERS': 'the fewest non-PAR chrX markers an array\'s own one-copy anchor is taken from',
   'siteVerdict.ts:DENSITY_WINDOW_BP': 'the width of the window local marker density is measured over, not a bar on a result',
   'clusterCentres.ts:MIN_CLUSTER_N': 'the cohort cells a cluster centre needs before the normalization stage reports it, applied where raw X and Y become the two channels and never to a scored result',
   'clusterCentres.ts:MIN_SEPARATION': 'the smallest gap in theta the 50-bin centre statistic resolves, applied in that same derivation and never to a scored result',
@@ -378,6 +403,11 @@ export const SAMPLE_SIZE: readonly string[] = [
   'otherParentLoss.ts:MIN_OPP_CALLS', 'untransmitted.ts:MIN_MARKERS_MECHANISM',
   'siblingOrigin.ts:SISTER_MIN_MARKERS', 'partLost.ts:REST_MIN_MARKERS',
   'inferredArray.ts:REBUILT_SEX_MIN_MARKERS',
+  'cutLadder.ts:SPAN_MIN_MARKERS', 'cutLadder.ts:NULL_MIN_WINDOWS', 'cutLadder.ts:SHOULDER_MIN',
+  // The calls a measured share must rest on before it is printed with a second significant figure,
+  // which is a property of the count and not of any chip.
+  'cutLadder.ts:RATE_SECOND_FIGURE_COUNT',
+  'copyRuler.ts:X_MIN_MARKERS',
 ]
 
 export const PHYSICS: readonly string[] = [
@@ -386,6 +416,12 @@ export const PHYSICS: readonly string[] = [
   'clusterCentres.ts:MIN_SEPARATION',
   'otherParentLoss.ts:EDGE_DROP',
   'siteVerdict.ts:CUT_EDGE_TOLERANCE_BP', 'siteVerdict.ts:DENSITY_WINDOW_BP',
+  // How finely the null is slid and the tolerance on a null window's own reference: properties of
+  // the statistic, the same on any chip. DIRECTION_Z is a one-sided normal point, and LEVEL_TWO is
+  // where two copies sits by definition.
+  'cutLadder.ts:NULL_WINDOWS_PER_CHROM', 'cutLadder.ts:REST_EXACT_SHARE',
+  'cutLadder.ts:NULL_COUNT_STEP', 'cutLadder.ts:DISP_COUNT_STEP',
+  'copyRuler.ts:DIRECTION_Z', 'copyRuler.ts:LEVEL_TWO',
   'alleleChannel.ts:MID_BAND_LO', 'alleleChannel.ts:MID_BAND_HI',
   'alleleChannel.ts:NO_STRUCTURE_DEVIATION', 'alleleChannel.ts:BULK_DEVIATION_LO',
   'alleleChannel.ts:BULK_DEVIATION_HI',

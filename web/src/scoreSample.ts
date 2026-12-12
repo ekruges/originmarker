@@ -29,7 +29,10 @@ import {
   type Segment, RECIPROCAL_OVERLAP, MIN_SEGMENT_SPAN_BP, canDetectLoss,
   noCallWindows, lowIntensityWindows, SEGMENT_LRR_SHIFT,
 } from './segments.ts'
-import { siteVerdict as readSite, verdictText, type Nomination } from './siteVerdict.ts'
+import { siteVerdict as readSite, verdictText, type Nomination, type SiteReading } from './siteVerdict.ts'
+import { cutCall, indexCell, readCut, type CnMarker } from './cutLadder.ts'
+import { calibrate } from './copyRuler.ts'
+import { applyAll, type ProbeReference } from './probeRef.ts'
 import { readLostChromosome, RESTATED_SHARE, type PartLost } from './partLost.ts'
 import { armSegment, readArms, type ArmReading } from './wholeArms.ts'
 import {
@@ -703,6 +706,39 @@ export async function scoreSample(input: {
    * null, so it is computed here, where both already exist, rather than re-derived by a caller.
    */
   site?: { chrom: string; posBp: number }
+  /**
+   * Several targeted sites on one cell, read in one pass.
+   *
+   * A cell in this workflow carries up to five cuts, and every site-independent part of the reading
+   * (the per-probe reference, the cell index, the ruler's anchor) is the same for all of them. Read
+   * one at a time they would be rebuilt per site, and a scored run over a corpus would rebuild them
+   * thousands of times. `site` remains for a single site and is the same path.
+   */
+  sites?: readonly { chrom: string; posBp: number }[]
+  /**
+   * Chromosomes to read a cut on that this run's own collection does not hold.
+   *
+   * The collection is autosomal by design, and every other statistic here depends on that. But
+   * two of the sites this workflow targets are on chrX, and on the hand-called material 9 of the
+   * 75 readable calls and 149 of the 1,892 uncut control sites sit there: answered "no such
+   * chromosome" they would be an eighth of the population lost to the shape of a cache.
+   *
+   * THEY ARE ADDED TO THE LADDER'S INDEX AND TO NOTHING ELSE. Not to `cnByChrom`, not to the
+   * reference chromosomes, not to the centre, not to the sliding null. A Y-bearing cell's chrX is
+   * one copy, so a null or a centre that included it would move every reading on the cell; the
+   * within-chromosome contrast, which is what answers a cut, needs only the chromosome itself.
+   */
+  extraChroms?: ReadonlyMap<string, readonly CnMarker[]>
+  /**
+   * The cohort's own median intensity at every probe, where the caller has one.
+   *
+   * WHAT ITS ABSENCE COSTS, so that a run without one is not read as a run with one. Measured on
+   * the hand-called material: 100% recall against 76.9% at the large end, and intensity nomination
+   * on the same losses halves. Probe-specific bias on this platform is a static spatially
+   * correlated field of sd 0.37 log2, which does not average down with span, so a reference is
+   * worth having at every span and a run without one says so in the reading.
+   */
+  probeReference?: ProbeReference
   declaredStage?: Stage
 }): Promise<ParentageResult> {
   const { acc, profile, pat, mat, soloRole, sibs, sampleName, log } = input
@@ -2021,34 +2057,78 @@ export async function scoreSample(input: {
   // chromosome this run did not measure, and a run with one parental array, where the rate a lost
   // copy reads cannot be measured at all. Substituting a published rate from another cohort would
   // state a limit this run has no evidence for.
-  if (input.site) {
-    const { chrom, posBp } = input.site
-    const rate = mat
-      ? Math.min(lossSignalRate(pat.gt, mat.gt), lossSignalRate(mat.gt, pat.gt))
-      : null
-    const worst = mat
-      ? Math.max(externalNull(t.byChrom, chrom), externalNull(matAbsenceTally, chrom))
-      : externalNull(t.byChrom, chrom)
-    const ms = absenceByChrom.get(chrom) ?? []
-    // WHICH STAGE DECLINED, NOMINATION OR THE GATE, which 3.20 measured as 1422 against 16 of
-    // 1440 constructed losses. The windows come from the SAME functions the scan nominates with,
-    // called with the same arguments, so the verdict and the scan cannot disagree about what was
-    // proposed here. A chromosome the intensity channel called whole is not offered to either
-    // nominator at all (above), so none is recorded for it and no proposal is claimed.
-    const cn = cnByChrom.get(chrom) ?? []
-    const deltaIn = (w: Segment): number => {
-      const inside = cn.filter((m) => m.pos >= w.startBp && m.pos <= w.endBp && m.log2R !== null)
-        .map((m) => m.log2R as number)
-      return inside.length ? kthNumber(inside, inside.length >> 1) - genomeLrr : NaN
-    }
-    const nominated: Nomination[] = wholeByIntensity.has(chrom) ? [] : [
-      ...noCallWindows(cn, externalNull(noCall, chrom)).map((w) => ({
-        window: w, channel: 'no-call' as const, deltaLrr: deltaIn(w), shift: SEGMENT_LRR_SHIFT })),
-      ...lowIntensityWindows(cn, externalNull(lossProfile.byChrom, chrom), lossProfile.cut)
-        .map((w) => ({ window: w, channel: 'low-intensity' as const, deltaLrr: deltaIn(w),
-          shift: SEGMENT_LRR_SHIFT })),
-    ]
-    result.siteVerdict = verdictText(readSite({
+  const sites = input.sites ?? (input.site ? [input.site] : [])
+  if (sites.length) {
+    // THE DOSAGE READING AT THE SITE, which is a different question from the verdict below: that
+    // one says whether a segment this run CALLED can be attributed to the site, and this one
+    // measures the site whether or not anything was nominated there. The shipped nominators found
+    // 7 of 75 readable hand calls on this material, and every element of the ladder was measured
+    // against that.
+    //
+    // THE REFERENCE CHROMOSOMES AND THE CENTRE ARE THE ONES ALREADY ESTABLISHED above, so the
+    // ladder's cell-level reading and the segment scan's baseline cannot disagree about where this
+    // cell's own level sits.
+    const referenced = input.probeReference
+      ? applyAll(cnByChrom, input.probeReference)
+      : { byChrom: cnByChrom, unreferenced: NaN, markers: 0 }
+    const forLadder = input.extraChroms
+      ? new Map([...referenced.byChrom, ...(input.probeReference
+        ? applyAll(input.extraChroms, input.probeReference).byChrom
+        : input.extraChroms)])
+      : referenced.byChrom
+    // The reference set is the autosomal majority whether or not extra chromosomes were handed in,
+    // which is what keeps a one-copy chrX out of the null and out of the centre.
+    const cell = indexCell(forLadder, referenceChroms, input.probeReference !== undefined)
+    // The ruler's two-copy anchor is this cell's own majority level. A uniform ploidy change moves
+    // it with everything else, so it cannot see one: recall on whole-genome one copy is 0 of 15 by
+    // construction and no threshold affects it. `calibrate` says so where it matters.
+    //
+    // chrX IS NOT OFFERED AS AN ANCHOR HERE, and that is a property of the collection rather than a
+    // choice: `cnByChrom` is autosomal, so this run holds no chrX markers to anchor one copy with.
+    // The step is the pooled measurement, and `copyRuler.calibrate` takes an array's own chrX only
+    // where a caller has it. That is also where the sex-matched-chrX platform profile is tested, so
+    // a run that cannot see chrX cannot be fooled by that pipeline either.
+    const ruler = calibrate({ diploidLrr: lrrAll, hasY: sexCall(acc.sex).yBearing ?? undefined })
+    const referenceNote = input.probeReference
+      ? (referenced.unreferenced > 0
+        ? ` ${referenced.unreferenced} of this cell's markers are not in the per-probe reference`
+          + ' and keep their raw reading.'
+        : '')
+      : ' This reading was taken with NO per-probe cohort reference. On the hand-called material'
+        + ' that costs 100% recall against 76.9% at the large end, because probe-specific bias on'
+        + ' this platform has sd 0.37 log2 and does not average down with span.'
+    const rulerNote = ruler ? ruler.notes.map((n) => ` ${n}`).join('') : ''
+    const readings: SiteReading[] = []
+    for (const { chrom, posBp } of sites) {
+      const rate = mat
+        ? Math.min(lossSignalRate(pat.gt, mat.gt), lossSignalRate(mat.gt, pat.gt))
+        : null
+      const worst = mat
+        ? Math.max(externalNull(t.byChrom, chrom), externalNull(matAbsenceTally, chrom))
+        : externalNull(t.byChrom, chrom)
+      const ms = absenceByChrom.get(chrom) ?? []
+      // WHICH STAGE DECLINED, NOMINATION OR THE GATE, which 3.20 measured as 1422 against 16 of
+      // 1440 constructed losses. The windows come from the SAME functions the scan nominates with,
+      // called with the same arguments, so the verdict and the scan cannot disagree about what was
+      // proposed here. A chromosome the intensity channel called whole is not offered to either
+      // nominator at all (above), so none is recorded for it and no proposal is claimed.
+      const cn = cnByChrom.get(chrom) ?? []
+      const deltaIn = (w: Segment): number => {
+        const inside = cn.filter((m) => m.pos >= w.startBp && m.pos <= w.endBp && m.log2R !== null)
+          .map((m) => m.log2R as number)
+        return inside.length ? kthNumber(inside, inside.length >> 1) - genomeLrr : NaN
+      }
+      const nominated: Nomination[] = wholeByIntensity.has(chrom) ? [] : [
+        ...noCallWindows(cn, externalNull(noCall, chrom)).map((w) => ({
+          window: w, channel: 'no-call' as const, deltaLrr: deltaIn(w), shift: SEGMENT_LRR_SHIFT })),
+        ...lowIntensityWindows(cn, externalNull(lossProfile.byChrom, chrom), lossProfile.cut)
+          .map((w) => ({ window: w, channel: 'low-intensity' as const, deltaLrr: deltaIn(w),
+            shift: SEGMENT_LRR_SHIFT })),
+      ]
+      const cut = readCut({ chrom, posBp, cell,
+        channelR: CHIP.CUT_LADDER_SCORE.channelR ?? undefined })
+      const call = cutCall(cut, ruler)
+      const verdict = readSite({
       chrom,
       posBp,
       segments: result.segments,
@@ -2067,8 +2147,26 @@ export async function scoreSample(input: {
             : undefined,
       nullRate: worst,
       eventRate: rate ?? 0,
-      informativePos: ms.map((mk) => mk.pos),
-    }))
+        informativePos: ms.map((mk) => mk.pos),
+      })
+      readings.push({
+        chrom,
+        posBp,
+        verdict: verdictText(verdict),
+        verdictKind: verdict.kind,
+        // The log-likelihood ratio of the called change covering this site, where one covers it.
+        // Null where nothing was called here, which is not a score of zero: a scan that proposed
+        // nothing and a scan that proposed and refused are different facts, and `verdictKind`
+        // keeps them apart.
+        verdictScore: 'segment' in verdict && verdict.segment ? verdict.segment.score : null,
+        reading: call.text + referenceNote + rulerNote,
+        cut,
+        copies: call.kind === 'change' ? call.copies : null,
+      })
+    }
+    result.sites = readings
+    result.cutReading = readings[0].reading
+    result.siteVerdict = readings[0].verdict
   }
   // A WINDOW CALLED BY BOTH RUNS NAMES NO PARENT. The two runs read different marker sets, so
   // the same region can clear the threshold in both, and that is not an event: one lost copy
