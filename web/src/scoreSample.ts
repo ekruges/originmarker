@@ -2160,6 +2160,31 @@ export async function scoreSample(input: {
       eventRate: rate ?? 0,
         informativePos: ms.map((mk) => mk.pos),
       })
+      // TWO INSTRUMENTS REACH THIS OUTPUT AND THEY DISAGREE ON THE ONE-COPY CLASS, so one of
+      // them has to govern and the disagreement has to be stated rather than printed twice.
+      //
+      // `verdict` comes from readSite, whose segment gate (SEGMENT_LRR_SHIFT) was measured on
+      // near-nullisomy segments reading -0.97 to -1.94 against an artefact population running
+      // -0.72 to +0.38. Real one-copy events on this material read -0.37 to -0.49, which sits
+      // INSIDE that artefact range, so no value of the gate separates them: lowering it to the
+      // measured one-copy step re-admits all fourteen artefacts, including a 44.9 Mb "loss" on a
+      // diploid adult's own bulk gDNA, whose truth is zero. The gate is not mis-set. A magnitude
+      // gate cannot do this job, which is why the ladder exists.
+      //
+      // The ladder reads her 52 visible calls at 48 against the scan's 9, constructed
+      // near-nullisomy edges at 195 of 204 against 66, and one-copy edges at 94 of 200 against 2,
+      // with NOTHING caught by the scan and missed by the ladder on either population. So the
+      // ladder governs and the scan's silence is reported as unconfirmed, naming its cause. Both
+      // readings stay in the record; neither is dropped, and the specificity trade this implies
+      // (the ladder fires at 17% of uncut control sites against the scan's 6.2%) is stated with
+      // the rate, not hidden behind a single word.
+      const unconfirmed = call.kind === 'change'
+        && (verdict.kind === 'gate-declined' || verdict.kind === 'below-limit'
+          || verdict.kind === 'none-detectable')
+        ? ' The older segment scan did not confirm this call (' + verdict.kind + '). That scan is'
+          + ' calibrated on whole-copy losses and declines a one-copy step by construction, so its'
+          + ' silence here is not evidence against the call.'
+        : ''
       readings.push({
         chrom,
         posBp,
@@ -2170,7 +2195,7 @@ export async function scoreSample(input: {
         // nothing and a scan that proposed and refused are different facts, and `verdictKind`
         // keeps them apart.
         verdictScore: 'segment' in verdict && verdict.segment ? verdict.segment.score : null,
-        reading: call.text + referenceNote + rulerNote,
+        reading: call.text + unconfirmed + referenceNote + rulerNote,
         cut,
         copies: call.kind === 'change' ? call.copies : null,
       })
