@@ -15,8 +15,10 @@ import * as abnormalities from './abnormalities.ts'
 import * as alleleChannel from './alleleChannel.ts'
 import * as answerKeys from './answerKeys.ts'
 import * as comparison from './comparison.ts'
+import * as arrayProfile from './arrayProfile.ts'
 import * as copyRuler from './copyRuler.ts'
 import * as cutLadder from './cutLadder.ts'
+import * as uniparental from './uniparental.ts'
 import * as dosageOrigin from './dosageOrigin.ts'
 import * as features from './features.ts'
 import * as gainOrigin from './gainOrigin.ts'
@@ -49,6 +51,7 @@ import * as untransmitted from './untransmitted.ts'
 const MODULES: Record<string, Record<string, unknown>> = {
   'abnormalities.ts': abnormalities, 'alleleChannel.ts': alleleChannel,
   'answerKeys.ts': answerKeys, 'comparison.ts': comparison,
+  'arrayProfile.ts': arrayProfile, 'uniparental.ts': uniparental,
   'copyRuler.ts': copyRuler, 'cutLadder.ts': cutLadder, 'dosageOrigin.ts': dosageOrigin, 'features.ts': features, 'gainOrigin.ts': gainOrigin,
   'informationRatio.ts': informationRatio, 'ingest.ts': ingest, 'intensityNull.ts': intensityNull,
   'motherFromRun.ts': motherFromRun, 'obligateHet.ts': obligateHet, 'oneParentOrigin.ts': oneParentOrigin,
@@ -297,6 +300,10 @@ const SPECS: Spec[] = [
   // siteVerdict.ts
   ['siteVerdict.ts', 'CUT_EDGE_TOLERANCE_BP', 'How near a segment edge must fall to a named site before the segment is attributed to it.', undefined, 'bp'],
   // cutLadder.ts
+  ['uniparental.ts', 'TRUE_HET_LO', 'Lowest B-allele frequency at which a heterozygous call counts as a real one rather than a smear.'],
+  ['uniparental.ts', 'TRUE_HET_HI', 'Highest, for the same reason.'],
+  ['uniparental.ts', 'MIN_KEPT', 'Markers surviving the dim cut below which a window makes no allele claim at all.'],
+  ['arrayProfile.ts', 'LEVEL_ONE', 'The one-copy level a lone X is read against, which tells a sex-matched reference from a plain one. Half of it is the boundary; the gap between the two pipelines is a whole copy.'],
   ['cutLadder.ts', 'SLIDING_NULL_MAX_MB', 'Span under which a cut\'s reading is standardised by the sliding null rather than by the marker-count error.', undefined, 'Mb'],
   ['cutLadder.ts', 'COVERAGE_LOCAL', 'Share of the null\'s own windows an event may cover before the sliding null stops being the better instrument.'],
   // copyRuler.ts
@@ -313,6 +320,14 @@ export const NOT_BARS: Readonly<Record<string, string>> = {
   'cutLadder.ts:SHOULDER_LO': 'the near edge of the B-allele band a lost allele lands in, the width of a measurement and not a bar on a result',
   'cutLadder.ts:SHOULDER_HI': 'the far edge of the same band',
   'cutLadder.ts:RATE_SECOND_FIGURE_COUNT': 'the calls a measured share must rest on before it is printed with a second significant figure, a rule about how a number is written and not a bar on a result',
+  'uniparental.ts:DIM_SHARE': 'the dimmest share dropped within each window before any allele statistic, a correction to a measurement and not a bar on a result: a dim probe\'s B-allele estimate regresses toward 0.5 and manufactures the band being read',
+  'uniparental.ts:CORE_LO': 'the near edge of the narrow middle line whose height the band statistic is, the width of a measurement',
+  'uniparental.ts:CORE_HI': 'the far edge of the same line',
+  'uniparental.ts:FLANK_LO': 'the outer edge of the lower flank the core\'s height is taken against, so a broad amplification smear cancels instead of counting as a band',
+  'uniparental.ts:FLANK_IN_LO': 'the inner edge of that lower flank',
+  'uniparental.ts:FLANK_IN_HI': 'the inner edge of the upper flank',
+  'uniparental.ts:FLANK_HI': 'the outer edge of the upper flank',
+  'uniparental.ts:WINDOW_MARKERS': 'markers per window of the genome-wide sweep, the resolution a median is taken over and not a bar: a median over abutting windows and over overlapping ones of the same width is the same quantity',
   'cutLadder.ts:NULL_COUNT_STEP': 'the step the sliding null\'s marker count is rounded down to so one null serves every candidate within a step of it, an arithmetic tolerance of about a hundredth of a standard error',
   'cutLadder.ts:DISP_COUNT_STEP': 'the step the dispersion factor\'s bin size is rounded down to so the factor is measured once per span band rather than once per cut, a few percent on a scale the threshold is read off in the same units',
   'cutLadder.ts:SHOULDER_MIN': 'the fewest B-allele readings a shoulder share is quoted from',
@@ -413,6 +428,12 @@ export const SAMPLE_SIZE: readonly string[] = [
 export const PHYSICS: readonly string[] = [
   // Five bins of the stage's own 50-bin theta statistic, which is a property of that statistic
   // and not of any chip: the same gap is the resolution limit on every array it reads.
+  // The core and flank edges of the band prominence. They are the geometry of that statistic and
+  // of nothing else: the height of a narrow line against the density immediately either side is
+  // the same arithmetic on every array, and moving an edge means defining a different statistic
+  // rather than recalibrating this one for a chip.
+  'uniparental.ts:CORE_LO', 'uniparental.ts:CORE_HI', 'uniparental.ts:FLANK_LO',
+  'uniparental.ts:FLANK_IN_LO', 'uniparental.ts:FLANK_IN_HI', 'uniparental.ts:FLANK_HI',
   'clusterCentres.ts:MIN_SEPARATION',
   'otherParentLoss.ts:EDGE_DROP',
   'siteVerdict.ts:CUT_EDGE_TOLERANCE_BP', 'siteVerdict.ts:DENSITY_WINDOW_BP',

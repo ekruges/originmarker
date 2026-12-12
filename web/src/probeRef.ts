@@ -95,6 +95,31 @@ export function formatReference(ref: ProbeReference): string {
   return out.join('\n')
 }
 
+/**
+ * Spread of the per-probe bias field over the autosomes, in log2.
+ *
+ * A PROPERTY OF THE COHORT AND NOT OF ANY ONE ARRAY, which is why it is read from the reference
+ * rather than from a sample: a single array cannot tell its own probe bias from its own copy
+ * number, because both are a shift at a probe. Measured on this platform it runs 0.37, and the
+ * field is static and spatially correlated, so it does NOT average down as a span grows. That is
+ * the whole reason a per-probe subtraction is worth its cost.
+ */
+export function biasSpread(ref: ProbeReference): number {
+  let n = 0
+  let sum = 0
+  let sq = 0
+  for (const [c, r] of ref) {
+    if (!/^\d+$/.test(c)) continue
+    for (const v of r.med) {
+      if (!Number.isFinite(v)) continue
+      n++
+      sum += v
+      sq += v * v
+    }
+  }
+  return n > 1 ? Math.sqrt(Math.max(0, sq / n - (sum / n) ** 2)) : NaN
+}
+
 export interface Referenced {
   markers: CnMarker[]
   /** Markers whose probe the reference does not carry. They keep their raw reading. */

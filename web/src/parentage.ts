@@ -978,6 +978,12 @@ export interface ParentageResult {
    * measures the site itself whether or not anything was nominated there.
    */
   cutReading?: string
+  /** Whether this material is uniparental, in words, with the limit of the truth behind it. */
+  uniparental?: string
+  /** How far a single array can orient that: a Y, and nothing else. Never a parent's name. */
+  uniparentalOrigin?: string
+  /** What this array says about the platform it came from, refusals included. */
+  arrayProfile?: string
   /**
    * Every targeted site this run was asked about, with BOTH readings each.
    *

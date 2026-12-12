@@ -837,9 +837,70 @@ export type CutCall =
  * BOTH DIRECTIONS ARE SCORED AND THE MORE EXTREME IS REPORTED, never an absolute value: the two are
  * kept apart all the way through `CutReading` and only joined here, where the reading is printed.
  */
+/**
+ * The band of span a rung belongs to, which is the band whose threshold it is judged against.
+ *
+ * The bands are the ones the null was measured in, so a rung is never judged against a threshold
+ * read at a different width. `arm` and `chrom` carry no megabase size and fall in the widest band
+ * by their actual extent, which is what they are.
+ */
+export function bandOf(r: SpanReading): string {
+  const mb = (r.endBp - r.startBp) / 1e6
+  return mb < 1 ? '0.5' : mb < 2 ? '1' : mb < 5 ? '2' : mb < 10 ? '5'
+    : mb < 20 ? '10' : mb < 40 ? '20' : mb < 80 ? '40' : 'whole'
+}
+
+/**
+ * The threshold this rung is judged against: its own band, its own reference, its own direction.
+ * Null where the profile carries none for it, and the caller must then make no call.
+ *
+ * WHY NOT ONE NUMBER. Measured on 11,836 uncut coordinates of 44 verified-clean cells, the
+ * thresholds run from 4.75 at a megabase to 40.69 at a whole chromosome against the
+ * within-chromosome reference. A single threshold on the ladder's extreme is therefore set by the
+ * widest rungs, and a half-megabase event can never clear it however clean its own reading is.
+ * The spread BETWEEN references at one width is as large: at the whole chromosome the
+ * within-chromosome reference's null tail reaches 40.69 and the absolute ruler's 17.55, because a
+ * candidate covering the chromosome leaves the first nothing to contrast against.
+ */
+export function thresholdFor(r: SpanReading): number | null {
+  const t = cutPoint().threshold
+  if (t === null) return null
+  const band = t[bandOf(r)]?.[r.reference]
+  if (!band) return null
+  const v = r.shift >= 0 ? band.up : band.down
+  return Number.isFinite(v) ? v : null
+}
+
+/** How far a rung is over its own threshold. 1.0 is exactly at it. Null where none was measured. */
+export function overThreshold(r: SpanReading): number | null {
+  const t = thresholdFor(r)
+  return t === null || !(t > 0) ? null : Math.abs(r.z) / t
+}
+
 export function cutCall(r: CutReading, ruler?: Ruler | null): CutCall {
   const point = cutPoint()
-  const best = !r.down ? r.up : !r.up ? r.down : Math.abs(r.down.z) >= r.up.z ? r.down : r.up
+  // THE WINNER IS THE RUNG MOST OVER ITS OWN THRESHOLD, not the one with the largest z. With a
+  // threshold per band those are different rungs: the widest rungs carry the largest z AND the
+  // largest threshold, so ranking by z alone hands every call to them and buries a clean small
+  // event under a wide rung that is further from its own bar. The two directions stay apart.
+  const ranked = (side: SpanReading['side']): SpanReading | null => {
+    let win: SpanReading | null = null
+    let score = -Infinity
+    for (const x of r.readings) {
+      if (x.side !== side) continue
+      const o = overThreshold(x)
+      if (o !== null && o > score) { score = o; win = x }
+    }
+    return win
+  }
+  const bestDown = ranked('downstream')
+  const bestUp = ranked('upstream')
+  const byBar = (a: SpanReading | null, b: SpanReading | null): SpanReading | null =>
+    !a ? b : !b ? a : (overThreshold(a) ?? 0) >= (overThreshold(b) ?? 0) ? a : b
+  // Where no rung has a measured threshold, fall back to the most extreme so the reading can still
+  // be printed with its refusal, which is what the uncallable branch below does.
+  const best = byBar(bestDown, bestUp)
+    ?? (!r.down ? r.up : !r.up ? r.down : Math.abs(r.down.z) >= r.up.z ? r.down : r.up)
   if (!best) {
     return { kind: 'uncallable', why: 'no rung of the ladder could be built here',
       text: 'No span outward from this site could be read: '
@@ -848,7 +909,8 @@ export function cutCall(r: CutReading, ruler?: Ruler | null): CutCall {
   const copies = ruler ? readCopies(best.value, best.scale, ruler) : null
   const where = `the ${best.rung} span ${best.side} of the site, ${best.markers} markers, `
     + `against the ${best.reference} reference, standardised by the ${best.standardiser}`
-  if (point.threshold === null) {
+  const bar = thresholdFor(best)
+  if (point.threshold === null || bar === null) {
     return { kind: 'uncallable',
       why: 'the threshold has not been read off verified-clean null windows',
       text: `${where} reads z ${best.z.toFixed(2)}`
@@ -857,16 +919,17 @@ export function cutCall(r: CutReading, ruler?: Ruler | null): CutCall {
         + 'quantile is not a substitute, because the two standardisers here are differently '
         + 'calibrated by construction and one quantile would call at two different real rates.' }
   }
-  const rate = `At the threshold of ${point.threshold.toFixed(2)} the rate on ${point.population} `
-    + `is ${rateText(Math.round((point.windowRate ?? 0) * point.windows), point.windows)}. `
+  const rate = `At the ${bar.toFixed(2)} this rung's own band and reference were measured at, the `
+    + `rate over ${point.population} is `
+    + `${rateText(Math.round((point.windowRate ?? 0) * point.windows), point.windows)}. `
     + point.limits
-  if (Math.abs(best.z) >= point.threshold) {
+  if (Math.abs(best.z) >= bar) {
     return { kind: 'change', reading: best, copies,
       text: `A change is read at this site: ${where}, z ${best.z.toFixed(2)}`
         + `${copies ? `, ${copyText(copies, ruler!)}` : ''}. ${rate}` }
   }
   return { kind: 'nothing', reading: best,
     text: `The most extreme span outward from this site reads z ${best.z.toFixed(2)}, short of `
-      + `${point.threshold.toFixed(2)}: ${where}`
+      + `the ${bar.toFixed(2)} measured for its band: ${where}`
       + `${copies ? `. The level reads ${copyText(copies, ruler!)}` : ''}. ${rate}` }
 }

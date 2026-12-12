@@ -79,6 +79,14 @@ const CUT_OR_RESULT: readonly string[] = [
   'SLIDING_NULL_MAX_MB', 'COVERAGE_LOCAL', 'SHOULDER_LO', 'SHOULDER_HI', 'CUT_LADDER_SCORE',
   'LEVEL_ONE', 'LEVEL_ZERO', 'STEP_SAME_PROBE', 'COPY_ANCHOR_WIDTH', 'COPY_STEP_WIDTH',
   'X_DOSAGE_DROP',
+  // The uniparental claim. The dim share is the fraction whose band is manufactured rather than
+  // real, measured at 0.0099 against 0.0017 for the rest on arrays of this chip; the heterozygous
+  // BAF window and the window width are the sweep's, and the kept-marker floor is the count below
+  // which a span makes no allele claim. UNIPARENTAL_SCORE is a validation result: a threshold read
+  // off a cohort of euploid controls, which one array does not hold, against a set of labels whose
+  // provenance is unresolved.
+  'UNI_DIM_SHARE', 'UNI_HET_LO', 'UNI_HET_HI', 'UNI_WINDOW_MARKERS', 'UNI_MIN_KEPT',
+  'UNIPARENTAL_SCORE',
 ]
 
 /**

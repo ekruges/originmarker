@@ -32,7 +32,7 @@ import {
 import { siteVerdict as readSite, verdictText, type Nomination, type SiteReading } from './siteVerdict.ts'
 import { cutCall, indexCell, readCut, type CnMarker } from './cutLadder.ts'
 import { calibrate } from './copyRuler.ts'
-import { applyAll, type ProbeReference } from './probeRef.ts'
+import { applyAll, biasSpread, type ProbeReference } from './probeRef.ts'
 import { readLostChromosome, RESTATED_SHARE, type PartLost } from './partLost.ts'
 import { armSegment, readArms, type ArmReading } from './wholeArms.ts'
 import {
@@ -53,6 +53,10 @@ import { callDosageOrigin, materialOf, originUnreachable } from './dosageOrigin.
 import { alleleChannelFlat, alleleChannelText } from './alleleChannel.ts'
 import { uniparentalOrigin } from './uniparentalOrigin.ts'
 import { accumulateSex, emptySex, sexCall, type SexCall, type SexTally } from './sexing.ts'
+import {
+  accumulateUni, emptyUni, readUniparental, uniparentalText, whichParent, type UniTally,
+} from './uniparental.ts'
+import { arrayProfileText, readArrayProfile } from './arrayProfile.ts'
 import type { InferredBanner } from './inferredArray.ts'
 import { callSexChromosomes, xLevel } from './sexChromosome.ts'
 import { sexMaterial } from './sexMaterial.ts'
@@ -284,6 +288,8 @@ export interface Collected {
   probe: ProbeReaders
   /** Chromosome Y of the SAMPLE. What one X means depends on it; see sexChromosome.ts. */
   sex: SexTally
+  /** The autosomal allele channel in windows, for whether this material is uniparental. */
+  uni: UniTally
   /**
    * Shared autosomal homozygotes against each MEASURED parent, for the information ratio.
    *
@@ -385,6 +391,7 @@ export function emptyCollected(
     markerPos: new ProbeMap(),
     probe: probeReaders(pat, mat, panel),
     sex: emptySex(),
+    uni: emptyUni(),
     informationPat: pat.inferred ? null : emptyHomTally(),
     informationMat: mat && !mat.inferred ? emptyHomTally() : null,
     sameHom: !pat.inferred && mat && !mat.inferred ? emptySameHom() : null,
@@ -442,6 +449,7 @@ export function collectRow(
   // On the same pass, for the same reason the parental arrays do it: a second read of an
   // 800,000-row file to count one chromosome costs more than the counters do.
   accumulateSex(r, acc.sex)
+  accumulateUni(r, acc.uni)
   // Read once a row: whether the marker is on an autosome, and the second parent's genotype.
   const auto = isAutosome(r.chrom)
   // The marker's number, and the Maps of the parents and the panel read through it (probeIndex.ts);
@@ -2058,6 +2066,8 @@ export async function scoreSample(input: {
   // copy reads cannot be measured at all. Substituting a published rate from another cohort would
   // state a limit this run has no evidence for.
   const sites = input.sites ?? (input.site ? [input.site] : [])
+  /** What the ladder measured for the dispersion factor, empty where no ladder ran. */
+  const ladderDispersion: { markers: number; factor: number | null }[] = []
   if (sites.length) {
     // THE DOSAGE READING AT THE SITE, which is a different question from the verdict below: that
     // one says whether a segment this run CALLED can be attributed to the site, and this one
@@ -2079,6 +2089,12 @@ export async function scoreSample(input: {
     // The reference set is the autosomal majority whether or not extra chromosomes were handed in,
     // which is what keeps a one-copy chrX out of the null and out of the centre.
     const cell = indexCell(forLadder, referenceChroms, input.probeReference !== undefined)
+    // The factor at the spans this cell actually supported, for the array's own profile. A span
+    // that left too little outside the candidate carries null and is refused there by name.
+    for (const [key, factor] of cell.disp) {
+      const markers = Number(key.split(':')[1])
+      if (Number.isFinite(markers)) ladderDispersion.push({ markers, factor })
+    }
     // The ruler's two-copy anchor is this cell's own majority level. A uniform ploidy change moves
     // it with everything else, so it cannot see one: recall on whole-genome one copy is 0 of 15 by
     // construction and no threshold affects it. `calibrate` says so where it matters.
@@ -2167,6 +2183,42 @@ export async function scoreSample(input: {
     result.sites = readings
     result.cutReading = readings[0].reading
     result.siteVerdict = readings[0].verdict
+  }
+  // ---------------------------------------------------------------- is this material uniparental
+  //
+  // A SEPARATE CLAIM FROM EVERY DOSAGE READING ABOVE, and from the question of which parent. It
+  // rests on the allele channel alone, because intensity cannot answer it: every intensity
+  // reference here is normalised inside the cell, so a uniform ploidy change moves none of them.
+  // It is read on every run, with or without a parental array, because it needs neither.
+  {
+    const uni = readUniparental(acc.uni)
+    result.uniparental = uniparentalText(uni)
+    // The orientation, which is a Y and nothing else. This never returns a parent's name.
+    result.uniparentalOrigin = whichParent(uni.uniparental, sexCall(acc.sex).yBearing)
+  }
+  // ---------------------------------------------------------------- what the array says of itself
+  //
+  // Read on every run and refused field by field where this array cannot answer. The dispersion
+  // factor is passed only where the ladder built an index for it; where it did not, the field
+  // refuses by name rather than carrying a value from somewhere else.
+  {
+    const markersPerChrom = new Map<string, number>()
+    const spanPerChrom = new Map<string, number>()
+    for (const [c, ms] of cnByChrom) {
+      if (!/^\d+$/.test(c) || !ms.length) continue
+      markersPerChrom.set(c, ms.length)
+      spanPerChrom.set(c, ms[ms.length - 1].pos - ms[0].pos)
+    }
+    const xs = (cnByChrom.get('X') ?? []).map((m) => m.log2R)
+      .filter((v): v is number => v !== null && Number.isFinite(v))
+    result.arrayProfile = arrayProfileText(readArrayProfile({
+      xMedian: xs.length ? median(xs) : null,
+      yBearing: sexCall(acc.sex).yBearing,
+      markersPerChrom,
+      spanPerChrom,
+      probeBiasSd: input.probeReference ? biasSpread(input.probeReference) : null,
+      dispersionAt: ladderDispersion,
+    }))
   }
   // A WINDOW CALLED BY BOTH RUNS NAMES NO PARENT. The two runs read different marker sets, so
   // the same region can clear the threshold in both, and that is not an event: one lost copy

@@ -25,9 +25,11 @@ import { readFileSync } from 'node:fs'
 import {
   COVERAGE_LOCAL, LADDER_MB, NULL_MIN_WINDOWS, RATE_SECOND_FIGURE_COUNT, SHOULDER_HI, SHOULDER_LO,
   SLIDING_NULL_MAX_MB, cutCall, cutPoint, dispersionFactor, indexCell, perMarkerVariance, poolZ,
-  rateText, readCut, scoreSpan, shoulderShare, slidingNull, snapCount, type CnMarker, cellSigma2, fillNull
+  rateText, readCut, scoreSpan, shoulderShare, slidingNull, snapCount, type CnMarker, cellSigma2, fillNull,
+  bandOf, thresholdFor, overThreshold, type SpanReading
 } from './cutLadder.ts'
 import { calibrate, readCopies } from './copyRuler.ts'
+import { CHIP } from './platform.ts'
 import { mad, median } from './intensityNull.ts'
 
 /** A plain 32-bit generator, so a failure is the same failure on the next run. */
@@ -406,6 +408,66 @@ function cell(opts: {
       assert.ok(!code.includes(bad), `${f} names the oracle column ${bad}`)
     }
     assert.ok(!/\bcn\b/.test(code.replace(/cnByChrom|CnMarker/g, '')), `${f} names cn`)
+  }
+}
+
+// ---------------------------------------------------------------- the threshold is per band
+//
+// The failure this defends against is silent and favours the wrong answer: with one threshold the
+// widest rungs win every call, because they carry the largest z AND the largest threshold, so a
+// clean small event is buried under a wide rung that is further from its own bar.
+{
+  const t = CHIP.CUT_LADDER_SCORE.threshold
+  if (t !== null) {
+    // The measured spread is the reason the record is a table and not a number.
+    const all: number[] = []
+    for (const byRef of Object.values(t)) {
+      for (const d of Object.values(byRef)) all.push(d.up, d.down)
+    }
+    const lo = Math.min(...all)
+    const hi = Math.max(...all)
+    assert.ok(hi / lo > 4, `the bands' thresholds differ by more than fourfold (${lo} to ${hi}), `
+      + 'which is why one threshold on the ladder\'s extreme cannot serve: it would be set by the '
+      + 'widest rungs and no small event could clear it')
+    // The widest band is the one that would have set a single threshold.
+    const widest = Math.max(...Object.values(t['whole'] ?? {}).map((d) => Math.max(d.up, d.down)))
+    const narrow = Math.max(...Object.values(t['1'] ?? {}).map((d) => Math.max(d.up, d.down)))
+    assert.ok(widest > narrow * 3,
+      `the whole-chromosome band's threshold (${widest}) is far above the one-megabase band's `
+      + `(${narrow}), so a single threshold would be the former`)
+  }
+
+  // A rung is placed in the band its own extent puts it in, and nowhere else.
+  const span = (startBp: number, endBp: number): SpanReading =>
+    ({ side: 'downstream', rung: 'x', startBp, endBp, markers: 100, value: 0,
+      reference: 'cell-level', centre: 0, shift: -1, z: -1, standardiser: 'sliding null',
+      scale: 1, nullWindows: 0, dispersion: null, coverage: 0, shoulder: null } as SpanReading)
+  assert.equal(bandOf(span(0, 500_000)), '0.5')
+  assert.equal(bandOf(span(0, 1_500_000)), '1')
+  assert.equal(bandOf(span(0, 4_000_000)), '2')
+  assert.equal(bandOf(span(0, 9_000_000)), '5')
+  assert.equal(bandOf(span(0, 150_000_000)), 'whole', 'a whole chromosome lands in the widest band')
+
+  // The direction decides which side of the threshold pair applies, and they are not equal.
+  const down = thresholdFor(span(0, 150_000_000))
+  const up = thresholdFor({ ...span(0, 150_000_000), shift: 1, z: 1 })
+  if (down !== null && up !== null) {
+    assert.notEqual(down, up,
+      'a loss and a gain are judged against separately measured thresholds, because the null is '
+      + 'not symmetric at this width')
+  }
+
+  // And the ranking is by distance over the bar, so a small rung can win against a larger z.
+  const smallClean = { ...span(0, 1_000_000), z: -12, shift: -1 }
+  const wideWeak = { ...span(0, 150_000_000), z: -22, shift: -1 }
+  const os = overThreshold(smallClean)
+  const ow = overThreshold(wideWeak)
+  if (os !== null && ow !== null) {
+    assert.ok(Math.abs(wideWeak.z) > Math.abs(smallClean.z),
+      'the wide rung carries the larger z, which is what a single threshold would rank on')
+    assert.ok(os > ow,
+      `and yet the small rung is further over its own bar (${os.toFixed(2)} against `
+      + `${ow.toFixed(2)}), so ranking by the bar and ranking by z pick different rungs`)
   }
 }
 

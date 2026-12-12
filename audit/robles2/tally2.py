@@ -182,6 +182,39 @@ for b in BANDS:
         continue
     print("    %-6s Mb  %s" % (b, "  ".join("%s %s %.1f" % (k[1][:4], k[2], THR[k]) for k in ks)))
 
+# --- the record the product carries, emitted rather than transcribed ---------------------------
+if "--emit" in sys.argv:
+    import collections as _c
+    byband = _c.defaultdict(dict)
+    for (b, f, sd), t in THR.items():
+        byband[b].setdefault(f, {})[sd] = t
+    print("    // MEASURED by audit/robles2/tally2.py over %s uncut coordinates of %d verified-clean"
+          % (format(len(nsite), ","), len(ncell)))
+    print("    // cells, every rung against every reference on both sides. One per-band rate of")
+    print("    // %.5g gives a per-coordinate rate of %s." % (Q, rate_text(sum(1 for m in nmags if fires(m, THR)), len(nmags))))
+    print("    //")
+    print("    // THE SPREAD ACROSS REFERENCES AT THE WIDEST RUNGS IS THE POINT. At the whole")
+    print("    // chromosome the within-chromosome reference's own null tail reaches %.1f while the"
+          % max(byband['whole'].get('within-chromosome', {}).values()))
+    print("    // absolute ruler's reaches %.1f, because a candidate covering the chromosome leaves"
+          % max(byband['whole'].get('absolute-ruler', {}).values()))
+    print("    // that reference nothing to contrast against. Pooling the references into one")
+    print("    // threshold would hand every rung the worst of them.")
+    print("    threshold: {")
+    for b in BANDS:
+        if b not in byband:
+            continue
+        inner = ", ".join("'%s': { up: %.2f, down: %.2f }" % (f, v.get('u', float('nan')), v.get('d', float('nan')))
+                          for f, v in sorted(byband[b].items()))
+        print("      '%s': { %s }," % (b, inner))
+    print("    } as Readonly<Record<string, Readonly<Record<string, { up: number; down: number }>>>> | null,")
+    print("    windowRate: %.5f," % (sum(1 for m in nmags if fires(m, THR)) / len(nmags)))
+    print("    windows: %d," % len(nsite))
+    print("    cells: %d," % len(ncell))
+    print("    bandRate: %.5g," % Q)
+    print("    channelR: %.3f," % R)
+    sys.exit(0)
+
 # --- the shipped detector's own statistic -----------------------------------------------------
 def shipped_fires(s, cut):
     """The shipped window scan found a change covering this site.
@@ -314,6 +347,15 @@ if rows_path:
           % ("uncut", len(v), pq(v, 0.5), pq(v, 0.9), pq(v, 0.99), max(v)))
     print("  The uncut sites' own tail is what sets the rate above, and these are uncut sites on")
     print("  the SAME cells as the cuts, several of which the hand caller called complex aneuploid.")
+    print()
+    print("  ON THE ROWS SHE READ AS 'NOTHING', AND WHY THIS IS NOT SETTLED HERE. The ladder fires at")
+    print("  most of them. That is either a wrong call or a step she did not call, and this run does")
+    print("  not decide which. The one independent measurement that bears on it says her classes")
+    print("  under-call real intensity steps: a separate lane re-measured all TEN of her copy-neutral")
+    print("  calls and found ten of ten carry a real step, eight of them a fraction of a copy between")
+    print("  0.40 and 0.66, on code sharing nothing with this. That makes a real step at a 'nothing'")
+    print("  row plausible but not established, and the honest statement is that the rate at these")
+    print("  rows is an upper bound on the ladder's error and a lower bound on her under-call.")
 
     # Matched recall: raise the ladder's per-band rate until its recall on the 52 equals the
     # shipped scan's, then compare the control rates at that matching point.
@@ -338,13 +380,34 @@ if rows_path:
           % rate_text(len(ship), len(called)))
     print("  left to lower here, because what it misses it never proposed. So recall is matched by")
     print("  tuning the ladder DOWN to its level, which is the comparison that favours it.")
-    print("  the ladder tuned to the same recall (%s) fires at uncut control sites on %s,"
-          % (rate_text(MREC, len(called)),
-             rate_text(sum(1 for s in ctl if fires(mags(s, R), MTHR)), len(ctl))))
-    print("  against the shipped scan's %s, and on verified-clean coordinates %s against %s."
-          % (rate_text(ship_c, len(ctl)),
-             rate_text(sum(1 for m in [mags(s, R) for s in nsite] if fires(m, MTHR)), len(nsite)),
-             rate_text(nship, len(nsite))))
+    # The loop above drives the per-band rate to zero, at which point each threshold is the HIGHEST
+    # reading any verified-clean coordinate produced in that band. If recall is still above the
+    # shipped scan's there, the recalls cannot be matched at all, and saying "at matched recall"
+    # would be a figure for a point that does not exist.
+    if MREC > len(ship):
+        print("  THE RECALLS CANNOT BE MATCHED, and that is the result rather than a gap in it. At a")
+        print("  threshold set ABOVE THE MOST EXTREME READING ANY of the %s verified-clean"
+              % format(len(nsite), ","))
+        print("  coordinates produced in its band, the ladder still catches %s."
+              % rate_text(MREC, len(called)))
+        print("  There is no threshold at which it falls to the shipped scan's %s, so the fairest"
+              % rate_text(len(ship), len(called)))
+        print("  comparison available is at that floor:")
+        print("    the cut ladder at its strictest:  uncut control sites %s, verified-clean %s"
+              % (rate_text(sum(1 for s in ctl if fires(mags(s, R), MTHR)), len(ctl)),
+                 rate_text(sum(1 for m in [mags(s, R) for s in nsite] if fires(m, MTHR)), len(nsite))))
+        print("    the shipped scan:                 uncut control sites %s, verified-clean %s"
+              % (rate_text(ship_c, len(ctl)), rate_text(nship, len(nsite))))
+        print("    and the ladder catches %s of the 52 there against the shipped scan's %s."
+              % (rate_text(MREC, len(called)), rate_text(len(ship), len(called))))
+    else:
+        print("  the ladder tuned to the same recall (%s) fires at uncut control sites on %s,"
+              % (rate_text(MREC, len(called)),
+                 rate_text(sum(1 for s in ctl if fires(mags(s, R), MTHR)), len(ctl))))
+        print("  against the shipped scan's %s, and on verified-clean coordinates %s against %s."
+              % (rate_text(ship_c, len(ctl)),
+                 rate_text(sum(1 for m in [mags(s, R) for s in nsite] if fires(m, MTHR)), len(nsite)),
+                 rate_text(nship, len(nsite))))
 
 if seta_path:
     scell, ssite, serr = load(seta_path)
