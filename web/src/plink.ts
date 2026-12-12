@@ -28,6 +28,7 @@
  * Self-check:  node src/plink.check.ts
  */
 import type { AB } from './informativity.ts'
+import { chromName } from './ingest.ts'
 import { missingColumn } from './platform.ts'
 import type { Format, TableRow } from './reader.ts'
 
@@ -40,8 +41,6 @@ const MAGIC = [0x6c, 0x1b]
 /** Tokens that mean the allele was not observed. */
 const ABSENT = new Set(['0', '-', 'N', '.', ''])
 
-/** plink's numeric chromosome codes above 22, and the drop for code zero (unplaced). */
-const CHROM: Record<string, string> = { 23: 'X', 24: 'Y', 25: 'XY', 26: 'MT' }
 
 export const ONE_ALLELE = 'the variant names only one allele, so allele A cannot be fixed'
 export const THREE_ALLELES = 'the variant carries more than two alleles across the samples'
@@ -122,11 +121,11 @@ const parseMap = (s: string): Variant[] => s.split('\n').filter((l) => l.trim())
 /** The sample identifier of a sample-table or genotype-table row. */
 const who = (f: string[]) => (f[1] ?? f[0] ?? '')
 
-/** The chromosome as this project spells it, or null where the variant is unplaced. */
+/** The chromosome as this project spells it (ingest.chromName, rule I1 R2), or null where the
+ *  variant is unplaced. */
 function chromOf(c: string): string | null {
-  const b = c.trim().replace(/^chr/i, '').toUpperCase()
-  if (b === '0' || b === '') return null
-  return CHROM[b] ?? (b === 'M' ? 'MT' : b)
+  const b = chromName(c)
+  return b === '0' || b === '' ? null : b
 }
 
 /**

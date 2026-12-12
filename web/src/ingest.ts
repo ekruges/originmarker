@@ -29,7 +29,10 @@ import { MID_BAND_HI, MID_BAND_LO } from './alleleChannel.ts'
 
 /** Call rate at or over which a sample's calls are usable without remark; under it, marginal. */
 export let CALL_RATE_USABLE = CHIP.CALL_RATE_USABLE
-import { CHIP, onChip, COLUMN_NAMES, REQUIRED_COLUMNS, SIGNAL_COLUMNS, matches } from './platform.ts'
+import { CHIP, onChip, COLUMN_NAMES, REQUIRED_COLUMNS, SIGNAL_COLUMNS, cellsOf, markerId, matches } from './platform.ts'
+// R1 and R3 of rule I1 live in platform.ts, which the header helpers there need and which must not
+// import a value from this module (it is imported first); they are re-exported here with the rest.
+export { cellsOf, markerId }
 
 export type { Build }
 
@@ -110,7 +113,83 @@ export const CODE: Record<string, AB> = {
 
 /** A pair of nucleotides rather than AB space: A/C/G/T, in any order, excluding AA which is
  *  also legal AB space. Detected so it can be REFUSED rather than silently read as no-call. */
-const NUCLEOTIDE = /^[ACGT][ACGT]$/
+export const NUCLEOTIDE = /^[ACGT][/|]?[ACGT]$/i
+
+// --- one cell, read under rule I1 (READER-I1-2026-12-11-rule.md) -------------------------------
+//
+// Every format of reader.ts reads its cells through these, so no read path can read a value
+// differently from another. A value is READ in a known form, read as NO VALUE in a known spelling
+// of absence, or UNKNOWN; an unknown cell is left out and counted, never a no-call or a zero.
+
+/** R2. The chromosome names read as one set; any other name is kept as the file wrote it. */
+const CHROM_SET = new Set([...Array.from({ length: 22 }, (_, i) => String(i + 1)), 'X', 'Y', 'XY', 'MT'])
+const CHROM_ALIAS: Record<string, string> = { 23: 'X', 24: 'Y', 25: 'XY', 26: 'MT', M: 'MT' }
+export function chromName(raw: string): string {
+  const c = raw.trim().replace(/^chr/i, '')
+  const u = c.toUpperCase()
+  return CHROM_ALIAS[u] ?? (CHROM_SET.has(u) ? u : c)
+}
+export const inChromSet = (c: string): boolean => CHROM_SET.has(c)
+
+/** R5. CODE's spellings in upper case, so a genotype is read in any letter case. */
+const CODE_UPPER: Record<string, AB> = { NOCALL: 'NC' }
+for (const [k, v] of Object.entries(CODE)) CODE_UPPER[k.toUpperCase()] = v
+
+/** R5. A genotype cell: AB space in any case with or without one `/` or `|` between the letters,
+ *  the numeric call codes, `0/0`, `0/1`, `1/1` as counts of the second allele, or a no-call token. */
+export function genotypeOf(raw: string): { gt: AB; ok: boolean } {
+  const s = raw.trim()
+  const c = CODE[s] ?? CODE_UPPER[s.toUpperCase()]
+  if (c !== undefined) return { gt: c, ok: true }
+  if (s === '') return { gt: 'NC', ok: true }
+  const m = /^([AB01.])[/|]([AB01.])$/i.exec(s)
+  if (!m) return { gt: 'NC', ok: false }
+  const [a, b] = [m[1].toUpperCase(), m[2].toUpperCase()]
+  if (a === '.' || b === '.') return { gt: 'NC', ok: true }
+  const letters = /[AB]/.test(a) && /[AB]/.test(b)
+  if (!letters && !(/[01]/.test(a) && /[01]/.test(b))) return { gt: 'NC', ok: false }
+  const n = (letters ? Number(a === 'B') + Number(b === 'B') : Number(a) + Number(b))
+  return { gt: n === 0 ? 'AA' : n === 1 ? 'AB' : 'BB', ok: true }
+}
+
+const DECIMAL = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/
+const DECIMAL_COMMA = /^[+-]?\d*,\d+(?:[eE][+-]?\d+)?$/
+const NO_VALUE = new Set(['', 'NAN', 'NA', 'N/A', 'NULL', 'NONE', '-', '.',
+  'INF', '+INF', '-INF', 'INFINITY', '+INFINITY', '-INFINITY'])
+
+/** R5. A number cell of a signal column: the number; null for a known spelling of absence;
+ *  undefined for a form the reader does not know. */
+export function valueOf(raw: string | undefined): number | null | undefined {
+  if (raw === undefined) return null
+  const t = raw.trim()
+  const v = DECIMAL.test(t) ? Number(t) : DECIMAL_COMMA.test(t) ? Number(t.replace(',', '.')) : undefined
+  if (v !== undefined) return Number.isFinite(v) ? v : null
+  return NO_VALUE.has(t.toUpperCase()) ? null : undefined
+}
+
+/** What the cells of one file held that was not read as a value, by column. */
+export interface CellTally {
+  /** Cells in a form the reader does not know. */
+  unknown: Record<string, number>
+  /** The first three such forms of each column, as written. */
+  forms: Record<string, string[]>
+  /** Cells read as a number, by signal column: none, on a column the header names, is an empty column. */
+  valued: Record<string, number>
+}
+export const emptyCellTally = (): CellTally => ({ unknown: {}, forms: {}, valued: {} })
+
+/** Count one cell's verdict and give the value a row carries: an unknown form carries none. */
+export function countCell(t: CellTally, col: string, raw: string | undefined, v: number | null | undefined): number | null {
+  if (v === undefined) {
+    t.unknown[col] = (t.unknown[col] ?? 0) + 1
+    const f = (t.forms[col] ??= [])
+    const w = (raw ?? '').trim()
+    if (f.length < 3 && !f.includes(w)) f.push(w)
+    return null
+  }
+  if (v !== null) t.valued[col] = (t.valued[col] ?? 0) + 1
+  return v
+}
 
 export interface ColumnMap {
   [name: string]: number | string | undefined
@@ -127,7 +206,8 @@ export interface ColumnMap {
  */
 export function headerMap(headerLine: string): ColumnMap | null {
   for (const delim of DELIMITERS) {
-    const cols = headerLine.trim().split(delim).map((c) => c.trim().toLowerCase())
+    // Quoting removed before any column is looked for (rule I1 R1).
+    const cols = cellsOf(headerLine.trim(), delim).map((c) => c.trim().toLowerCase())
     if (cols.length < REQUIRED.length) continue
     const map: ColumnMap = {}
     cols.forEach((c, i) => { map[c] = i })
@@ -165,29 +245,46 @@ const num = (s: string | undefined): number | null => {
   return Number.isFinite(v) ? v : null
 }
 
-export function parseRow(line: string, map: ColumnMap): ProbeRow | null {
-  const f = line.split(typeof map.__delim === 'string' ? map.__delim : '\t')
+/** What is said of genotypes in a form the reader does not read, by the gate and the reader's refusal. */
+export const genotypeFormatText = (share: number, nucleotides: boolean): string => (nucleotides
+  ? `${(100 * share).toFixed(1)}% of genotypes are nucleotide pairs (A/C/G/T) rather than `
+    + 'AB space. Which nucleotide is allele A is a per-marker convention that has to be '
+    + 'resolved by pooling across every sample in the run, which this page does not do, so '
+    + 'they are refused rather than assigned. Use an AB-space or numeric export, or the '
+    + 'command line, which pools.'
+  : `${(100 * share).toFixed(1)}% of genotypes are in a spelling this module does not `
+    + 'read. AA/AB/BB (any case, with or without / or |), 0/1/2, 0/0, 0/1, 1/1 and the usual '
+    + 'no-call tokens are understood.')
+
+export function parseRow(line: string, map: ColumnMap, tally?: CellTally): ProbeRow | null {
+  const f = cellsOf(line, typeof map.__delim === 'string' ? map.__delim : '\t')
   // A line that stops before a required column (a file cut mid-line) is not a marker: its missing
   // genotype would otherwise read as a no-call. The caller counts it as a line not read.
   if (REQUIRED.some((k) => (map[k] as number) >= f.length)) return null
   const pos = num(at(f, map, 'position'))
-  const id = (at(f, map, 'probeset_id') ?? '').trim()
+  const id = markerId(at(f, map, 'probeset_id') ?? '')
   if (!id || pos === null) return null
   const best = at(f, map, 'bestprobeset')
   const raw = (at(f, map, 'genotype') ?? '').trim()
+  const g = genotypeOf(raw)
+  const value = (k: string): number | null => {
+    const s = at(f, map, k)
+    return tally ? countCell(tally, k, s, valueOf(s)) : valueOf(s) ?? null
+  }
   return {
     probesetId: id,
     // Normalised here, once, rather than at each consumer. Two of them stripped the prefix and
     // the rest did not, so on a chr-prefixed export every autosome test read false: `isAutosome`
     // is anchored on the bare form. The profile still built, because it strips, which is what
-    // made the split survive. Scoring silently saw an empty genome.
-    chrom: (at(f, map, 'chr') ?? '').trim().replace(/^chr/i, ''),
+    // made the split survive. Scoring silently saw an empty genome. Rule I1 R2 maps the rest of
+    // the set the same way: `23` and `x` are `X`, `24` and `y` are `Y`.
+    chrom: chromName(at(f, map, 'chr') ?? ''),
     pos,
-    log2R: num(at(f, map, 'log2r')),
-    baf: num(at(f, map, 'baf')),
-    copyNumber: num(at(f, map, 'copy_number')),
-    genotype: CODE[raw] ?? 'NC',
-    unreadableGenotype: raw !== '' && CODE[raw] === undefined,
+    log2R: value('log2r'),
+    baf: value('baf'),
+    copyNumber: value('copy_number'),
+    genotype: g.gt,
+    unreadableGenotype: !g.ok,
     rawGenotype: raw,
     // Absent means unfiltered rather than failed: a file with no such column has not told us
     // anything about probe quality, and treating that as "excluded" would drop every marker.
@@ -580,14 +677,7 @@ export function gates(p: SampleProfile, inferred = false, role: 'parent' | 'samp
       name: 'genotype format',
       value: share,
       verdict: share > 0.5 ? 'exclude' : 'marginal',
-      detail: nucleotide > unreadable / 2
-        ? `${(100 * share).toFixed(1)}% of genotypes are nucleotide pairs (A/C/G/T) rather than `
-          + 'AB space. Which nucleotide is allele A is a per-marker convention that has to be '
-          + 'resolved by pooling across every sample in the run, which this page does not do, so '
-          + 'they are refused rather than assigned. Use an AB-space or numeric export, or the '
-          + 'command line, which pools.'
-        : `${(100 * share).toFixed(1)}% of genotypes are in a spelling this module does not `
-          + 'read. AA/AB/BB, 0/1/2/-1 and the usual no-call tokens are understood.',
+      detail: genotypeFormatText(share, nucleotide > unreadable / 2),
     })
   }
 

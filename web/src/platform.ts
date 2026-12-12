@@ -562,7 +562,7 @@ export const KNOWN_SHARE_MIN = 0.5
  *  an export's per-sample prefix (`GSM123.Log R Ratio`). */
 export const COLUMN_NAMES: Record<string, readonly string[]> = {
   probeset_id: ['probeset_id', 'snp name', 'name', 'probe set id', 'probeset id', 'probe_set_id',
-    'probeset', 'id_ref', 'id'],
+    'probeset', 'id_ref', 'id', 'snpid'],
   chr: ['chr', 'chromosome'],
   position: ['position', 'physical position', 'mapinfo', 'pos'],
   genotype: ['genotype', 'genotype call', 'call codes', 'gtype', 'call'],
@@ -580,9 +580,9 @@ export const COLUMN_NAMES: Record<string, readonly string[]> = {
  */
 
 /** Plain names for the reader, in refusals and log lines. */
-const COLUMN_LABEL: Record<string, string> = {
+export const COLUMN_LABEL: Record<string, string> = {
   probeset_id: 'marker id', chr: 'chromosome', position: 'position', genotype: 'genotype call',
-  log2r: 'intensity (log2 ratio)', baf: 'B allele fraction',
+  log2r: 'intensity (log2 ratio)', baf: 'B allele fraction', copy_number: 'copy number',
 }
 
 export const REQUIRED_COLUMNS = ['probeset_id', 'chr', 'position', 'genotype'] as const
@@ -592,10 +592,14 @@ export const SIGNAL_COLUMNS = ['log2r', 'baf'] as const
 export const missingColumn = (key: string): string =>
   `no ${COLUMN_LABEL[key] ?? key} column (looked for ${COLUMN_NAMES[key].join(', ')})`
 
+/** A signal column the header names and that holds no number on any row: read as absent. */
+export const emptyColumn = (key: string): string =>
+  `no ${COLUMN_LABEL[key] ?? key} values (the column is in the header and holds no number on any row)`
+
 /** The required columns a header line lacks, for a file whose header the reader could not resolve. */
 export function missingRequired(headerLine: string): string[] {
   const best = ['\t', ',']
-    .map((d) => headerLine.trim().split(d).map(norm))
+    .map((d) => cellsOf(headerLine.trim(), d).map(norm))
     .sort((a, b) => b.length - a.length)[0]
   return REQUIRED_COLUMNS.filter((k) => !COLUMN_NAMES[k].some((n) => best.includes(n))).map(missingColumn)
 }
@@ -603,6 +607,37 @@ export function missingRequired(headerLine: string): string[] {
 /** The intensity and allele-fraction columns a resolved header lacks. Named, never dropped. */
 export const missingSignals = (map: ColumnMap): string[] =>
   SIGNAL_COLUMNS.filter((k) => typeof map[k] !== 'number').map(missingColumn)
+
+// --- rule I1, R1 and R3 (READER-I1-2026-12-11-rule.md); every reader reaches them through ingest.ts
+
+/** R1. One line's cells, with double quotes removed (RFC 4180: a delimiter inside quotes is part
+ *  of the cell, `""` is one quote mark). A line with no quote mark splits as it always has. */
+export function cellsOf(line: string, delim: string): string[] {
+  if (!line.includes('"')) return line.split(delim)
+  const out: string[] = []
+  let cell = ''
+  let quoted = false
+  for (let i = 0; i < line.length; i += 1) {
+    const c = line[i]
+    if (quoted) {
+      if (c !== '"') cell += c
+      else if (line[i + 1] === '"') { cell += '"'; i += 1 } else quoted = false
+    } else if (c === '"' && !cell.trim()) { quoted = true; cell = '' } else if (c === delim) {
+      out.push(cell); cell = ''
+    } else cell += c
+  }
+  out.push(cell)
+  return out
+}
+
+/** R3. A known id family written in another letter case, followed by digits only, in its own case. */
+const ID_FAMILY = /^(ax-|affx-|rs|exm|kgp)(\d+)$/i
+const ID_CASE: Record<string, string> = { 'ax-': 'AX-', 'affx-': 'Affx-', rs: 'rs', exm: 'exm', kgp: 'kgp' }
+export function markerId(raw: string): string {
+  const id = raw.trim()
+  const m = ID_FAMILY.exec(id)
+  return m ? ID_CASE[m[1].toLowerCase()] + m[2] : id
+}
 
 /** Lower-cased and trimmed, as headers are compared. */
 export const norm = (c: string): string => c.trim().toLowerCase()
@@ -805,14 +840,14 @@ export function mixedBuilds(arrays: readonly { role: string; build: string }[]):
  */
 export function idColumn(headerLine: string): { index: number; delim: string } | null {
   for (const delim of ['\t', ',']) {
-    const cols = headerLine.trim().split(delim).map(norm)
+    const cols = cellsOf(headerLine.trim(), delim).map(norm)
     const index = cols.findIndex((c) => COLUMN_NAMES.probeset_id.includes(c))
     if (index >= 0 && cols.length > 1) return { index, delim }
   }
   return null
 }
 export const idAt = (line: string, col: { index: number; delim: string }): string =>
-  (line.split(col.delim)[col.index] ?? '').trim()
+  markerId(cellsOf(line, col.delim)[col.index] ?? '')
 
 /** Share of every row's id the panel holds, with no chromosome to restrict to. Measured on Axiom
  *  exports: 0.9737, the X and Y rows being the rest. */
@@ -835,17 +870,83 @@ export function unreadableRefusal(missing: string[], ids: ChipTally | null): str
   return unreadableText(missing)
 }
 
-/** The same, for a reader holding the whole file as lines. */
+// --- rule C, C6 (FALSECAUSE-2026-12-11-rule.md): files the reader knows and does not read --------
+
+
+const NO_CALLS = 'It holds no genotype calls, B allele fraction or log R ratio, which every reading here rests on.'
+const NO_ALLELES = 'It has no allele channel: no genotype call, which the tool requires, and no B allele fraction.'
+const AFFY_BINARY = (what: string): string => `Not scored: this is ${what}, written in a binary format. `
+  + 'This tool reads text: export its genotype calls, with B allele fraction and log R ratio where the '
+  + 'analysis made them, as text from the Affymetrix software that wrote it, and load that.'
+const CEL = 'Not scored: this is an Affymetrix CEL file, the raw probe intensities of one array as the scanner '
+  + `writes them. ${NO_CALLS} Those are made from the CEL files with the chip's library files in the `
+  + "Affymetrix analysis software for the chip, and exported as text, which this tool reads."
+
+/**
+ * What a file the reader does not read is, from its own bytes, as the refusal that says so; null for
+ * a file none of these name, which is refused as before. `head` is the file's first lines as text,
+ * `header` the line that names its columns where one does.
+ *
+ * Measured on the real files of plan entry 4an: an IDAT opens with `IDAT`; an Axiom CEL with the
+ * bytes 59 and 1 of the Affymetrix Command Console format and, in its header, the data type
+ * `affymetrix-calvin-multi-intensity`; a GCOS CHP with the little-endian integer 65; a GenePix file
+ * with `ATF` and its version, then `Type=GenePix Results`; a CN5 export with `CNState` and
+ * `Log2Ratio` columns and no genotype.
+ */
+export function fileKind(head: readonly string[], header = ''): string | null {
+  const first = head[0] ?? ''
+  if (first.startsWith('IDAT')) {
+    return 'Not scored: this is an Illumina IDAT file, the raw intensities of one of the two colours of one '
+      + `array as the scanner writes them. ${NO_CALLS} Those are made from the array's two IDAT files with `
+      + "the chip's manifest and cluster files, in Illumina's GenomeStudio or software like it, and exported "
+      + 'as a Final Report or a per-sample table, which this tool reads.'
+  }
+  if (first.charCodeAt(0) === 59 && first.charCodeAt(1) === 1) {
+    const type = /affymetrix-[a-z0-9-]+/.exec(first)?.[0]
+    if (type?.endsWith('intensity')) return CEL
+    return AFFY_BINARY(type
+      ? `an Affymetrix Command Console file whose header names it "${type}", an analysis result `
+        + '(the format of CHP, CNCHP and CYCHP files)'
+      : 'an Affymetrix Command Console file (the format of CEL, CHP and CYCHP files)')
+  }
+  if (first.startsWith('@\0\0\0') || first.trim() === '[CEL]') return CEL
+  if (first.startsWith('A\0\0\0')) return AFFY_BINARY('an Affymetrix CHP file, an analysis result')
+  if (/^ATF\t\d/.test(first) && head.some((l) => /Type=GenePix Results/i.test(l))) {
+    return 'Not scored: this is a GenePix Results file from a two-colour array scan: per spot, the '
+      + `intensity of each of two dyes and their ratio. ${NO_ALLELES} No reading this tool makes can be made from it.`
+  }
+  const cells = (['\t', ','] as const).map((d) => cellsOf(header.trim(), d).map(norm)).sort((a, b) => b.length - a.length)[0]
+  const has = (names: readonly string[]) => cells.some((c) => names.includes(c))
+  if (has(['cnstate', 'cn state', 'cn_state']) && has(COLUMN_NAMES.log2r) && !has(COLUMN_NAMES.genotype)) {
+    return 'Not scored: this is a copy-number result export (a copy-number state and a log2 ratio per marker, '
+      + `as the Affymetrix copy-number analyses export them). ${NO_ALLELES} Export the genotype calls of the same `
+      + 'array, with B allele fraction where the software gives it, and load those.'
+  }
+  if (cells.includes('snp name') && (cells.includes('sample id') || cells.includes('sample name'))
+    && !cells.some((c) => c.startsWith('allele1'))) {
+    return 'Not scored: this is an Illumina Final Report exported without its genotype columns (Allele1 and '
+      + 'Allele2), so it has no genotype call, which the tool requires. Export it again with the Allele1 - AB '
+      + 'and Allele2 - AB columns.'
+  }
+  return null
+}
+
+/** The same, for a reader holding the whole file as lines. The header is looked for in the first
+ *  200 lines that are not comment lines (rule C, C4): a CN5 export opens with 259 of them. */
 export function unreadableLines(lines: readonly string[], known: Known | null | undefined): string {
   let header = -1
   let col: { index: number; delim: string } | null = null
-  for (let i = 0; i < Math.min(lines.length, 200); i += 1) {
+  for (let i = 0, seen = 0; i < lines.length && seen < 200; i += 1) {
     const l = lines[i]
-    if (!l || !l.trim() || l.startsWith('#')) continue
+    if (l.startsWith('#')) continue
+    seen += 1
+    if (!l.trim()) continue
     if (header < 0) header = i
     col = idColumn(l)
     if (col) { header = i; break }
   }
+  const kind = fileKind(lines, header < 0 ? '' : lines[header])
+  if (kind) return kind
   const missing = header < 0 ? REQUIRED_COLUMNS.map(missingColumn) : missingRequired(lines[header])
   if (!col || !known) return unreadableRefusal(missing, null)
   const t = emptyChipTally()

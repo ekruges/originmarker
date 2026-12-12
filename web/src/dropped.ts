@@ -353,9 +353,11 @@ export async function asSamples(dropped: readonly File[]): Promise<Dropped> {
     const markers = await loadMarkerMap()
     if (!markers) { out.refusals.push(noMapText(f.name, head.format)); continue }
     const reader = lineReader(markers)
-    const rows: TableRow[] = []
+    let rows: TableRow[] = []
     await eachLine(f, (line) => { const r = reader.push(line); if (r) rows.push(r) })
     if (reader.refusal) { out.refusals.push(`${f.name}: ${reader.refusal}`); continue }
+    // An id written with different values is left out whole, its first row too (rule I1 R4).
+    if (reader.conflicting.size) rows = rows.filter((r) => !reader.conflicting.has(r.probesetId))
     const whole = manySamples(reader)
     if (whole) { out.refusals.push(`${f.name}: ${whole}`); continue }
     // NOTHING PLACED IS SAID HERE, WHERE THE CAUSE IS KNOWN. Handed on, an empty table is refused

@@ -3,7 +3,7 @@
 // parents' copies are present on every chromosome", and its half last line was read as a marker.
 import assert from 'node:assert/strict'
 import { buildVerdict, headerMap, parseRow } from './ingest.ts'
-import { addCall, assemblyNotice, parentNotice, UNCHECKED, emptyPrint, fileReadOf, incompleteNotice, printKey, sameFiles, IN_FILE_SHARE, notInFile, scopeOf } from './fileScope.ts'
+import { addCall, assemblyNotice, parentNotice, readerNotice, UNCHECKED, emptyPrint, fileReadOf, incompleteNotice, printKey, sameFiles, sayFileScope, IN_FILE_SHARE, notInFile, scopeOf, type FileGaps } from './fileScope.ts'
 import { changeList, changesText, dropParentGaps, figureTitle } from './pageSays.ts'
 import { runAlerts } from './defects.ts'
 import { AXIOM, cytoSnp12 } from './platform.ts'
@@ -110,4 +110,44 @@ assert.equal(parentNotice('mother', [], 0), null)
 assert.deepEqual(fileReadOf(cut, 0, undefined, null), { fileNotices: [UNCHECKED] })
 assert.equal(cytoSnp12(new Map()).CHROM_MARKERS, null)
 
-console.log('fileScope.check.ts: a half line is no marker; a cut file names what it holds and what is missing; an undetermined assembly is said; one file twice is one array; a cut parent file is said and not read')
+// One function says a file's scope on every surface (rule N1, F1): it does what the page did inline,
+// and on a whole file with whole parents it changes nothing.
+{
+  const whole = new Map(Object.entries(AXIOM.CHROM_MARKERS!).map(([c, k]) => [c, { markers: k }]))
+  const short = new Map(whole); short.delete('5')
+  const c = (chrom: string, o: object = {}) => ({ chrom, verdict: 'not_measured', ...o })
+  const res = (): any => ({ chroms: [c('1', { verdict: 'present' }), c('7'), c('12', { aneuploidy: 'loss' }), c('12')],
+    unmeasured: [{ chrom: '7', why: 'x' }, { chrom: '2', why: 'y' }] })
+  // The page's steps as they stood before rule N1.
+  const inline = (result: any, byChrom: typeof whole, s: FileGaps, gp?: FileGaps, gm?: FileGaps, maternal?: any) => {
+    Object.assign(result, fileReadOf(byChrom, s.unread, undefined))
+    const rn = readerNotice(s.said)
+    if (rn) result.fileNotices = [...result.fileNotices ?? [], rn]
+    for (const [g, who, on] of [[gp, 'father', result], [gm, 'mother', maternal]] as const) {
+      if (!g) continue
+      for (const n of [parentNotice(who, g.notIn, g.unread), readerNotice(g.said, who)]) if (n) result.fileNotices = [...result.fileNotices ?? [], n]
+      if (on) dropParentGaps(on, g.notIn)
+    }
+    const pn = [...gp?.notIn ?? [], ...gm?.notIn ?? []]
+    if (pn.length) result.parentScope = scopeOf([...s.notIn, ...pn]) ?? 'chromosomes 1 to 22'
+  }
+  const none: FileGaps = { notIn: [], unread: 0, said: [] }
+  const cases: [typeof whole, FileGaps, FileGaps | undefined, FileGaps | undefined][] = [
+    [whole, none, undefined, undefined],
+    [short, { notIn: ['5'], unread: 3, said: ['x'] }, { notIn: ['7'], unread: 1, said: ['y'] }, { notIn: ['12'], unread: 0, said: [] }],
+    [whole, none, { notIn: ['2', '7'], unread: 0, said: [] }, undefined],
+  ]
+  for (const [byChrom, s, gp, gm] of cases) {
+    const a = res(), am = res(), b = res(), bm = res()
+    inline(a, byChrom, s, gp, gm, am)
+    sayFileScope(b, { byChrom }, s, [[gp, 'father', b], [gm, 'mother', bm]])
+    assert.deepEqual([b, bm], [a, am], 'sayFileScope is the page\'s former steps')
+  }
+  const a = res(); sayFileScope(a, { byChrom: whole }, none, [[undefined, 'father', a]])
+  assert.deepEqual(a, res(), 'a whole file and no parent gaps: the result is unchanged')
+  const b = res(); sayFileScope(b, { byChrom: short }, { ...none, notIn: ['5'] }, [])
+  assert.equal(b.fileScope, 'chromosomes 1 to 4 and 6 to 22')
+  assert.equal(b.fileNotices[0].headline, 'THIS FILE IS INCOMPLETE.')
+}
+
+console.log('fileScope.check.ts: one function says the scope on every surface; a half line is no marker; a cut file names what it holds and what is missing; an undetermined assembly is said; one file twice is one array; a cut parent file is said and not read')

@@ -7,8 +7,8 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { headerMap, parseRow, type ProbeRow } from './ingest.ts'
-import { NO_PLACE, NOT_PLACED, PLACE_DIFFERS, buildLine, lineReader, manySamples, readLines, thetaR, type TableRow } from './reader.ts'
-import { AXIOM, CYTOSNP12_NAME, cytoSnp12, missingColumn, mixedBuilds, mixedChips, parseMarkerMap, recogniseRows } from './platform.ts'
+import { L_GT, NO_PLACE, NOT_PLACED, PLACE_DIFFERS, buildLine, lineReader, manySamples, readLines, thetaR, type TableRow } from './reader.ts'
+import { AXIOM, CYTOSNP12_NAME, cytoSnp12, emptyColumn, missingColumn, missingRequired, mixedBuilds, mixedChips, parseMarkerMap, recogniseRows, unreadableLines } from './platform.ts'
 
 const dir = new URL('../public/examples/', import.meta.url).pathname
 
@@ -211,8 +211,10 @@ for (const [format, write] of Object.entries(WIDE)) {
     assert.equal(r.log2R, null, `${format} ${src.id}: no log ratio claimed`)
     assert.equal(r.baf, null, `${format} ${src.id}: no allele fraction claimed`)
     if (format === 'intensity-matrix') {
-      // No calls in the file, so every marker is a no-call and not an unreadable one.
+      // No calls in the file, so every marker is a no-call and not an unreadable one, and the file is
+      // refused naming the absent genotype channel (rule C, C7).
       assert.equal(r.genotype, 'NC'); assert.equal(r.unreadableGenotype, false)
+      assert.match(reader.refusal ?? '', /raw intensity table .* no genotype calls/)
     } else {
       assert.equal(r.genotype, src.gt, `${format} ${src.id}: genotype`)
       assert.equal(r.unreadableGenotype, false)
@@ -279,6 +281,94 @@ for (const [format, write] of Object.entries(WIDE)) {
   assert.equal(thetaR(0, 1).theta, 1)
   assert.equal(thetaR(1, 1).theta, 0.5)
   console.log('raw intensity: carried as the file wrote it, with no normalised channel derived')
+}
+
+
+// ---------------------------------------------------------------- rule I1: repeats, empty columns, true causes
+{
+  const H = 'probeset_id,chr,position,genotype,baf,log2r'
+  // An equal repeat is read once; an empty BAF column is absent and the file is read on the rest.
+  const E = [H, 'AX-1,1,100,0,,0.1', 'AX-2,1,200,1,,0.2', 'AX-1,1,100,0,,0.1', '"AX-3","x","300","2","","0.3"']
+  const e = readLines(E)
+  assert.deepEqual(e.rows.map((r) => [r.probesetId, r.chrom]), [['AX-1', '1'], ['AX-2', '1'], ['AX-3', 'X']])
+  assert.equal(e.reader.counts.equal, 1)
+  assert.equal(e.reader.repeated, 1)
+  assert.deepEqual(e.reader.counts.empty, ['baf'])
+  assert.ok(e.reader.missing.includes(emptyColumn('baf')), 'the empty column is named as missing')
+  assert.ok(e.reader.said.some((s) => s.startsWith('The B allele fraction column holds no number')))
+  assert.equal(e.reader.refusal, null, 'an equal repeat and an empty column never refuse')
+  // Streamed through lineReader, the same rows as readLines.
+  const s = lineReader()
+  assert.deepEqual(E.map((l) => s.push(l)).filter((r) => r), e.rows, 'streaming and readLines agree')
+  // A clean file: nothing said.
+  assert.deepEqual(readLines([H, 'AX-1,1,100,0,0.5,0.1']).reader.said, [])
+  // Conflicting values: every row of the id is left out, said, and never a refusal. A streaming read
+  // given the ids in advance gives the same rows as readLines.
+  const C = [H, 'AX-1,1,100,0,0.1,0.1', 'AX-2,1,200,1,0.5,0.2', 'AX-1,1,100,2,0.9,0.1']
+  const c = readLines(C)
+  assert.deepEqual(c.rows.map((r) => r.probesetId), ['AX-2'])
+  assert.equal(c.reader.counts.conflicting, 1)
+  assert.equal(c.reader.refusal, null)
+  assert.ok(c.reader.said.some((x) => x.includes('written more than once with different values')))
+  const again = lineReader(undefined, c.reader.conflicting)
+  assert.deepEqual(C.map((l) => again.push(l)).filter((r) => r), c.rows)
+  assert.equal(again.repeated, 2, 'both lines of the id are repeats, not lines unread')
+  assert.deepEqual([c.reader.unread, again.unread, e.reader.unread], [0, 0, 0])
+  // A line cut short is unread; a blank line is no line (rule N1, F3).
+  assert.equal(readLines([...E, 'AX-4,1', '', '  ']).reader.unread, 1)
+  // Genotypes in an unknown form: counted with the forms quoted, and past L_GT refused naming them.
+  const g = readLines([H, 'AX-1,1,100,0,0.1,0.1', 'AX-2,1,200,QQ,0.5,0.2'])
+  assert.deepEqual([g.reader.counts.unknown, g.reader.counts.forms], [{ genotype: 1 }, { genotype: ['QQ'] }])
+  assert.equal(!!g.reader.refusal, 1 / 2 > L_GT)
+  if (g.reader.refusal) assert.match(g.reader.refusal, /genotypes are in a spelling.*"QQ"/s)
+  // A quoted header lacking a column names that column and no other.
+  assert.deepEqual(missingRequired('"probeset_id","chr","genotype"'), [missingColumn('position')])
+  console.log('rule I1: repeats, empty columns and refusals name their true cause')
+}
+
+// ---------------------------------------------------------------- rule C: the true cause of a refusal
+{
+  // C1. `SNPID` is the marker id.
+  assert.deepEqual(missingRequired('SNPID\tCall\tConfidence'), [missingColumn('chr'), missingColumn('position')])
+  // C2. A genotype column named after its sample, with its B allele fraction and log R ratio.
+  const named = readLines(['Name\tChr\tPosition\tPlacenta_P030\tB_Allele_Freq\tLog_R_Ratio', 'rs1\t1\t100\tAB\t0.5\t0.1',
+    'rs2\t2\t200\tBB\t1\t-0.2'])
+  assert.deepEqual([named.reader.format, named.reader.samples, named.reader.missing], ['table', ['Placenta_P030'], []])
+  assert.deepEqual(named.rows.map((r) => [r.genotype, r.baf, r.log2R]), [['AB', 0.5, 0.1], ['BB', 1, -0.2]])
+  const two = readLines(['Name\tChr\tPosition\tP1\tB_Allele_Freq\tLog_R_Ratio\tP2\tLog_R_Ratio\tB_Allele_Freq',
+    'rs1\t1\t100\tAB\t0.5\t0.1\tAA\t0\t0'])
+  assert.match(manySamples(two.reader) ?? '', /2 samples/)
+  // C3. Roles written with dots for their spaces.
+  const dotted = readLines(['Name\tChr\tPosition\tS1.GType\tS1.B.Allele.Freq\tS1.Log.R.Ratio', 'rs1\t1\t100\tAB\t0.5\t0.1'])
+  assert.deepEqual([dotted.reader.missing, dotted.rows.map((r) => [r.genotype, r.baf, r.log2R])], [[], [['AB', 0.5, 0.1]]])
+  // Each refusal below is the same text through the streaming reader and the whole-file scan.
+  const kind = (lines: string[]) => {
+    const r = readLines(lines).reader
+    assert.equal(r.format, null)
+    assert.equal(unreadableLines(lines, new Set()), r.unreadable, 'one text on every surface')
+    return r.unreadable ?? ''
+  }
+  // C4. A copy-number export whose comment block outruns 200 lines.
+  const cn = [...Array.from({ length: 259 }, (_, i) => `#%c${i}=1`), 'ProbeSet\tChromosome\tPosition\tCNState\tLog2Ratio',
+    'CN_473963\t1\t51586\t2\t-0.92']
+  assert.match(kind(cn), /copy-number result export.*no allele channel/s)
+  // C5. A Final Report without its allele columns is not a calls matrix of its channels.
+  assert.match(kind(['[Header]', 'Num SNPs\t1', '[Data]', 'Sample ID\tSNP Name\tGC Score\tTheta\tR\tB Allele Freq\tLog R Ratio',
+    'A01-E\t200006\t0.8273\t0.410\t2.254\t0.4592\t-0.0911']), /Final Report exported without its genotype columns/)
+  // C6. Files named from their own bytes, as the real files of plan entry 4an begin.
+  assert.match(kind(['IDAT\u0003\u0000\u0000\u0000']), /Illumina IDAT file/)
+  assert.match(kind([';\u0001\u0000\u0000\u0000\u0002\u0000\u0000K\ufffd\u0000\u0000\u0000!affymetrix-calvin-multi-intensity']),
+    /Affymetrix CEL file/)
+  // Constructed: no CYCHP file is on disk. The Command Console header of an analysis result.
+  assert.match(kind([';\u0001\u0000\u0000\u0000\u0001\u0000\u0000\u0001\u0000\u0000\u0000\u0000#affymetrix-multi-data-type-analysis']),
+    /"affymetrix-multi-data-type-analysis", an analysis result \(the format of CHP, CNCHP and CYCHP files\)/)
+  assert.match(kind(['A\u0000\u0000\u0000\u0001\u0000\u0000\u0000']), /Affymetrix CHP file/)
+  assert.match(kind(['@\u0000\u0000\u0000\u0004\u0000\u0000\u0000']), /Affymetrix CEL file/)
+  assert.match(kind(['ATF\t1.0', '32\t43', '"Type=GenePix Results 1.4"', '"Block"\t"Column"\t"Row"\t"Name"\t"ID"\t"X"\t"Y"\t"Dia."\t"F635 Median"',
+    '1\t1\t1\t"1011658093"\t"RP11-94P9"\t1700\t6550\t110\t4689']),
+    /GenePix Results file.*no allele channel/s)
+  assert.equal(readLines(['ATF\t1.0', '"Type=Other"', '"a"\t"b"']).reader.unreadable, null, 'an ATF file of another kind: as before')
+  console.log('rule C: SNPID, a sample-named genotype, dotted roles, a long comment block, channels not samples, files named by their bytes')
 }
 
 console.log('reader.check: ok')
