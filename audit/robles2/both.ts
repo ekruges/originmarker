@@ -165,6 +165,11 @@ const res = await scoreSample({
 const out: string[] = []
 out.push(JSON.stringify({
   kind: 'cell', tag, rows, zygosity: res.zygosity ?? null,
+  // The two claims scoreSample makes beside every dosage reading, so this harness shows whether
+  // the product's own wiring produced them rather than only whether the modules can.
+  uniparental: res.uniparental ?? null,
+  uniparentalOrigin: res.uniparentalOrigin ?? null,
+  arrayProfile: res.arrayProfile ?? null,
   segments: res.segments.length,
   wholeCalls: res.chroms.filter((c) => c.aneuploidy).length,
   referenced: ref !== null,

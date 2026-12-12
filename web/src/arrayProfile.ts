@@ -130,8 +130,11 @@ export function markerDensity(
   const at = (q: number): number => d[Math.min(d.length - 1, Math.max(0, Math.round(q * (d.length - 1))))]
   return measured({ low: at(0), median: at(0.5), high: at(1) },
     `over ${d.length} chromosomes of this array, ${at(0).toFixed(0)} to ${at(1).toFixed(0)} markers `
-    + `per megabase. A ${(at(1) / Math.max(at(0), 1e-9)).toFixed(0)}-fold range, which is why a `
-    + 'per-window sqrt(n) re-orders windows by density rather than by evidence.')
+    + `per megabase, a ${(at(1) / Math.max(at(0), 1e-9)).toFixed(1)}-fold range BETWEEN WHOLE `
+    + 'CHROMOSOMES. Local density within a chromosome runs far wider, 37 to 731 on this platform, '
+    + 'and it is that range rather than this one that makes a per-window sqrt(n) re-order windows '
+    + 'by density rather than by evidence. This field is the between-chromosome figure and is not '
+    + 'a substitute for the local one.')
 }
 
 /** Every field, each measured from this array or refused by name. */

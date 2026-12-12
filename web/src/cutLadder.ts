@@ -29,9 +29,21 @@
  *
  *  4. THE DISPERSION FACTOR IS MEASURED ON THE WITHHELD MARKERS, and AT THE SPAN IN USE. Measured
  *     over the whole arm including the event, zero-copy scores FALL from 9.82 to 7.21 as spans
- *     grow, which is backwards. The factor itself runs 27 to 68 over these spans and is never
- *     clipped: a clip at 20.0 understates the standard error by 2.3 to 3.4 times. See
- *     `dispersionFactor`.
+ *     grow, which is backwards. The factor is never clipped: a clip at 20.0 understates the
+ *     standard error by 2.3 to 3.4 times at the spans where the design measured it at 27 to 68.
+ *
+ *     THIS RUN MEASURED IT HIGHER THAN THAT, and the figure is recorded rather than reconciled.
+ *     Over 84 spans of one cell it runs 68.5 at 76 markers to 1675 at 23,455, a growth of 24-fold
+ *     over a 309-fold span. Window-mean sd falling as n^-0.40 predicts about 3-fold, so either the
+ *     dependence is stronger at the widest spans than the exponent fitted at middling ones, or the
+ *     widest bins straddle real structure. The estimate there rests on as few as four bins of the
+ *     span in use, which is the least it can rest on at all, so it is noisy and biased upward if
+ *     anything. THE DIRECTION IS THE SAFE ONE: a larger factor is a larger divisor, so it can only
+ *     withdraw a call and never manufacture one, and the measured recall at the arm and
+ *     whole-chromosome rungs is 92 to 98% with it in place. Resolving it needs a bin count the
+ *     widest spans of one cell cannot supply, so it stays open and named.
+ *
+ *     See `dispersionFactor`.
  *
  *  5. ONE STANDARDISER PER REGIME, because both are right in their own and the crossover was
  *     measured. The sliding null below about 2 Mb where the event covers under a quarter of the

@@ -2089,12 +2089,7 @@ export async function scoreSample(input: {
     // The reference set is the autosomal majority whether or not extra chromosomes were handed in,
     // which is what keeps a one-copy chrX out of the null and out of the centre.
     const cell = indexCell(forLadder, referenceChroms, input.probeReference !== undefined)
-    // The factor at the spans this cell actually supported, for the array's own profile. A span
-    // that left too little outside the candidate carries null and is refused there by name.
-    for (const [key, factor] of cell.disp) {
-      const markers = Number(key.split(':')[1])
-      if (Number.isFinite(markers)) ladderDispersion.push({ markers, factor })
-    }
+
     // The ruler's two-copy anchor is this cell's own majority level. A uniform ploidy change moves
     // it with everything else, so it cannot see one: recall on whole-genome one copy is 0 of 15 by
     // construction and no threshold affects it. `calibrate` says so where it matters.
@@ -2183,6 +2178,13 @@ export async function scoreSample(input: {
     result.sites = readings
     result.cutReading = readings[0].reading
     result.siteVerdict = readings[0].verdict
+    // The factor at the spans this cell actually supported, for the array's own profile. Read
+    // HERE and not at indexCell: the cache is filled lazily by readCut and is empty before it, so
+    // collecting it earlier reports every field unmeasurable on a cell that measured them all.
+    for (const [key, factor] of cell.disp) {
+      const markers = Number(key.split(':')[1])
+      if (Number.isFinite(markers)) ladderDispersion.push({ markers, factor })
+    }
   }
   // ---------------------------------------------------------------- is this material uniparental
   //

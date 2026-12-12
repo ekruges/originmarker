@@ -65,7 +65,11 @@ import {
   assert.ok(isMeasured(m))
   assert.ok(Math.abs(m.value.high - 731) < 1 && Math.abs(m.value.low - 37) < 1,
     'the range is the measured 37 to 731 markers per megabase')
-  assert.match(m.how, /re-orders windows by density rather than by evidence/)
+  assert.match(m.how, /range BETWEEN WHOLE CHROMOSOMES/,
+    'the field says which range it is, because the local range is far wider and decides a '
+    + 'different question')
+  assert.match(m.how, /37 to 731/,
+    'and it names the local range rather than letting this one stand in for it')
   assert.ok(!isMeasured(markerDensity(new Map([['1', 10]]), new Map([['1', 1e6]]))),
     'one chromosome is not a range and is refused')
   assert.ok(!isMeasured(markerDensity(new Map([['1', 10]]), new Map())),
