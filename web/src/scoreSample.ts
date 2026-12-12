@@ -135,8 +135,6 @@ export interface ParentIndex {
   measuredHeterozygosity: number
   /** No parental array was loaded: see `noParent`. */
   absent?: boolean
-  /** The markers of this file that are not autosomal, which the kinship of two parents leaves out. */
-  notAutosomal?: ReadonlySet<string>
 }
 
 /** Where a run writes its narrative. The browser paints it, the command line prints it. */
@@ -160,11 +158,10 @@ export interface ParentAccum {
   markers: number
   /** Chromosome Y, accumulated in the same pass. See parentSanity.ts for what it is for. */
   sex: SexTally
-  notAutosomal: Set<string>
 }
 
 export const emptyParent = (): ParentAccum => ({
-  gt: new Map(), called: 0, het: 0, markers: 0, sex: emptySex(), notAutosomal: new Set(),
+  gt: new Map(), called: 0, het: 0, markers: 0, sex: emptySex(),
 })
 
 /**
@@ -186,7 +183,7 @@ export function collectParentRow(r: ProbeRow, acc: ParentAccum): void {
       acc.called += 1
       if (r.genotype === 'AB') acc.het += 1
     }
-  } else acc.notAutosomal.add(r.probesetId)
+  }
 }
 
 /**
@@ -204,7 +201,6 @@ export const finishParent = (
   const measured = acc.called ? acc.het / acc.called : NaN
   return {
     gt: acc.gt,
-    notAutosomal: acc.notAutosomal,
     // The banner only substitutes when it carries a usable figure; an unreadable banner leaves
     // the measured zero in place, which withholds rather than guesses.
     heterozygosity: inferred && Number.isFinite(inferred.hRetained) && inferred.hRetained > 0

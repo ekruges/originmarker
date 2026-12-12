@@ -442,9 +442,6 @@ function loadParent(path: string, role: 'paternal' | 'maternal' = 'paternal') {
   }
 }
 
-/** The father's file read against the mother's: see relatedness.parentPair. */
-const { parentPair } = rel as never as typeof import('../web/src/relatedness.ts')
-
 /** A parent for a scoring run: a file refused in the role stops the run with its cause. */
 function parentFor(path: string, role: 'paternal' | 'maternal') {
   const p = loadParent(path, role)
@@ -468,13 +465,6 @@ async function scoreWithParent(
   site?: { chrom: string; posBp: number },
 ) {
   const mat = other ? other.pat : null
-  if (other) {
-    // The two parents read against each other, as the page reads them: see relatedness.parentPair.
-    const [f, m] = role === 'paternal' ? [parent, other] : [other, parent]
-    const pair = parentPair(f.pat as never, m.pat as never)
-    if (pair.refused) die(`${f.id} and ${m.id}: ${pair.refused}`)
-    process.stderr.write(`${pair.says}\n`)
-  }
   const acc = score.emptyCollected(parent.pat as never, mat as never, founderPanel() as never)
   const byChrom = new Map(); const bafSums = ingest.emptyBafSums(); let first = ''
   for (const r of readRows(samplePath)()) {
@@ -667,23 +657,14 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
   father() {
     const samples = args.positional
     const paths = (args.flags.get('candidates') ?? '').split(',').filter(Boolean)
-    if (!samples.length || !paths.length) die('usage: om father <sample>... --candidates <a,b,...> [--mother <file>] [--json]')
+    if (!samples.length || !paths.length) die('usage: om father <sample>... --candidates <a,b,...> [--json]')
     const freqB = (founderPanel() as { freqB?: Map<string, number> } | null)?.freqB
     if (!freqB) die('the parent check needs the founder panel\'s frequencies, and none is loaded')
     // A candidate the stage reads as not a parent's own DNA is refused, with its cause, and the
     // search runs over the rest: see parentRoleRefusal.
     const read = paths.map((p) => loadParent(p))
-    // With the mother's file, a candidate that reads as her first-degree relative is refused too:
-    // see relatedness.parentPair.
-    const motherPath = args.flags.get('mother')
-    const mother = motherPath ? parentFor(motherPath, 'maternal') : null
-    const pairs = read.map((c) => (mother && !c.refused ? parentPair(c.pat as never, mother.pat as never, true) : null))
-    const motherSaid = mother
-      ? read.map((c, i) => `${c.id}: ${pairs[i]?.says ?? 'not read against the mother, refused above'}`)
-      : ["Whether a candidate is the mother's first-degree relative was not checked: no mother's file was given (--mother)"]
-    const refused = read.map((c, i) => (c.refused || pairs[i]?.refused) && `${c.id} is ${c.refused || pairs[i]!.refused}`)
-      .filter((x): x is string => !!x)
-    const cands = read.filter((c, i) => !c.refused && !pairs[i]?.refused)
+    const refused = read.filter((c) => c.refused).map((c) => `${c.id} is ${c.refused}`)
+    const cands = read.filter((c) => !c.refused)
     if (!cands.length) die('no candidate father is left to search')
     const gts = cands.map((c) => c.pat.gt as Map<string, string>)
     const cells = samples.map((p) => {
@@ -697,7 +678,6 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
     const text = findParent.fatherSearchText(found, cands.map((c) => c.id))
     out({
       candidates: cands.map((c) => c.id), ...(refused.length ? { refused } : {}), outcome: found.outcome,
-      mother: motherSaid,
       named: found.named === null ? null : cands[found.named].id,
       ...text,
       samples: cells.map((c) => ({
@@ -714,7 +694,6 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
       }
       process.stdout.write(`\n${text.line}\n`)
       if (text.sex) process.stdout.write(`${text.sex}\n`)
-      for (const m of motherSaid) process.stdout.write(`${m}\n`)
       if (text.abstain) process.stdout.write(`${text.abstain}\n`)
       process.stdout.write(`Limit: ${text.limit}\n\n`)
       for (const c of cells) {

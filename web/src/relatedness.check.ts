@@ -8,7 +8,6 @@
 import assert from 'node:assert/strict'
 import {
   oppositeHom, windowedIbs0, relate, REL, OPPOSITE_HOM_MAX, IBD0_SPREAD_MIN, IBD0_FLOOR_MAX,
-  kingKinship, parentPair,
 } from './relatedness.ts'
 import type { AB } from './informativity.ts'
 
@@ -137,48 +136,5 @@ function trio(seed: number, n: number) {
     'under ten thousand shared homozygous markers there is nothing to say')
 }
 
-// --- 7. THE FATHER'S FILE READ AGAINST THE MOTHER'S (KING-robust, rule file section 5) ----------
-{
-  const r = rng(91)
-  const n = 30_000
-  const mother = new Map<string, AB>()
-  const father = new Map<string, AB>()
-  const child = new Map<string, AB>()
-  const gt = (x: string, y: string) => (x === y ? x + y : 'AB') as AB
-  for (let i = 0; i < n; i += 1) {
-    const p = 0.05 + 0.9 * r()
-    const allele = () => (r() < p ? 'B' : 'A')
-    const m = [allele(), allele()]
-    const f = [allele(), allele()]
-    mother.set(`k${i}`, gt(m[0], m[1]))
-    father.set(`k${i}`, gt(f[0], f[1]))
-    child.set(`k${i}`, gt(m[r() < 0.5 ? 0 : 1], f[r() < 0.5 ? 0 : 1]))
-  }
-  const pc = kingKinship(child, mother)
-  assert.ok(Math.abs(pc.kinship - 0.25) < 0.02, `a parent and child read 0.25, read ${pc.kinship}`)
-  assert.ok(Math.abs(kingKinship(father, mother).kinship) < 0.02, 'two unrelated people read 0')
-  assert.equal(kingKinship(mother, mother).kinship, 0.5, 'one file twice reads 1/2')
-  assert.equal(kingKinship(child, mother, new Set(['k0', 'k1'])).markers, n - 2, 'markers not autosomal are left out')
-  // Dropout lowers it, for a relative and for a stranger alike: it never raises it.
-  const drop = (g: Map<string, AB>) => new Map([...g].map(([k, v]) => [k, v === 'AB' && r() < 0.25 ? (r() < 0.5 ? 'AA' : 'BB') : v]))
-  assert.ok(kingKinship(drop(child), mother).kinship < pc.kinship - 0.05)
-  assert.ok(kingKinship(drop(father), mother).kinship < 0.02)
-
-  const kin = parentPair({ gt: child }, { gt: mother })
-  assert.match(kin.refused, /^refused: the father's file and the mother's file read as first-degree relatives of each other \(kinship 0\.2\d\d over 30,000 markers; the published line for first-degree relatives is 0\.177\)\. A father unrelated to the mother cannot read this way\. Either one file is not that parent's own DNA \(a sibling of the embryo/)
-  assert.match(parentPair({ gt: child }, { gt: mother }, true).refused,
-    /^refused as a candidate father: this file and the mother's file read as first-degree relatives/)
-  assert.match(parentPair({ gt: mother }, { gt: mother }).refused, /read as one person in two files, or identical twins \(kinship 0\.500/)
-  const two = parentPair({ gt: father }, { gt: mother })
-  assert.equal(two.refused, '', 'two unrelated parents are not refused')
-  assert.match(two.says, /read as not first-degree relatives: kinship -?0\.0\d\d over 30,000 markers, under the published line of 0\.177\. On a cell's file/)
-  assert.match(parentPair({ gt: child, inferred: {} }, { gt: mother }).says, /was not checked: the father's file is rebuilt from cells/)
-  assert.equal(parentPair({ gt: child, inferred: {} }, { gt: mother }).refused, '')
-  const few = parentPair({ gt: new Map([...child].slice(0, 5_000)) }, { gt: mother })
-  assert.equal(few.refused, '')
-  assert.match(few.says, /was not checked: they call 5,000 autosomal markers in common, under the 10,000 the check needs/)
-}
-
 console.log('relatedness.check.ts: a probe with no position is skipped rather than crashing the '
-  + 'sort, the statistic stays symmetric, the thresholds are the measured ones, and a father\'s file '
-  + 'that reads as the mother\'s first-degree relative is refused at the published line')
+  + 'sort, the statistic stays symmetric, and the thresholds are the measured ones')

@@ -16,7 +16,6 @@ import { ParentalBalancePanel } from './ParentalBalancePanel'
 import { OverviewPanel } from './OverviewPanel'
 import { armsFrom, overviewSampleOf, type Arms, type OverviewSample } from './overview'
 import type { BalanceSample, PairedSample } from './parentalBalance'
-import { parentPair } from './relatedness'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { StageCallout } from './StageCallout'
 import { ComparisonPanel } from './ComparisonPanel'
@@ -672,17 +671,6 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
       setOocyte(maternalIndex)
     }
 
-    // The two parents read against each other: a father's file that reads as the mother's
-    // first-degree relative stops the run, saying so. See relatedness.parentPair.
-    if (index && maternalIndex) {
-      const pair = parentPair(index, maternalIndex)
-      log(pair.refused ? 'WARN' : 'CALL', pair.says)
-      if (pair.refused) {
-        if (donorEntry) patch(donorEntry.id, { state: 'failed', error: pair.refused })
-        index = null
-        maternalIndex = null
-      }
-    }
     // Computed once, not per sample: it is a property of the two parents, not of the embryo.
     const agree = index && maternalIndex ? agreement(index.gt, maternalIndex.gt) : NaN
     if (agree > 0.99) {
