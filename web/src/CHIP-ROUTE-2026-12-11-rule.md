@@ -247,3 +247,124 @@ carries allele fractions is untouched.
 ## 5. Results
 
 Written after the measurements, below this line, without editing anything above it.
+
+Measured on om-dev, 11 December 2026. Before is `main` at `d6d5018`; after is this branch's code at
+`8385ce9`. Item 7 was measured on that tree with the R7 branch added to `stage.ts`, which is not
+committed (item 7, below). Runs went one at a time; peak memory is each process's own maximum
+resident set.
+
+**Not met**
+
+- **B4.1, on GSE93353 Batch 1 and Batch 2.** Both stream to the end with no crash (504,518 of
+  504,518 and 559,552 of 559,552 data rows, at 780 MB and 770 MB), but neither is refused for its
+  sample count (236 and 228). The reader knows no header in `Name, Chr, Position, <sample>,
+  B_Allele_Freq, Log_R_Ratio, <sample>, ...`, where each sample's calls sit under a column named by
+  the sample, so the file goes down the unreadable-header path: not the proven chip (its ids tallied
+  against the panel, 0 of 504,518 and 0 of 559,552) and "No genotype call column". Recognising that
+  layout and counting its samples is the reader's (`reader.ts`, the reader lane's file), not this
+  lane's. The page words it the same way: on a 5,000-row head of Batch 1 its reader finds no header
+  either, and both surfaces word the refusal through `platform.unreadableRefusal`.
+- **B7.3.** Each no-BAF copy of cell D loaded as the father of the clean cell: refused before and on
+  this branch's HEAD ("refused as the father: this file reads as haploid"); with R7, not refused
+  (exit 0, the run goes on with that copy as the father). The parent-role refusal refuses only
+  `haploid`, and R7 turns that reading into `unknown`. As registered, item 7 is not committed. What
+  it needs, in the parent lane's `scoreSample.parentRoleRefusal`: refuse R7's reading too, for
+  example `if (s.stage !== 'haploid' && s.caveat !== NO_ALLELE_FRACTION) return ''` with the caveat
+  exported from `stage.ts`, and words that do not call that file haploid.
+
+**Global**
+
+- **G1.** Set C: 135 of 135 identical apart from `chip`. Set D: 4 of 4. All 139 state the UK Biobank
+  Axiom profile, 0 constants not validated, 16.8%.
+- **G2.** Set S and the first ten arrays of set C: rows identical between the page's read path and
+  the command line (836,725 rows on S, 825,656 on each C array), and call rate, heterozygosity,
+  band, spread and every stage field identical; the command line with the row dump added gives the
+  same JSON as without it. `cli/crossSurface.check.ts` passes, with real arrays set to a set C
+  father and cell: 2 events, identical on both surfaces.
+- **G3.** `npx tsc --noEmit -p .` in `web/`, `scripts/checks.sh` and `scripts/release-check.sh` all
+  exit 0 on `8385ce9` with a clean tree.
+
+**Item 1, the flag route.** Held.
+
+- **B1.1.** Set A, 104 arrays: before, 104 `single-cell`; after, 104 `bulk`. Set B, 114 arrays:
+  before, 114 `single-cell`; after, 114 `bulk`. Heterozygosity after: set A 17.26% to 18.28%,
+  against the bulk rung 16.83% and the ceiling 26.64% the given 17.9% sets; set B 17.28% to 18.28%.
+- **B1.2.** Highest implied dropout a `bulk` reason states: 3.6% on set A, 3.4% on set B; none at or
+  over 5.95%.
+- **B1.3.** Without `--bulk-heterozygosity`: refused, the same words before and after.
+- **B1.4.** No array of A or B on an amplified rung or haploid after; G1 holds. Not withdrawn.
+
+**Item 2, the panel.** Held.
+
+- **B2.1.** Set A's first father with the PsychArray panel alone: before, `bulk`, dropout 0.008,
+  read as the UK Biobank Axiom; after, refused: "not from the UK Biobank Axiom chip ... The founder
+  panel holds 0 of its 492,625 autosomal markers (0.0%)". With the panel and the flag route: `bulk`,
+  dropout 0.026, ending "Chip profile: a chip this tool has measured nothing on; 160 of its
+  constants not validated on it; bulk heterozygosity 17.9%, given with the run."
+- **B2.2.** Every after run that read an array states its profile: 374 in JSON and 6 in text, none
+  missing; the 12 refused runs give their refusal. The 16 item 7 runs state it too.
+- **B2.3.** No array of set C refused; G1 holds. Not withdrawn.
+
+**Item 3, the mole.** Held. The cause is the biology, section 3: a dispermic androgenetic genome on
+unamplified tissue, about half its length one haplotype twice. The reading, the map and the
+orientation are right.
+
+- **B3.1.** Before, `single-cell`, dropout 0.566. After, `unknown`, no dropout: "heterozygosity
+  spreads 0.72 across the autosomes (0.50 or over is localised), while the array calls 97.7% of its
+  markers and its allele fraction spreads 0.033 at heterozygous calls, as bulk DNA does", and "no
+  material and no dropout are read from it". The run states the CytoSNP-12 v2.1 profile, 140
+  constants not validated, 31.0%.
+- **B3.2.** Set C unchanged (G1), so R3a held on none of it. On sets A and B every array reads
+  `bulk` after, so it held on none that read `bulk` before. Not withdrawn.
+
+**Item 4, streaming.** Held, apart from B4.1's sample-count clause on Batch 1 and 2 above.
+
+- **B4.1.** Set L, after:
+
+  | file | before | after | peak |
+  |---|---|---|---|
+  | GSE33522 Final Report, prefix past the string limit | crash, `ERR_STRING_TOO_LONG`, 2,406 MB | refused from the head, "6 samples" | 124 MB |
+  | GSE93353 Batch 1 | not run (Amendment 1) | streamed whole, refused as not the proven chip | 780 MB |
+  | GSE93353 Batch 2 | not run | streamed whole, refused as not the proven chip | 770 MB |
+  | GSE25925 raw data | not run | refused from the head, "324 samples" | 117 MB |
+  | GSE33522 raw XY | not run | refused from the head, "5 samples" | 116 MB |
+  | GSE33522 Final Report | not run | refused from the head, "6 samples" | 117 MB |
+
+  No crash on any. GSE25925's 324 is its true count (1,296 sample columns, four per sample). The two
+  GSE33522 counts are not: both files state 267 samples in their own `[Header]` and are in long
+  form, one row per sample and marker. Those are the reader's causes (the 3.26b false cause
+  Amendment 1 names), and the page gives the same words.
+- **B4.2.** Peak on the prefix after: 124 MB, under 2,800 MB. Highest on set L: 780 MB.
+- **B4.3.** Call rate and heterozygosity identical to four decimals on all 104 arrays of set A and
+  all 114 of set B; set M gives the same numbers through both maps.
+- **B4.4.** No file read before reads different rows or profile after. Not withdrawn.
+
+**Item 5, gzipped maps.** Held.
+
+- **B5.1.** Set M through the shipped gzipped CytoSNP-12 map and the same map unpacked:
+  byte-identical text and JSON. Before, the gzipped map: refused, "It has no markers on chromosomes
+  1 to 22".
+- **B5.2.** Set A's first father through the gzipped and the plain PsychArray map: byte-identical.
+  Before, the gzipped map: refused as not the proven chip.
+- **B5.3.** No difference. Not withdrawn.
+
+**Item 6, the shipped Axiom map.** Held.
+
+- **B6.1.** Set S with no `--marker-map`: before, refused, "It has no markers on chromosomes 1 to
+  22"; after, `bulk`, dropout 0.021, the UK Biobank Axiom profile. G2 holds on it: 836,725 rows,
+  identical on both surfaces.
+- **B6.2.** The whole GSE186441 matrix: refused from its head, "the file holds 185 samples", at 122
+  MB; before, the same words at 2,018 MB.
+- **B6.3.** G1 holds and set S agrees between the surfaces. Not withdrawn.
+
+**Item 7, a ploidy read from a channel the file does not carry.** Not committed: B7.3 failed.
+
+- **B7.1.** Cell D's two copies (BAF column removed, BAF cells emptied), alone and with both
+  parents: before, `haploid` on all four; with R7, `unknown` on all four, caveat "this file carries
+  no B allele fraction, which the haploid reading needs". Met.
+- **B7.2.** Clean C and D, alone and with both parents: every stage field identical with R7. C's
+  copies, which read `failed` alone and `blastomere` with both parents, identical too. G1 with R7:
+  set C 135 of 135 and set D 4 of 4 identical to this branch's HEAD. Met.
+- **B7.3.** Failed; see the top of this section.
+- **B7.4.** Not reached: item 7 is held by B7.3, not withdrawn. It lands once the parent-role
+  refusal covers R7's reading, with B7.3 run again.
