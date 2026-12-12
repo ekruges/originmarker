@@ -845,3 +845,78 @@ K5 and K6 are out of scope for this item and stay open.
   the three is, the change is withdrawn.
 - A failure of bar 6 is fixed if it lies in the change's own code, checks or text. If it lies
   anywhere else, the change is withdrawn.
+
+### Section 5, graded after the fact
+
+Written after the measurement; nothing of section 5 above is edited. The change is `33ed0c5`, with
+`7233589` moving two import lines away from lines other branches change. Runs on the tesla pool
+from a copy of `7233589`. GSE93353 ran on om-dev, in a scratch copy of the `chip-route` branch with
+this branch applied.
+
+**The wrong files, against the line of 0.177:**
+
+| kill | pair | kinship | markers | refused |
+|---|---|---|---|---|
+| K3 | 4472412 (trophectoderm biopsy) against mother D, 4472408 | -0.044 | 638,108 | no |
+| K4 | 4552389 (blastomere) against mother A, 4472407 | -0.341 | 601,331 | no |
+| K8 | the same pair, in `flip10-` and `allhet-plus-sibcell` with `--mother` | -0.341 | 601,331 | no; named in both |
+
+**Reported, not bars:**
+
+- The pairs read for the report:
+  - `F1-sibF` with mother A: -0.305;
+  - `F1-sameF` with mother A: -0.691;
+  - `F1-sibM-D`, the father against a trophectoderm biopsy of his own child in the mother's slot:
+    0.150;
+  - `F2-Mflip10`: -0.357;
+  - `F3-Mmixcell30`: -0.180;
+  - `F1-donorD-M`: -0.283;
+  - `F1-swap`: -0.211;
+  - the cumulus arrays against the father: -0.196 and -0.547.
+- The only S2 rows refused are the three that load one person twice: `F4-sameF-both` and
+  `F4-sameM-both` at 0.500, and `F4-F-and-rep2asM` at 0.428. Each is refused with the
+  one-person sentence. In `om father` with `--mother`, the mother's own file, where it is a
+  candidate, is refused the same way.
+- **The bend on real cells.** The 31 cells of the open list against their own parents:
+  - against the mother: 26 blastomeres read -1.937 to 0.054 (median -0.266), 4 trophectoderm
+    biopsies -0.044 to 0.158, and 1 zygote -0.514;
+  - against the father: blastomeres -1.507 to 0.134, trophectoderm biopsies -0.129 to 0.168, and
+    the zygote -0.396.
+  
+  None of the 62 true parent-child pairs reaches 0.177.
+
+Bars:
+
+1. Holds. No true pair is refused:
+   - the 32 GSE148488 couples read -0.328 to -0.098;
+   - none of S2's four `clean-two` rows or the 31 open rows that load two parents is refused;
+   - no true father is refused in the 12 `om father` runs given `--mother`;
+   - GSE93353 set A's 52 couples read -0.017 to 0.014, and none is refused. Set B was not reached:
+     no route to its files from these hosts was found.
+2. Fails. K3 reads -0.044 and K4 -0.341. Neither is refused.
+3. Fails. 4552389 is not refused, and it is named in both K8 runs.
+4. Fails. Of the 99 clean records, 64 are identical to the base. The other 35 are every clean record
+   that loads two parents: the 31 open rows and S2's four `clean-two` rows. They differ in three
+   fields and nowhere else. The list of bars applied gains `KING_FIRST_DEGREE` at 0.1768, and the
+   methods line counts 149 bars instead of 148. No call, figure or verdict moved, but the bar says
+   every field.
+5. Holds. All 14 `om father` runs of section 2 give the same outcome and name the same file. Given
+   `--mother`, every run that named a true father still names him: 4472397 in `third-person` and
+   the three B runs, and `F-blank70`.
+6. Not graded on the change: bars 2, 3 and 4 had already fixed the withdrawal. On `7233589`, tsc
+   exited 0 and the relatedness, bars, scoreSample and findParent checks passed. On the branch after
+   the withdrawal, with this text staged: tsc exit 0, `checks.sh` exit 0 (103 ok), `release-check.sh` exit 0.
+
+The change is withdrawn, by the rule above, twice over: bar 4 failed, and none of K3, K4 and K8 is
+refused. Reverted in `915d307`; the diff is kept outside the repo. K3, K4 and K8 stay open.
+
+What the numbers say, after the fact, setting nothing:
+
+- On these arrays, KING-robust reads every amplified cell far under the line, against its own
+  parents too. None of the 62 true pairs of a cell and its parent reaches it.
+- The drop-in that section 5's table shows (20% drop-in brings a true child to 0.07) is in every
+  cell file here.
+- K3, K4 and K8 are all cells, so reading the two parents' files against each other with this
+  estimator cannot reach them.
+- On bulk files it does what it was built for: one person twice reads 0.43 to 0.50, and every
+  couple reads near or under 0.
