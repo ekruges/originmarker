@@ -31,7 +31,7 @@
  */
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, openSync, readSync, closeSync } from 'node:fs'
 import { join, basename, dirname } from 'node:path'
-import { gunzipSync } from 'node:zlib'
+import { constants as zlibConst, createGunzip, gunzipSync } from 'node:zlib'
 
 const W = new URL('../web/src/', import.meta.url).pathname
 const ingest = await import(`${W}ingest.ts`)
@@ -57,6 +57,10 @@ const rel = await import(`${W}relatedness.ts`)
 const parentSanity = await import(`${W}parentSanity.ts`)
 const findParent = await import(`${W}findParent.ts`) as typeof import('../web/src/findParent.ts')
 const platform = await import(`${W}platform.ts`) as typeof import('../web/src/platform.ts')
+// The page's own file reading: the head it reads, the formats it places through a marker map, and the
+// words it refuses with, so the two surfaces read and refuse a file alike.
+const dropped = await import(`${W}dropped.ts`) as typeof import('../web/src/dropped.ts')
+const fileLines = await import(`${W}fileLines.ts`) as typeof import('../web/src/fileLines.ts')
 const { oppositeHom, windowedIbs0, secondParent, relate, REL,
   IBD0_SPREAD_MIN, IBD0_FLOOR_MAX } = rel as never as typeof import('../web/src/relatedness.ts')
 
@@ -106,11 +110,23 @@ function die(msg: string): never {
   process.exit(2)
 }
 
+/**
+ * The chip profile a run that read an array read it with: its name, how many of its constants are
+ * not validated on it, and its bulk heterozygosity (CHIP-ROUTE-2026-12-11-rule.md R2). A run used to
+ * be able to read a file with another chip's profile and say nothing of which.
+ */
+const chipStated = () => (chipOf.length ? {
+  name: platform.CHIP.NAME,
+  notValidated: platform.CHIP.NOT_VALIDATED.length,
+  bulkHeterozygosity: platform.CHIP.BULK_HETEROZYGOSITY,
+} : null)
+
 function out(obj: unknown, text: () => void): void {
+  const chip = chipStated()
   if (JSON_OUT) {
-    process.stdout.write(`${JSON.stringify(
-      overrides.length ? { ...(obj as object), tuning: overrides } : obj, null, 1,
-    )}\n`)
+    process.stdout.write(`${JSON.stringify({
+      ...(obj as object), ...(chip ? { chip } : {}), ...(overrides.length ? { tuning: overrides } : {}),
+    }, null, 1)}\n`)
   } else {
     text()
     if (overrides.length) {
@@ -118,6 +134,12 @@ function out(obj: unknown, text: () => void): void {
         + `${overrides.map((o) => `${o.name} ${o.from} -> ${o.to}`).join(', ')}. `
         + 'Numbers produced under a changed constant are not comparable with numbers produced '
         + 'under the defaults, and the validation figures in the audit do not apply to them.\n')
+    }
+    if (chip) {
+      process.stdout.write(`\nChip profile: ${chip.name}; ${chip.notValidated
+        ? `${chip.notValidated} of its constants not validated on it` : 'every constant measured on it'}; `
+        + `bulk heterozygosity ${pct(chip.bulkHeterozygosity)}`
+        + `${platform.validated('BULK_HETEROZYGOSITY') ? '' : ', given with the run'}.\n`)
     }
   }
 }
@@ -239,21 +261,150 @@ function readRows(path: string) {
   return function* () { yield* all }
 }
 
-/** Every row of one array through the reader layer (web/src/reader.ts), refused unless it is one
- *  sample from the proven chip. */
-function readArray(path: string) {
+/**
+ * A gzip stream inflated synchronously, a chunk at a time; `end` says whether the stream was whole.
+ *
+ * ponytail: Node has no public synchronous streaming inflate, and `_processChunk` closes its handle
+ * after one chunk. This drives the native handle as zlib.js's own processChunkSync does
+ * (`_handle.writeSync`, `_writeState`), without the close. Ceiling: Node internals, which
+ * cli/om.check.ts reads a gzipped array through on every run; the upgrade is an async reader.
+ */
+function inflater() {
+  const z = createGunzip() as unknown as {
+    _handle: { writeSync(flush: number, i: Uint8Array, io: number, il: number, o: Buffer, oo: number, ol: number): void } | null
+    _writeState: Uint32Array
+    on(e: 'error', f: () => void): void
+  }
+  z.on('error', () => {})
+  const out = Buffer.allocUnsafe(1 << 16)
+  const run = (chunk: Uint8Array, flush: number): Buffer[] => {
+    const parts: Buffer[] = []
+    let inOff = 0, inLen = chunk.byteLength
+    for (;;) {
+      // A damaged stream destroys the engine, which takes the handle with it.
+      if (!z._handle) throw new Error('damaged')
+      z._handle.writeSync(flush, chunk, inOff, inLen, out, 0, out.length)
+      if (!z._handle) throw new Error('damaged')
+      const [outLeft, inLeft] = z._writeState
+      if (outLeft < out.length) parts.push(Buffer.from(out.subarray(0, out.length - outLeft)))
+      inOff += inLen - inLeft; inLen = inLeft
+      if (outLeft > 0) return parts
+    }
+  }
+  return {
+    push: (chunk: Uint8Array) => run(chunk, zlibConst.Z_NO_FLUSH),
+    /** What the stream still holds; throws where it ends before its gzip trailer. */
+    end: () => run(new Uint8Array(0), zlibConst.Z_FINISH),
+  }
+}
+
+/**
+ * A file read the way the page reads one (fileLines.eachLine, dropped.headRead): its head, the first
+ * dropped.HEAD_BYTES of it inflated where its BYTES are gzip, then every line in one pass, inflated
+ * as it streams and never held whole (CHIP-ROUTE-2026-12-11-rule.md R4). One pass, so a pipe reads.
+ * Holding the file as one string crashed on a table over 536,870,888 characters unpacked.
+ */
+function streamFile(path: string) {
+  const fd = openSync(path, 'r')
+  const head0 = Buffer.alloc(dropped.HEAD_BYTES)
+  let got = 0
+  for (let n = -1; n !== 0 && got < head0.length;) got += (n = readSync(fd, head0, got, head0.length - got, null))
+  const raw0 = head0.subarray(0, got)
+  const gz = fileLines.isGzip(raw0)
+  const head = gz ? gunzipSync(raw0, { finishFlush: zlibConst.Z_SYNC_FLUSH }) : raw0
+  return {
+    head: new Uint8Array(head),
+    /** The head's lines, without the half line a head cut out of a longer file ends on. */
+    headLines() {
+      const l = new TextDecoder().decode(head).split('\n')
+      return got === dropped.HEAD_BYTES ? l.slice(0, -1) : l
+    },
+    * lines(): Generator<string> {
+      const z = gz ? inflater() : null
+      const inflate = (f: () => Buffer[]): Buffer[] => {
+        try { return f() } catch {
+          return die(`${path}: Not scored: its gzip stream is damaged or cut short, so the file cannot be read whole.`)
+        }
+      }
+      const dec = new TextDecoder()
+      const buf = Buffer.alloc(1 << 20)
+      let carry = ''
+      try {
+        for (let chunk: Buffer | null = raw0; chunk;) {
+          for (const b of z ? inflate(() => z.push(chunk!)) : [chunk]) {
+            carry += dec.decode(b, { stream: true })
+            let i = carry.indexOf('\n')
+            while (i >= 0) { yield carry.slice(0, i); carry = carry.slice(i + 1); i = carry.indexOf('\n') }
+          }
+          const n = readSync(fd, buf, 0, buf.length, null)
+          chunk = n ? buf.subarray(0, n) : null
+        }
+      } finally { closeSync(fd) }
+      if (z) for (const b of inflate(z.end)) carry += dec.decode(b, { stream: true })
+      carry += dec.decode()
+      // The lines the last chunk ended on are still in the carry after the trailer.
+      const rest = carry.split('\n')
+      for (let i = 0; i < rest.length; i += 1) if (i < rest.length - 1 || rest[i]) yield rest[i]
+    },
+  }
+}
+
+/** A file's text, inflated where its bytes are gzip (fileLines.isGzip), whatever its name (R5). */
+function textOf(path: string): string {
   const raw = readFileSync(path)
-  const bytes = path.endsWith('.gz') ? gunzipSync(raw) : raw
+  return (fileLines.isGzip(raw) ? gunzipSync(raw) : raw).toString('utf8')
+}
+
+/** The run chip's shipped marker map, read off disk from the file the page fetches; null if none. */
+const shippedMaps = new Map<string, platform.MarkerMap | null>()
+function shippedMap(): platform.MarkerMap | null {
+  const rel = platform.CHIP.MARKER_MAP_PATH
+  if (!rel) return null
+  if (!shippedMaps.has(rel)) {
+    const path = join(dirname(W.replace(/\/$/, '')), 'public', rel)
+    shippedMaps.set(rel, existsSync(path) ? platform.parseMarkerMap(textOf(path)) : null)
+  }
+  return shippedMaps.get(rel)!
+}
+
+/**
+ * Every row of one array through the reader layer (web/src/reader.ts), refused unless it is one
+ * sample from the proven chip.
+ *
+ * AS THE PAGE READS IT (dropped.asSamples). A format carrying no position whose head names more than
+ * one sample is refused from the head; with no `--marker-map`, such a format is placed through the
+ * run chip's shipped map, the one the page fetches (R6). Every other file streams to its end and is
+ * refused after, as the page refuses it.
+ */
+function readArray(path: string) {
+  const file = streamFile(path)
   // A format that is more than one file is read as a set, from the files beside the one named.
-  if (reader.filesetPart(new Uint8Array(bytes))) return readFileset(path)
-  const lines = bytes.toString('utf8').split('\n')
-  const { reader: rd, rows } = reader.readLines(lines, otherChip()?.markers)
-  if (!rd.format) die(`${path}: ${platform.unreadableLines(lines, shippedKnown())}`)
+  if (reader.filesetPart(file.head)) return readFileset(path)
+  const head = reader.lineReader()
+  for (const l of file.headLines()) head.push(l)
+  const positionless = head.format !== null && dropped.POSITIONLESS.has(head.format)
+  const headMany = positionless ? reader.manySamples(head) : null
+  if (headMany) die(`${path}: ${headMany}`)
+  const given = otherChip()?.markers
+  const markers = given ?? (positionless ? shippedMap() : undefined)
+  if (positionless && !markers) die(dropped.noMapText(path, head.format!))
+  const rd = reader.lineReader(markers ?? undefined)
+  const rows: ReturnType<typeof reader.readLines>['rows'] = []
+  const unreadable = platform.unreadableTally(shippedKnown())
+  for (const l of file.lines()) {
+    if (!rd.format) unreadable.push(l)
+    const r = rd.push(l)
+    if (r) rows.push(r)
+  }
+  if (!rd.format) die(`${path}: ${unreadable.text()}`)
   if (rd.refusal) die(`${path}: ${rd.refusal}`)
   const many = reader.manySamples(rd)
   if (many) die(`${path}: ${many}`)
   // What the reader did to the file (rule I1), said as it is read; nothing for a clean file.
   for (const s of rd.said) process.stderr.write(`om: ${path}: ${s}\n`)
+  if (positionless && !given && !rows.length) {
+    die(dropped.nonePlacedText(path, rd.format, Object.values(rd.dropped as Record<string, number>).reduce((a, b) => a + b, 0)))
+  }
   provenChip(path, rows, rd.missing)
   return rows
 }
@@ -289,9 +440,7 @@ const idOf = (path: string) => basename(path).replace(/_\d+\.CEL\.probes$/, '')
 /** The head of a file, which is where a reconstructed reference states what it is. Matches the
  *  browser's `MARK_BYTES` window, after decompression so a gzipped reference reads the same. */
 function headOf(path: string): string {
-  const raw = readFileSync(path)
-  return (path.endsWith('.gz') ? gunzipSync(raw) : raw)
-    .toString('utf8', 0, inferredArray.MARK_BYTES)
+  return Buffer.from(streamFile(path).head).toString('utf8', 0, inferredArray.MARK_BYTES)
 }
 
 /**
@@ -308,6 +457,14 @@ function founderPanel(): Map<string, 'AA' | 'BB'> | null {
   const raw = readFileSync(path)
   return (panelCache = answerKeys.panelThrough(answerKeys.parsePanel((path.endsWith('.gz') ? gunzipSync(raw) : raw).toString('utf8')),
     platform.CHIP.PANEL_ID_MAP))
+}
+
+/** `--bulk-heterozygosity` as given: a share, or the run is refused. */
+function bulkGiven(): number {
+  const raw = args.flags.get('bulk-heterozygosity') ?? ''
+  const v = Number(raw)
+  if (!(v > 0 && v < 1)) die(`--bulk-heterozygosity needs a share between 0 and 1, got ${raw}`)
+  return v
 }
 
 /**
@@ -367,29 +524,32 @@ function otherChip(): platform.OtherChip | null {
       + 'adults, the share of their called genotypes that are heterozygous), or --chip cytosnp12 '
       + 'if the file is an Illumina CytoSNP-12 v2.1.')
   }
+  const idMap = i ? answerKeys.parseIdMap(textOf(i)) : null
   return (otherCache = {
-    markers: platform.parseMarkerMap(readFileSync(m, 'utf8')),
-    profile: (args.flags.get('chip') === 'cytosnp12' ? platform.cytoSnp12 : platform.foreignChip)(
-      i ? answerKeys.parseIdMap(readFileSync(i, 'utf8')) : null),
+    markers: platform.parseMarkerMap(textOf(m)),
+    // The figure given is the run's own bulk heterozygosity, read by every module (R1); a chip that
+    // has its own measured figure keeps it, and the flag then moves it as a tuning, said as one.
+    profile: args.flags.get('chip') === 'cytosnp12' ? platform.cytoSnp12(idMap)
+      : platform.foreignChip(idMap, bulkGiven()),
   })
 }
 const chipOf: { role: string; chip: string }[] = []
 const buildOf: { role: string; build: string }[] = []
 
 /**
- * The marker ids the proven chip is recognised by: those of the frequency panel `--panel` names,
- * which is built from the arrays of the chip it serves, or else the shipped founder panel.
- * `--no-panel` does not turn the check off; it only chooses what a score is read against. See
+ * The marker ids the proven chip is recognised by: the shipped founder panel's, always
+ * (CHIP-ROUTE-2026-12-11-rule.md R2). `--panel` names the frequency table a score is read against
+ * and nothing else. Taken from `--panel`, a panel built from another chip's arrays made that chip's
+ * files the proven chip, read with its profile and nothing said: an Illumina PsychArray-24 father
+ * read as the UK Biobank Axiom. `--no-panel` does not turn the check off either. See
  * web/src/platform.ts.
  */
 let knownCache: Map<string, number> | null | undefined
 function shippedKnown(): Map<string, number> | null {
   if (knownCache !== undefined) return knownCache
-  const path = args.flags.get('panel') ?? join(dirname(W.replace(/\/$/, '')), 'public', answerKeys.FOUNDER_PANEL_PATH)
+  const path = join(dirname(W.replace(/\/$/, '')), 'public', platform.AXIOM.FOUNDER_PANEL_PATH)
   if (!existsSync(path)) return (knownCache = null)
-  const raw = readFileSync(path)
-  return (knownCache = (answerKeys.parsePanel((path.endsWith('.gz') ? gunzipSync(raw) : raw).toString('utf8')) as
-    { freqB?: Map<string, number> }).freqB ?? null)
+  return (knownCache = (answerKeys.parsePanel(textOf(path)) as { freqB?: Map<string, number> }).freqB ?? null)
 }
 
 /** Every array read here is refused, with the page's words, unless it is from the proven chip. */
@@ -591,6 +751,8 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
       // one-axis ladder while every other path used both, which is the kind of divergence a
       // literal built field by field invites.
       hetBafSd: args.bools.has('no-baf-sd') ? undefined : a.profile.hetBafSd,
+      // Where heterozygosity is missing: localised says the genome, not dropout (stage.ts R3a).
+      byChrom: a.profile.byChrom,
     } as never, stageOpts())
     out({ id: a.id, callRate: a.profile.callRate, hetRate: a.profile.hetRate,
       hetBand: a.profile.hetBand, hetBafSd: a.profile.hetBafSd, ...s }, () => {
@@ -1251,7 +1413,9 @@ Common flags
                         are measured and whose own founder panel ships
   --bulk-heterozygosity S   for any other chip: the share of a bulk diploid's called genotypes
                         that are heterozygous ON THAT CHIP. One of these two is required,
-                        because every reading of how many genomes an array holds needs it
+                        because every reading of how many genomes an array holds needs it.
+                        The one-genome ceiling and the bulk rung follow the figure; an
+                        array under bulk on such a chip is given no material
   --id-map F            read the proven chip's panel re-keyed to that chip, instead of a
                         panel of the chip's own
 

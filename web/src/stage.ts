@@ -58,7 +58,7 @@
  * genomes no matter how few heterozygous calls survived, and that is the one path by which a
  * heavily dropped-out diploid was still being called haploid after the quality gate.
  */
-import { CHIP, NOT_VALIDATED_TEXT, onChip, validated } from './platform.ts'
+import { AXIOM, CHIP, NOT_VALIDATED_TEXT, onChip, validated } from './platform.ts'
 import type { SampleProfile } from './ingest.ts'
 import { NO_INFORMATION_MIN } from './informationRatio.ts'
 import { BULK_HETEROZYGOSITY, DROP_IN } from './oneParentOrigin.ts'
@@ -407,6 +407,8 @@ export function inferStage(
      * reconstructed (oneParentState.ts). Supplies the ploidy genotypes cannot: see allelePloidy.
      */
     copyStates?: readonly CopyState[],
+    /** Per-chromosome tallies, from which `hetSpread` says whether a shortfall is localised. */
+    byChrom?: Parameters<typeof hetSpread>[0],
   },
   /**
    * The boundaries, so a caller that knows what it is doing can move them.
@@ -516,6 +518,41 @@ export function inferStage(
     dropInCorrected = d
     h = corrected * (1 - DROP_IN) + DROP_IN
   }
+  const sd = profile.hetBafSd
+  const amplified = sd !== undefined && Number.isFinite(sd) && sd > (opts.bulkMaxBafSd ?? BULK_MAX_BAF_SD)
+  const bulkRung = BOUNDS.find((b) => b.stage === 'bulk')!.minHet
+  const implied = Math.min(0.6, Math.max(0.005, 1 - h / bulkHet))
+  const pc = (x: number) => `${(x * 100).toFixed(1)}%`
+  // A BULK HETEROZYGOSITY GIVEN FOR A CHIP THAT HAS MEASURED NONE names bulk or nothing
+  // (CHIP-ROUTE-2026-12-11-rule.md R1). The run's profile carries the figure, with the ceiling and the
+  // bulk rung at the proven chip's own ratio to it (platform.foreignChip). No array of such a chip has
+  // measured a rung under bulk or a haploid line, and read against CytoSNP-12's a healthy adult's
+  // blood on an Illumina PsychArray-24, 1.9% short of its chip's figure, staged single-cell.
+  if (opts.bulkHeterozygosity !== undefined && !validated('BULK_HETEROZYGOSITY')) {
+    const ratio = `the proven chip's ratio, ${AXIOM.MAX_DIPLOID_HET} to ${AXIOM.BULK_HETEROZYGOSITY}`
+    if (h > maxDiploid) {
+      return {
+        stage: 'failed', ploidy: 'not one genome', dropout: NaN, basis: 'none',
+        templates: 'not applicable', markerFloor: 200, refusedBy: 'heterozygosity-ceiling',
+        caveat: 'the ceiling is the bulk heterozygosity given for this chip at the proven chip\'s ratio, not measured on this chip',
+        why: `${pc(h)} heterozygous exceeds the ${pc(maxDiploid)} one genome reaches against the `
+          + `${pc(bulkHet)} given for bulk DNA on this chip (${ratio}). No genome reads this way, so this is not a stage`,
+      }
+    }
+    if (h < bulkRung || amplified) {
+      return {
+        stage: 'unknown', ploidy: 'unknown', dropout: NaN, basis: 'none', templates: 'unknown', markerFloor: 200,
+        caveat: 'on a chip with no rung measured under bulk, only bulk is read',
+        why: (h < bulkRung
+          ? `${pc(h)} heterozygous against the ${pc(bulkHet)} given for bulk DNA on this chip implies `
+            + `${pc(implied)} dropout, under the ${pc(bulkRung)} bulk DNA reaches`
+          : `${pc(h)} heterozygous reaches the ${pc(bulkRung)} of bulk DNA on this chip, but the allele `
+            + `fraction at heterozygous calls spreads ${(sd as number).toFixed(4)}, over the `
+            + `${opts.bulkMaxBafSd ?? BULK_MAX_BAF_SD} that separates unamplified DNA from amplified material`)
+          + '. The rungs that name amplified material are measured on no array of this chip, so no material is named',
+      }
+    }
+  }
   if (h > maxDiploid) {
     return {
       stage: 'failed', ploidy: 'not one genome', dropout: NaN, basis: 'none',
@@ -526,6 +563,27 @@ export function inferStage(
         + `${(maxDiploid * 100).toFixed(0)}% ceiling a single diploid can reach on this `
         + 'platform, which is its 16.8% rate plus drop-in at the highest rate measured here. No '
         + 'genome reads this way, so this is not a stage',
+    }
+  }
+  // A SHORTFALL THE GENOME MAKES, NOT THE REACTION (CHIP-ROUTE-2026-12-11-rule.md R3a). Dropout falls
+  // at random and lowers every chromosome alike. An array that calls and scatters as bulk DNA does,
+  // with its heterozygosity on some chromosomes and gone from others, carries long stretches of one
+  // haplotype twice or one copy. Read as dropout, a dispermic mole's bulk tissue (GSE117672: half its
+  // 5 Mb windows homozygous, the rest at the chip's bulk rate) staged single-cell at 56.6%.
+  const spread = (h < bulkRung || amplified) && bulkLike(profile) && profile.byChrom
+    ? hetSpread(profile.byChrom) : NaN
+  if (spread >= HET_SPREAD_LOCALISED) {
+    return {
+      stage: 'unknown', ploidy: 'unknown', dropout: NaN, basis: 'none', templates: 'unknown', markerFloor: 200,
+      caveat: 'heterozygosity the genome lowers says nothing of the reaction, so it names no material',
+      why: `${pc(h)} heterozygous against ${pc(bulkHet)} for bulk DNA on this chip would be ${pc(implied)} `
+        + `dropout, but dropout falls at random and this shortfall does not: heterozygosity spreads `
+        + `${spread.toFixed(2)} across the autosomes (${HET_SPREAD_LOCALISED.toFixed(2)} or over is `
+        + `localised), while the array calls ${pc(profile.callRate)} of its markers and its allele fraction `
+        + `spreads ${(sd as number).toFixed(3)} at heterozygous calls, as bulk DNA does. Stretches carrying `
+        + 'one haplotype twice or one copy read this way: consanguinity, uniparental disomy, an androgenetic '
+        + 'or parthenogenetic genome, lost chromosomes. Its heterozygosity does not measure dropout, so no '
+        + 'material and no dropout are read from it',
     }
   }
 
@@ -586,8 +644,6 @@ export function inferStage(
   // BULK NEEDS THE SECOND AXIS. Heterozygosity alone put 176 amplified arrays on this rung and gave
   // them the tightest drift constant in the module. Where a BAF spread is available and says the
   // sample was amplified, it is demoted to the rungs below and its heterozygosity picks which.
-  const sd = profile.hetBafSd
-  const amplified = sd !== undefined && Number.isFinite(sd) && sd > (opts.bulkMaxBafSd ?? BULK_MAX_BAF_SD)
   let demotedFrom: string | null = null
   if (amplified && hit.stage === 'bulk') {
     demotedFrom = 'bulk'
@@ -640,7 +696,6 @@ export function inferStage(
           + 'a heavily dropped-out diploid rather than one genome',
     }
   }
-  const implied = Math.min(0.6, Math.max(0.005, 1 - h / bulkHet))
   // The dropout used is the larger of the shortfall and this stage's floor, and its basis is whichever
   // of the two it is, so the label beside the figure names what produced it.
   const floor = hit.dropout * CHIP.DROPOUT_SHRINK
@@ -751,6 +806,10 @@ export interface StageFacts {
   doubt?: string
 }
 
+/** Calls and scatters as 18 of 21 bulk DNA arrays measured do: see stageDoubt, which says so. */
+const bulkLike = (p: { callRate?: number; hetBafSd?: number }): boolean => p.callRate !== undefined
+  && p.hetBafSd !== undefined && p.callRate >= 0.94 && Number.isFinite(p.hetBafSd) && p.hetBafSd <= 0.115
+
 /**
  * Where the stage word may not name the material, in one plain sentence; undefined elsewhere.
  * Measured on the 342 calibration arrays of the staging item (SEX-ROWS-AND-STAGING-plan-item.md,
@@ -776,8 +835,8 @@ export function stageDoubt(call: StageCall, profile: { callRate?: number; hetBaf
       + 'heterozygosity matches, not a count of genomes.'
   }
   const cr = profile.callRate; const sd = profile.hetBafSd
-  if (call.stage !== 'bulk' && cr !== undefined && sd !== undefined && cr >= 0.94 && Number.isFinite(sd) && sd <= 0.115) {
-    return `This array calls ${(cr * 100).toFixed(1)}% of its markers and its allele fraction spreads ${sd.toFixed(3)} `
+  if (call.stage !== 'bulk' && bulkLike(profile)) {
+    return `This array calls ${(cr! * 100).toFixed(1)}% of its markers and its allele fraction spreads ${sd!.toFixed(3)} `
       + 'at heterozygous calls, as 18 of 21 bulk DNA arrays measured do; its heterozygosity places it at '
       + `${word}, so it may be bulk DNA, and no measurement the tool takes settles which.`
   }

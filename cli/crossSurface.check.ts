@@ -456,9 +456,11 @@ const cliComparable = (a: ReturnType<typeof cliAnswer>) => ({
   const r = rng(20261116)
   // Markers per chromosome, the same count and for the same reason as PER_CHROM: a file holding
   // under half of every chromosome the chip carries is not enough file to read (notEnoughFile).
+  // Ids the shipped founder panel holds, which is what the chip is recognised by; `--panel` below
+  // names only the frequencies the parent check reads (CHIP-ROUTE-2026-12-11-rule.md R2).
   const N = PER_CHROM
   const ids: [string, string, number][] = CHROMS.flatMap((c) => Array.from({ length: N }, (_, i) =>
-    [c, `AX-f${c}-${i}`, 100_000 + i * 40_000] as [string, string, number]))
+    [c, idOf(c, i), 100_000 + i * 40_000] as [string, string, number]))
   // Rare alleles across the parent check's range of founder frequencies, on either allele.
   const q = ids.map((_, i) => { const f = 0.06 + 0.12 * r(); return i % 2 ? f : 1 - f })
   const allele = (i: number) => (r() < q[i] ? 1 : 0)

@@ -183,3 +183,42 @@ console.log('om.check.ts: all assertions passed, including no-options equalling 
   assert.ok(!/[Ee]very (constant|one) .*is a flag|every tunable/.test(help), 'no text says every constant is a flag')
   assert.ok(help.includes('which a flag sets') && help.includes('can be set by a flag'), 'the help says what om constants lists')
 }
+
+// --- a file is read whole, gzipped or not, through a pipe, and never in silence cut short ------
+//
+// The command line inflates gzip a chunk at a time through zlib's native handle (om.ts inflater),
+// because Node has no public synchronous streaming inflate. A file of many chunks, plain, gzipped
+// and piped, must reach the same last line; one cut short must be refused, not read as shorter.
+{
+  const { execFileSync } = await import('node:child_process')
+  const { gzipSync } = await import('node:zlib')
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const om = new URL('./om.ts', import.meta.url).pathname
+  const dir = mkdtempSync(join(tmpdir(), 'om-stream-'))
+  try {
+    // A marker id column and too little else for any format, so the refusal counts every row it read.
+    const n = 1_500_000
+    const text = ['probeset_id\tchr', ...Array.from({ length: n }, (_, i) => `AX-${(i * 7919) % 99991}x${i}\t1`)].join('\n')
+    const gz = gzipSync(text)
+    writeFileSync(join(dir, 'a.txt'), text)
+    writeFileSync(join(dir, 'a.bin'), gz)
+    writeFileSync(join(dir, 'cut.bin'), gz.subarray(0, gz.length >> 1))
+    const run = (...a: string[]) => {
+      try {
+        execFileSync(a[0], a.slice(1), { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+        return ''
+      } catch (e) { return String((e as { stderr: string }).stderr).replace(/^om: \S+: /, '') }
+    }
+    const refusal = (file: string) => run(process.execPath, '--experimental-strip-types', '--no-warnings', om, 'stage', file)
+    // Through a shell pipe, where /dev/stdin is a pipe that opens by path.
+    const piped = (file: string) => run('sh', '-c', 'cat "$1" | "$0" --experimental-strip-types --no-warnings "$2" stage /dev/stdin',
+      process.execPath, file, om)
+    const plain = refusal(join(dir, 'a.txt'))
+    assert.match(plain, new RegExp(`of its ${n.toLocaleString('en-US')} markers`), plain)
+    assert.equal(refusal(join(dir, 'a.bin')), plain, 'gzip is read by its bytes, whole, whatever the name')
+    assert.equal(piped(join(dir, 'a.bin')), plain, 'a pipe is read in one pass')
+    assert.match(refusal(join(dir, 'cut.bin')), /gzip stream is damaged or cut short/)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+}
