@@ -258,6 +258,9 @@ export let BULK_MAX_BAF_SD = CHIP.HET_BAF_SD_MAX
  */
 export let HAPLOID_MAX_HET = CHIP.HAPLOID_MAX_HET
 
+/** The caveat of a file read under the haploid line with no B allele fraction: see inferStage, R7. */
+export const NO_ALLELE_FRACTION = 'this file carries no B allele fraction, which the haploid reading needs'
+
 /**
  * BAF band at or above which the sample carries two genomes whatever its genotype calls say.
  *
@@ -612,6 +615,22 @@ export function inferStage(
       markerFloor: 200, caveat: `a haploid reading is ${NOT_VALIDATED_TEXT}`,
       why: `${(h * 100).toFixed(1)}% heterozygous is under every diploid cell measured on this chip `
         + `(the lowest reads ${(haploidMax * 100).toFixed(1)}%); a haploid reading is ${NOT_VALIDATED_TEXT}`,
+    }
+  }
+  // NO ALLELE FRACTION, NO HAPLOID READING (CHIP-ROUTE-2026-12-11-rule.md R7). The line reads one
+  // genome only where neither veto reaches the diploid line, and both read the B allele fraction: the
+  // band, and the alleles against a parent, whose copy states are tallied from it. A file carrying
+  // none leaves that half unread: a blastomere at 9.5% whose alleles read two genomes against both
+  // parents read haploid with its fractions removed, while both parents' genomes were found in it.
+  if (lineMeasured && h <= haploidMax && dropInCorrected === undefined && alleles === undefined
+    && !Number.isFinite(band as number) && !Number.isFinite(profile.hetBafSd as number)) {
+    return {
+      stage: 'unknown', ploidy: 'unknown', dropout: CHIP.DEFAULT_DROPOUT, basis: 'none', templates: 'unknown',
+      markerFloor: 200, caveat: NO_ALLELE_FRACTION,
+      why: `${(h * 100).toFixed(1)}% heterozygous is under the ${(haploidMax * 100).toFixed(1)}% line, where one `
+        + 'genome and a heavily dropped-out diploid both read. What tells them apart is the B allele fraction, '
+        + 'in its heterozygous band and in the alleles against a parent, and this file carries none, so no '
+        + 'stage is inferred',
     }
   }
   if (lineMeasured && h <= haploidMax && !bandSaysDiploid && dropInCorrected === undefined && alleles !== 'two genomes') {

@@ -21,6 +21,7 @@ import assert from 'node:assert/strict'
 import { relatednessAssessable, REL } from './relatedness.ts'
 import { headerMap, parseRow, accumulate, accumulateBaf, emptyBafSums, finishProfile } from './ingest.ts'
 import { emptyParent, collectParentRow, finishParent, emptyCollected, collectRow, scoreSample, runNotUsedText, parentRoleRefusal } from './scoreSample.ts'
+import { inferStage, NO_ALLELE_FRACTION } from './stage.ts'
 import { mendelParent, runAlerts } from './defects.ts'
 import { buildReportPdf } from './syngamyPdf.ts'
 import { readFileSync } from 'node:fs'
@@ -1143,19 +1144,34 @@ console.log('scoreSample.check.ts: a refusal names the array when the array is w
 
 // A FILE THAT IS NOT A PARENT'S OWN DNA IS REFUSED IN A PARENTAL ROLE (parentRoleRefusal). The three
 // profiles are the shapes the stage reads haploid, bulk and single-cell: a paternal pronucleus, a
-// sperm donor's bulk array, and an egg donor's bulk array the ladder reads as single-cell.
+// sperm donor's bulk array, and an egg donor's bulk array the ladder reads as single-cell. Then the
+// same files with no B allele fraction, and a cell at 9.5% with none, which the ladder reads unknown.
 {
   const pronucleus = { hetRate: 0.078, callRate: 0.846, hetBand: 0.029, hetBafSd: 0.287 }
   const spermDonor = { hetRate: 0.163, callRate: 0.955, hetBand: 0.152, hetBafSd: 0.088 }
   const eggDonor = { hetRate: 0.141, callRate: 0.984, hetBand: 0.136, hetBafSd: 0.069 }
+  const noBaf = <T extends object>(p: T) => ({ ...p, hetBand: NaN, hetBafSd: NaN })
+  const cellNoBaf = { hetRate: 0.095, callRate: 0.88, hetBand: NaN, hetBafSd: NaN }
+  const none = { refused: '', says: '' }
+  assert.equal(inferStage(cellNoBaf).caveat, NO_ALLELE_FRACTION, 'no allele fraction, no haploid reading')
   for (const role of ['paternal', 'maternal'] as const) {
-    const said = parentRoleRefusal(pronucleus, false, role)
-    assert.ok(/^refused as the (father|mother): this file reads as haploid/.test(said), said)
-    assert.equal(parentRoleRefusal(pronucleus, true, role), '', 'a parent rebuilt from haploid cells stands')
-    assert.equal(parentRoleRefusal(spermDonor, false, role), '')
-    assert.equal(parentRoleRefusal(eggDonor, false, role), '', 'a bulk parent read as single-cell is not refused')
+    const who = role === 'paternal' ? 'father' : 'mother'
+    assert.match(parentRoleRefusal(pronucleus, false, role).refused, new RegExp(`^refused as the ${who}: this file reads as haploid`))
+    assert.deepEqual(parentRoleRefusal(pronucleus, true, role), none, 'a parent rebuilt from haploid cells stands')
+    assert.deepEqual(parentRoleRefusal(spermDonor, false, role), none)
+    assert.deepEqual(parentRoleRefusal(eggDonor, false, role), none, 'a bulk parent read as single-cell is not refused')
+    for (const p of [cellNoBaf, noBaf(pronucleus)]) {
+      const c = parentRoleRefusal(p, false, role)
+      assert.match(c.refused, new RegExp(`^refused as the ${who}: this file has too few heterozygous calls for DNA from an adult \\(\\d+\\.\\d%, at or under the 10\\.5% line\\), and it carries no B allele fraction`))
+      assert.doesNotMatch(c.refused, /haploid/)
+    }
+    for (const [p, stage] of [[spermDonor, 'bulk'], [eggDonor, 'single-cell']] as const) {
+      const c = parentRoleRefusal(noBaf(p), false, role)
+      assert.equal(c.refused, '')
+      assert.match(c.says, new RegExp(`^The ${who}'s file carries no B allele fraction, so its material was read from heterozygosity alone: \\d+\\.\\d% heterozygous, read as ${stage}$`))
+    }
   }
-  console.log('  a haploid file is refused as a parent, a rebuilt one and bulk parents are not')
+  console.log('  a haploid file is refused as a parent, a rebuilt one and bulk parents are not; with no allele fraction, the same files')
 }
 
 

@@ -118,7 +118,7 @@ export function parentIndex(path: string, role: 'paternal' | 'maternal' = 'pater
   const profile = finishProfile(path, byChrom, bafSums, first)
   const idx = finishParent(acc, profile.build.build, banner)
   // The page refuses this file in a parental role; so does the harness. See parentRoleRefusal.
-  const refused = parentRoleRefusal(profile, !!banner, role)
+  const { refused } = parentRoleRefusal(profile, !!banner, role)
   if (refused) throw new Error(`${path} is ${refused}`)
   parents.set(path, idx)
   if (gaps.notIn.length || gaps.unread || gaps.said.length) parentGaps.set(idx, gaps)
