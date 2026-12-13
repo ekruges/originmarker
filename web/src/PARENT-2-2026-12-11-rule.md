@@ -98,3 +98,46 @@ On the tesla pool, from shipped copies of `936ef2c` (the base) and of the commit
   together or not at all.
 - A failure of P6 is fixed if it lies in the change's own code, checks or text. If it lies anywhere
   else, the change is withdrawn.
+
+### Section 7, graded after the fact
+
+Measured on the tesla pool, base `936ef2c` against `ad83d61`, both trees shipped whole. Every bar
+holds; the change stands.
+
+- **B7.1 holds.** `D-nobaf` and `D-bafempty`, alone and with both parents: base `haploid`, new
+  `unknown`. The caveat in all four runs (`stageAgreement.used.caveat` in the two-parent runs) reads
+  "this file carries no B allele fraction, which the haploid reading needs".
+- **B7.2 holds.** Clean C and D, alone and with both parents, and C's four runs from its copies:
+  whole JSON identical to the base. G1: set C 135 of 135 and set D 4 of 4 identical, whole JSON and
+  exit code.
+- **B7.3 holds.** Each D copy as the father, alone and with the mother: exit 2 in base and new.
+- **P1 holds.** The same four `om origin` runs and the four harness rows (`D-*.father`,
+  `D-*.both`) are refused in both trees. The new words: "too few heterozygous calls for DNA from an
+  adult (9.5%, at or under the 10.5% line), and it carries no B allele fraction to read further".
+  "haploid" appears in none of the eight new refusals; it appeared in all eight base ones.
+- **P2 holds.** `P-nobaf` and `P-bafempty`, as the father alone and with the mother: exit 0, JSON
+  identical to the base, and stderr says "The father's file carries no B allele fraction, so its
+  material was read from heterozygosity alone: 16.3% heterozygous, read as bulk". The four harness
+  rows stand in both trees.
+- **P3 holds.** `A-nobaf` and `A-bafempty`, as the mother alone and with the father: exit 0, JSON
+  identical, stderr says "... read from heterozygosity alone: 14.1% heterozygous, read as
+  single-cell". The four harness rows stand in both trees.
+- **P4 holds.** S2: 53 records in each tree, the same 2 refused, same files. Open list: 93 records,
+  none refused in either. The 14 `om father` runs: the refused list and the named father are the
+  base's in every run, and each run's JSON is identical; `parentFile` is empty in all 14.
+- **P5 holds.** The 99 clean records: 99 identical, 0 differing in the bar list or methods line, 0
+  elsewhere.
+- **P6 failed first, and was fixed in the change's own checks.** checks.sh failed two checks on
+  `ad83d61`: `stage.check.ts` and `cli/om.check.ts` asserted the haploid reading on inputs carrying
+  no B allele fraction (heterozygosity and call rate alone), the reading R7 replaces. Under the
+  withdrawal rule above that is the change's own checks, so they are fixed with this grade: each
+  haploid-branch assertion now carries a measured low band (0.03, the value the file already uses for
+  a band that says nothing), and the two assertions that a file with no band reads haploid
+  (`stage.check.ts` section 4e) now assert stage `unknown` with the caveat `NO_ALLELE_FRACTION`. No
+  assertion was dropped. With them, tsc, checks.sh and release-check.sh were run on the tree with
+  this text in it; their result is in the commit message.
+
+One reading outside the bars: C's no-BAF copy (a cell file at 31.2% heterozygous) loaded as the
+father is accepted, in base and new alike, and the new line says it was "read as failed". The run
+now names that reading where the base said nothing; refusing a parent file that reads as failed is
+not part of this change.
