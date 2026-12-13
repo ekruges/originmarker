@@ -621,12 +621,15 @@ function loadParent(path: string, role: 'paternal' | 'maternal' = 'paternal') {
   // because neither is recoverable from genotypes that are homozygous at every marker. Read from
   // the head of the file, the same bytes `isInferredFile` checks in the browser.
   const banner = inferredArray.parseInferredBanner(headOf(path)) ?? undefined
+  // Why this file may not stand in a parental role, or '', and what the run is told of it: see
+  // parentRoleRefusal.
+  const { refused, says } = score.parentRoleRefusal(profile as never, !!banner, role) as { refused: string; says: string }
   return {
     id: idOf(path),
     profile,
     pat: score.finishParent(acc as never, profile.build.build, banner),
-    /** Why this file may not stand in a parental role, or '': see parentRoleRefusal. */
-    refused: score.parentRoleRefusal(profile as never, !!banner, role) as string,
+    refused,
+    says,
   }
 }
 
@@ -634,6 +637,7 @@ function loadParent(path: string, role: 'paternal' | 'maternal' = 'paternal') {
 function parentFor(path: string, role: 'paternal' | 'maternal') {
   const p = loadParent(path, role)
   if (p.refused) die(`${p.id} is ${p.refused}`)
+  if (p.says) process.stderr.write(`${p.id}: ${p.says}\n`)
   return p
 }
 
@@ -854,6 +858,7 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
     // search runs over the rest: see parentRoleRefusal.
     const read = paths.map((p) => loadParent(p))
     const refused = read.filter((c) => c.refused).map((c) => `${c.id} is ${c.refused}`)
+    const parentFile = read.filter((c) => c.says).map((c) => `${c.id}: ${c.says}`)
     const cands = read.filter((c) => !c.refused)
     if (!cands.length) die('no candidate father is left to search')
     const gts = cands.map((c) => c.pat.gt as Map<string, string>)
@@ -867,7 +872,8 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
     const found = findParent.findParent(cells.map((c) => c.genomes), cands.length, sexes)
     const text = findParent.fatherSearchText(found, cands.map((c) => c.id))
     out({
-      candidates: cands.map((c) => c.id), ...(refused.length ? { refused } : {}), outcome: found.outcome,
+      candidates: cands.map((c) => c.id), ...(refused.length ? { refused } : {}),
+      ...(parentFile.length ? { parentFile } : {}), outcome: found.outcome,
       named: found.named === null ? null : cands[found.named].id,
       ...text,
       samples: cells.map((c) => ({
@@ -876,6 +882,7 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
       })),
     }, () => {
       for (const r of refused) process.stdout.write(`${r}\n\n`)
+      for (const r of parentFile) process.stdout.write(`${r}\n\n`)
       const w = Math.max(9, ...text.rows.map((r) => r.name.length))
       process.stdout.write(`${'candidate'.padEnd(w)}  carries  none  not shown\n`)
       for (const r of text.rows) {

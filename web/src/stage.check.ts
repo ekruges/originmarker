@@ -18,7 +18,7 @@ import {
   inferStage, locus, dropoutFromReplicates, BULK_HETEROZYGOSITY, HAPLOID_MAX_HET, allelePloidy,
   BAND_DIPLOID_CERTAIN, MAX_DIPLOID_HET,
   BULK_MAX_BAF_SD, stageFacts, amplificationWord, hetSpread, HET_SPREAD_LOCALISED,
-  stageDefaults,
+  stageDefaults, NO_ALLELE_FRACTION,
 } from './stage.ts'
 import { AXIOM, cytoSnp12, useChip } from './platform.ts'
 
@@ -36,10 +36,11 @@ const p = (hetRate: number, callRate = 0.95) => ({ hetRate, callRate })
 //
 // Measured haploid products run 0.002 to 0.10, which spans both a single chromatid at the drop-in
 // floor and a first polar body with real heterozygosity. All must come back haploid rather than
-// blastomere, and none may carry a large dropout parameter.
+// blastomere, and none may carry a large dropout parameter. Each carries a low band (0.03), as a
+// file with B allele fraction does: with none, the line names no material (R7, see section 4e).
 {
   for (const h of [0.002, 0.021, 0.055, 0.099]) {
-    const s = inferStage(p(h))
+    const s = inferStage({ ...p(h), hetBand: 0.03 })
     assert.equal(s.stage, 'haploid', `${h} heterozygous must read haploid, got ${s.stage}`)
     assert.ok(s.dropout < 0.05,
       'a genome with no heterozygotes has no heterozygote to drop, so dropout must stay small')
@@ -72,7 +73,7 @@ const p = (hetRate: number, callRate = 0.95) => ({ hetRate, callRate })
   assert.equal(random.basis, 'none')
   assert.equal(inferStage({ ...p(0.20, 0.50), information: 0.62 }).refusedBy, 'no-genotype-signal')
   // Genuine calls at a low call rate are read.
-  assert.equal(inferStage({ ...p(0.004, 0.22), information: 0.04 }).stage, 'haploid')
+  assert.equal(inferStage({ ...p(0.004, 0.22), information: 0.04, hetBand: 0.03 }).stage, 'haploid')
   assert.notEqual(inferStage(p(0.30, 0.31)).refusedBy, 'call-floor' as never)
   assert.equal(inferStage(p(NaN)).stage, 'unknown')
 
@@ -132,12 +133,12 @@ const p = (hetRate: number, callRate = 0.95) => ({ hetRate, callRate })
 // of its genome is genuinely heterozygous at an expected h near 0.074. The first version asserted
 // all haploid heterozygosity was error, which mis-parameterises exactly this material.
 {
-  const pb1 = inferStage(p(0.074))
+  const pb1 = inferStage({ ...p(0.074), hetBand: 0.03 })
   assert.equal(pb1.stage, 'haploid')
   assert.ok(pb1.caveat.includes('FIRST polar body') || pb1.templates.includes('chromatids'),
     'a sample sitting where a PB1 sits must say so rather than calling its heterozygosity error')
 
-  const pb2 = inferStage(p(0.008))
+  const pb2 = inferStage({ ...p(0.008), hetBand: 0.03 })
   assert.equal(pb2.stage, 'haploid')
   assert.equal(pb2.templates, '1 chromatid', 'a single chromatid is a different object from a dyad')
 }
@@ -199,8 +200,10 @@ const p = (hetRate: number, callRate = 0.95) => ({ hetRate, callRate })
 // so a low band must not be allowed to confirm one genome.
 {
   const h = 0.04
-  assert.equal(inferStage({ hetRate: h, callRate: 0.95 }).stage, 'haploid',
-    'without band evidence this is the existing behaviour')
+  // With no B allele fraction neither veto can be read, so the line names no material (R7).
+  const unread = inferStage({ hetRate: h, callRate: 0.95 })
+  assert.equal(unread.stage, 'unknown', 'without band evidence no haploid reading')
+  assert.equal(unread.caveat, NO_ALLELE_FRACTION)
 
   const vetoed = inferStage({ hetRate: h, callRate: 0.95, hetBand: 0.22 })
   assert.notEqual(vetoed.stage, 'haploid', 'a diploid-range BAF band must veto the haploid call')
@@ -209,7 +212,7 @@ const p = (hetRate: number, callRate = 0.95) => ({ hetRate, callRate })
 
   // A low band is uninformative on WGA material, so it changes nothing in the other direction.
   assert.equal(inferStage({ hetRate: h, callRate: 0.95, hetBand: 0.03 }).stage, 'haploid')
-  assert.equal(inferStage({ hetRate: h, callRate: 0.95, hetBand: NaN }).stage, 'haploid')
+  assert.equal(inferStage({ hetRate: h, callRate: 0.95, hetBand: NaN }).stage, 'unknown')
 
   // The veto never reclassifies material that was already diploid by heterozygosity.
   assert.equal(inferStage({ hetRate: 0.150, callRate: 0.95, hetBand: 0.30 }).stage, 'trophectoderm')
@@ -241,7 +244,7 @@ const p = (hetRate: number, callRate = 0.95) => ({ hetRate, callRate })
 {
   assert.ok(inferStage(p(0.168)).templates.includes('10^6'))
   assert.equal(inferStage(p(0.116)).templates, '2')
-  assert.equal(inferStage(p(0.021)).templates, '1 chromatid',
+  assert.equal(inferStage({ ...p(0.021), hetBand: 0.03 }).templates, '1 chromatid',
     'a PB2, pronucleus or sperm is one chromatid, not loosely one genome')
 }
 
@@ -474,8 +477,8 @@ console.log('stage.check.ts: all assertions passed, including quality gated befo
   assert.equal(call(0.168).ploidy, 'diploid',
     'bulk diploid heterozygosity is a diploid, and must say so rather than only naming the material')
   assert.equal(call(0.13).ploidy, 'diploid', 'an amplified diploid is still a diploid')
-  assert.equal(call(0.02).ploidy, 'haploid', 'one chromatid carries one genome')
-  assert.equal(call(0.074).ploidy, 'haploid',
+  assert.equal(inferStage({ hetRate: 0.02, callRate: 0.95, hetBand: 0.03 }).ploidy, 'haploid', 'one chromatid carries one genome')
+  assert.equal(inferStage({ hetRate: 0.074, callRate: 0.95, hetBand: 0.03 }).ploidy, 'haploid',
     'a first polar body is a dyad and still one genome, however heterozygous it reads')
   assert.equal(call(0.40).ploidy, 'not one genome',
     'over the diploid ceiling is two people or a contaminated reaction, not a ploidy')

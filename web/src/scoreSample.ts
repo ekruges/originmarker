@@ -93,7 +93,7 @@ import {
 } from './parentGenome.ts'
 import {
   inferStage, stageDefaults, type Stage, PANEL_ANCHOR_CALL_RATE, parentOverCeiling, MAX_DIPLOID_HET,
-  panelScale, hetSpread, HET_SPREAD_LOCALISED, allelePloidy,
+  panelScale, hetSpread, HET_SPREAD_LOCALISED, allelePloidy, HAPLOID_MAX_HET, NO_ALLELE_FRACTION,
 } from './stage.ts'
 import { nullScale, calibratedZ, median, intensityDetects, STATE_GAP, Z_WINDOW } from './intensityNull.ts'
 import { reconcileStage } from './declaredStage.ts'
@@ -222,7 +222,8 @@ const rebuiltSexCall = (line: string | undefined): SexCall => ({
 })
 
 /**
- * Why a file is refused in a parental role, or '' where it may stand there.
+ * Whether a file may stand in a parental role: `refused` is the cause, or '' where it may stand;
+ * `says` is a sentence for the run, or ''.
  *
  * A parent's file is one person's bulk DNA. The stage this tool reads off every array, read here
  * off the parent's file with no parent and no panel (as `om stage` reads it), refuses the file in
@@ -230,20 +231,37 @@ const rebuiltSexCall = (line: string | undefined): SexCall => ({
  * a gamete, and against which every chromosome the cell inherited from the parent's other copy
  * reads as that parent's copy missing. Only the haploid reading refuses: the same ladder reads
  * true bulk parental arrays as single-cell, trophectoderm or failed as well, so those readings do
- * not separate a parent from a cell. A parent rebuilt from its haploid products is the stated
- * exception: it is homozygous by construction and carries its banner instead.
+ * not separate a parent from a cell (PARENT-FILE-2026-12-11-rule.md, sections 4 to 6). A file with
+ * no B allele fraction is refused where its heterozygosity is at or under the haploid line, which
+ * the ladder reads as haploid or, lacking the fraction, as NO_ALLELE_FRACTION: the same files,
+ * in words that do not call it haploid, since without the fraction a dropped-out diploid cell reads
+ * the same. Any other such file stands, and the run is told its material was read from heterozygosity
+ * alone (PARENT-2-2026-12-11-rule.md, section 7). A parent rebuilt from its haploid products is the
+ * stated exception: it is homozygous by construction and carries its banner instead.
  */
 export function parentRoleRefusal(
   profile: Pick<SampleProfile, 'hetRate' | 'callRate' | 'hetBand' | 'hetBafSd'>,
   rebuilt: boolean, role: 'paternal' | 'maternal',
-): string {
-  if (rebuilt) return ''
+): { refused: string; says: string } {
+  if (rebuilt) return { refused: '', says: '' }
+  const who = role === 'paternal' ? 'father' : 'mother'
   const s = inferStage({ hetRate: profile.hetRate, callRate: profile.callRate,
     hetBand: profile.hetBand, hetBafSd: profile.hetBafSd })
-  if (s.stage !== 'haploid') return ''
-  return `refused as the ${role === 'paternal' ? 'father' : 'mother'}: this file reads as haploid `
+  const pc = (x: number) => `${(x * 100).toFixed(1)}%`
+  if (!Number.isFinite(profile.hetBand) && !Number.isFinite(profile.hetBafSd)) {
+    if (s.stage === 'haploid' || s.caveat === NO_ALLELE_FRACTION) {
+      return { refused: `refused as the ${who}: this file has too few heterozygous calls for DNA from an `
+        + `adult (${pc(profile.hetRate)}, at or under the ${pc(HAPLOID_MAX_HET)} line), and it carries no B `
+        + "allele fraction to read further. Load the parent's own array, or a parent rebuilt from the "
+        + "embryo's cells", says: '' }
+    }
+    return { refused: '', says: `The ${who}'s file carries no B allele fraction, so its material was read `
+      + `from heterozygosity alone: ${pc(profile.hetRate)} heterozygous, read as ${s.stage}` }
+  }
+  if (s.stage !== 'haploid') return { refused: '', says: '' }
+  return { refused: `refused as the ${who}: this file reads as haploid `
     + `(${s.why}), one copy of a genome, which is a pronucleus, a polar body or a gamete and not a `
-    + "parent's own DNA. Load the parent's bulk array, or a parent rebuilt from these cells"
+    + "parent's own DNA. Load the parent's bulk array, or a parent rebuilt from these cells", says: '' }
 }
 
 /**

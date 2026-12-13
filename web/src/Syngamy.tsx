@@ -606,8 +606,9 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
           : undefined
         const idx = finishParent(pacc, profile.build.build, banner)
         // A file that is not a parent's own DNA is refused in the role: see parentRoleRefusal.
-        const refused = parentRoleRefusal(profile, !!e.inferred, e.role === 'oocyte' ? 'maternal' : 'paternal')
+        const { refused, says } = parentRoleRefusal(profile, !!e.inferred, e.role === 'oocyte' ? 'maternal' : 'paternal')
         if (refused) throw new Error(`${e.file.name} is ${refused}`)
+        if (says) log('WARN', `${e.file.name}: ${says}`)
         if (notIn.length || e.unread || e.said?.length) parentGaps.set(idx, { notIn, unread: e.unread ?? 0, said: e.said ?? [] })
         if (banner) {
           log('WARN', `${what} is a RECONSTRUCTED reference: ${banner.products} products, `

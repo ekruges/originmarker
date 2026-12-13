@@ -76,8 +76,8 @@ const pairs = (n: number, f: (i: number) => [AB, AB]): [AB, AB][] =>
   assert.equal(inferStage(p(0.52, 0.55), { maxDiploidHet: 0.70 }).stage, 'bulk')
 
   // The haploid boundary moves in both directions.
-  assert.equal(inferStage(p(0.099)).stage, 'haploid')
-  assert.notEqual(inferStage(p(0.099), { haploidMaxHet: 0.05 }).stage, 'haploid')
+  assert.equal(inferStage(p(0.099, 0.95, 0.03)).stage, 'haploid')
+  assert.notEqual(inferStage(p(0.099, 0.95, 0.03), { haploidMaxHet: 0.05 }).stage, 'haploid')
 
   // The anchor changes the dropout the shortfall implies.
   assert.ok(inferStage(p(0.135), { bulkHeterozygosity: 0.30 }).dropout
