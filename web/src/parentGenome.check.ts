@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import {
   emptyCarryTally, addCarry, carryCall, parentGenome, parentGenomeNotice, parentGenomeRefusal,
-  RARE_MAX, RARE_MIN, PRESENT_MIN, ENRICHMENT_MIN,
+  RARE_MAX, RARE_MIN, PRESENT_MIN, ENRICHMENT_MIN, UNRELATED_SHARE_MAX,
   type CarryCall, type CarryTally,
 } from './parentGenome.ts'
 
@@ -87,7 +87,15 @@ assert.equal(parentGenome(lopsided).verdict, 'carries')
 assert.ok(parentGenome(lopsided).enrichment >= ENRICHMENT_MIN)
 assert.ok(!(parentGenome(many('stranger', 22)).enrichment >= 3), 'under 3, or too few heterozygotes to read')
 assert.ok(parentGenome(many('stranger', 22, 0.4)).enrichment < ENRICHMENT_MIN, 'a stranger of the same ancestry')
-assert.equal(parentGenome(many('stranger', 22, 0.4)).verdict, 'none')
+// That stranger is built four times as likely as the founders to hold the adult's rare allele, and
+// shows it at a share over the most any measured unrelated pair has (K9): never `carries`, and its
+// absence is not claimed either. Only the error K9 accepts, "not shown to be a parent", which is true.
+{
+  const sameAncestry = parentGenome(many('stranger', 22, 0.4))
+  assert.equal(sameAncestry.verdict, 'unshown')
+  assert.ok(sameAncestry.absenceNotShown! > UNRELATED_SHARE_MAX, String(sameAncestry.absenceNotShown))
+  assert.equal(parentGenome(many('stranger', 22)).absenceNotShown, undefined, 'the founders\' own rate reads under it')
+}
 
 // A poor array of a true child: 60 markers a chromosome and nine heterozygotes in ten dropped. Few
 // chromosomes clear the bar alone; none reads without the genome, and the genome as a whole carries it.
@@ -162,6 +170,35 @@ assert.notEqual(parentGenome(Array.from({ length: 22 }, () => tally('stranger', 
   assert.equal(unshown.verdict, 'unshown')
   assert.equal(parentGenomeRefusal(unshown, 'diploid', 'mother'), null)
   assert.equal(parentGenomeRefusal({ ...none, verdict: 'unread' }, 'diploid', 'father'), null)
+}
+
+// --- `none` IS SAID ONLY UNDER THE UNRELATED CEILING (K9) ------------------------------------------
+// A stranger's array shows the adult's rare alleles at their population rate, c* near 0. A 50/50 mix
+// of a stranger's cell with the adult's child, read where D still comes out absent, shows them far
+// more often: absence is not shown, and nothing is refused.
+{
+  const stranger = parentGenome(Array.from({ length: 22 }, () => tally('stranger', 0.1, 0.0)))
+  assert.equal(stranger.verdict, 'none')
+  assert.equal(stranger.absenceNotShown, undefined)
+  // Built by hand: at the adult's rare homozygotes the mix reads the rare allele (same or het) on 72%
+  // of calls and the other homozygote on 28%, more than the same one, so D is negative; at the common
+  // homozygotes it reads the rare allele on 20%. The heterozygote enrichment, 0.52 / 0.15, is under its
+  // bar, so nothing reads `carries`. c* = (0.72 - 0.20) / 0.80 = 0.65, over the line.
+  const mixed = Array.from({ length: 22 }, (): CarryTally =>
+    ({ same: 200, het: 520, opp: 280, ctlSame: 800, ctlHet: 150, ctlOpp: 50 }))
+  assert.ok(mixed.every((x) => carryCall(x).state === 'absent'), 'the fixture reads absent on every chromosome')
+  const g = parentGenome(mixed)
+  assert.equal(g.verdict, 'unshown')
+  assert.ok(Math.abs(g.absenceNotShown! - 0.65) < 1e-9 && g.absenceNotShown! > UNRELATED_SHARE_MAX)
+  assert.equal(parentGenomeRefusal(g, 'diploid', 'mother'), null, 'absence not shown refuses nothing')
+  const n = parentGenomeNotice(g, 'mother')!
+  assert.match(n.headline, /not shown to be a parent/)
+  assert.ok(!/none of|is not in|absent from/.test(n.headline + n.body), 'no sentence says the genome is absent')
+  assert.match(n.body, /share of 0\.65, over the 0\.43 /)
+  // Under the line `none` stands: 0.50 at the rare homozygotes, 0.20 at the common, c* 0.375.
+  const under = Array.from({ length: 22 }, (): CarryTally =>
+    ({ same: 150, het: 350, opp: 500, ctlSame: 800, ctlHet: 150, ctlOpp: 50 }))
+  assert.equal(parentGenome(under).verdict, 'none')
 }
 
 console.log('parentGenome.check ok')

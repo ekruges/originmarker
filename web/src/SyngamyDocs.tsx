@@ -1371,7 +1371,9 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
             from one parent only or uneven parental shares, is a finding, counted on its own, for
             example &quot;HAPLOID · 7 changes · 1 finding&quot;. A genome too disturbed to read
             against is one finding. A stretch seen once and not confirmed is listed apart and not
-            counted. The count line names what the list read: &quot;No gain or loss found on
+            counted. With no parent loaded a gain is read from intensity alone, so it is listed as
+            seen once, as the same reading is with a parent loaded: the counted no-parent gains were
+            right on 6 of the 10 the answer key could judge. The count line names what the list read: &quot;No gain or loss found on
             chromosomes 1 to 22&quot;, or &quot;on chromosomes 1 to 22 and the sex chromosomes&quot;
             where those were read.
           </Text>
@@ -2750,7 +2752,10 @@ export function SyngamyDocsPage({ health }: { health: Health | null }) {
               the alleles: see <SecRef id="gainorigin" /> and <SecRef id="alleleGain" />. A gain of
               part of a chromosome is not read where the call rate on chromosomes 1 to 22 is under{' '}
               {pct(COMPLEX_CALL_RATE, 0)}, the line at or over which it has been checked against
-              known answers.
+              known answers. Markers where a parent is heterozygous do not find a gain: measured
+              three ways, they found no gain the intensity reading misses. They name the parent of a
+              gain once it is found, right on 77 of 77 calls with one parent and 13 of 14 with two.
+              This is a stated limit.
             </List.Item>
             <List.Item>
               <b>The page does not phase.</b> It reports which parent contributed, not which of that

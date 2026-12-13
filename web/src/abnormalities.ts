@@ -53,6 +53,16 @@ export interface TaxonomyEntry {
 }
 
 /**
+ * Ask 3, closed as measured and declared a stated limit by the owner, 22 November 2026: the parent's
+ * heterozygous markers were measured three ways (18 November, R2, and rule J on 22 November) and found
+ * no gain the intensity reading misses (1 of 21 at real size with or without them). What they do is name
+ * the parent of a gain once found.
+ */
+export const HET_MARKERS_FIND_NO_GAIN = 'A STATED LIMIT: markers where a parent is heterozygous do not '
+  + 'find a gain. Measured three ways, they found no gain the intensity reading misses. They name the '
+  + 'parent of a gain once it is found: right on 77 of 77 calls with one parent and 13 of 14 with two.'
+
+/**
  * Every class, including the four that cannot be answered.
  *
  * The impossible entries are the point of the table rather than an appendix to it. Three of them
@@ -70,6 +80,7 @@ export const TAXONOMY: readonly TaxonomyEntry[] = [
     by: 'call-rate collapse with the direction of the log2R shift',
     origin: 'allele dosage, plus band occupancy at parent-heterozygous markers for the mechanism: '
       + 'both parental homologues reported positively, the alternative only by exclusion',
+    limit: HET_MARKERS_FIND_NO_GAIN,
   },
   {
     cls: 'segmental-deletion', label: 'Segmental deletion', detectable: 'yes',
@@ -81,6 +92,7 @@ export const TAXONOMY: readonly TaxonomyEntry[] = [
     by: 'per-chromosome scan against an external null, at 12 Mb and above',
     origin: 'allele dosage over the interval, with the class-inversion veto where a small gain and '
       + 'a small loss are both consistent',
+    limit: HET_MARKERS_FIND_NO_GAIN,
   },
   {
     cls: 'cnn-loh', label: 'Copy-neutral loss of heterozygosity', detectable: 'yes',

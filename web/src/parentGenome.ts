@@ -91,12 +91,30 @@ export let MIN_ENRICHMENT_HET_SHARE = CHIP.MIN_ENRICHMENT_HET_SHARE
 /** Chromosomes that must read without it, and none with it, before the array is said to hold none.
  *  Also the chromosomes that must be read before the genome is judged as a whole. */
 export const ABSENT_MIN = 10
+/**
+ * The highest share of the adult's rare alleles any unrelated adult's array showed, beyond the rate at
+ * which that array shows rare alleles the adult lacks: c* = (c - r) / (1 - r), where c = (same
+ * homozygote + heterozygous) / calls at the adult's rare homozygotes and r = (heterozygous + other
+ * homozygote) / calls at the adult's common homozygotes, pooled over the chromosomes read. Alleles
+ * added at random raise c and r alike, so drop-in, a second embryo or a third genome leave c* where it
+ * was. Measured 1 December 2026 on 227 unrelated pairs (public cells against the other families'
+ * adults, four cells whose donor label reads wrong left out): 0.069 to 0.430.
+ *
+ * `none` CLAIMS ABSENCE, AND ABSENCE NEEDS EVIDENCE (K9, decided 6 December). Over this line the array
+ * shows the adult's alleles more often than any unrelated pair did, as a mix of two cells or a
+ * triploid holding that genome does, so `none` is not said and the verdict is `unshown`. The error
+ * this can make runs one way: an unrelated adult over the line reads "not shown to be a parent",
+ * which is still true. The true rows that read `none` sit at 0.07 to 0.27, under it.
+ */
+export let UNRELATED_SHARE_MAX = CHIP.UNRELATED_SHARE_MAX
 
 /**
  * `carries`: the adult's genome is in the array. `none`: it is on no readable chromosome, which is
  * the other parent's pronucleus or polar body, a cell that lost every chromosome of this parent, or
- * an adult who is not a parent; the alleles cannot tell those apart. `unshown`: too few chromosomes
- * read to say either. `unread`: no founder frequencies, or no parent loaded.
+ * an adult who is not a parent; the alleles cannot tell those apart. Said only where the array shows
+ * the adult's rare alleles no more often than an unrelated adult's does (UNRELATED_SHARE_MAX).
+ * `unshown`: too few chromosomes read to say either, or absence not shown. `unread`: no founder
+ * frequencies, or no parent loaded.
  */
 export type ParentGenomeVerdict = 'carries' | 'none' | 'unshown' | 'unread'
 
@@ -111,6 +129,8 @@ export interface ParentGenome {
   d: number
   /** Heterozygote enrichment over the chromosomes read; NaN where too few calls carry it. */
   enrichment: number
+  /** c* (see UNRELATED_SHARE_MAX), set only where it held back a `none`. */
+  absenceNotShown?: number
 }
 
 export function parentGenome(tallies: readonly CarryTally[]): ParentGenome {
@@ -132,14 +152,21 @@ export function parentGenome(tallies: readonly CarryTally[]): ParentGenome {
   const pooled = n ? (sum((t) => t.same) - sum((t) => t.opp)) / n : NaN
   const pooledZ = n ? pooled / Math.sqrt(Math.max(1e-12, (homs / n - pooled * pooled) / n)) : NaN
   const asAWhole = absent === 0 && read.length >= ABSENT_MIN && pooledZ >= CARRY_Z
-  const verdict: ParentGenomeVerdict = present >= PRESENT_MIN || enrichment >= ENRICHMENT_MIN || asAWhole
+  let verdict: ParentGenomeVerdict = present >= PRESENT_MIN || enrichment >= ENRICHMENT_MIN || asAWhole
     ? 'carries'
     : present === 0 && absent >= Math.max(ABSENT_MIN, read.length / 2) ? 'none' : 'unshown'
+  // `none` only where the array shows the adult's rare alleles no more than an unrelated adult's does.
+  const ctl = sum((t) => t.ctlSame + t.ctlHet + t.ctlOpp)
+  const r = ctl ? sum((t) => t.ctlHet + t.ctlOpp) / ctl : NaN
+  const share = n && r < 1 ? ((sum((t) => t.same + t.het) / n) - r) / (1 - r) : NaN
+  const held = verdict === 'none' && share > UNRELATED_SHARE_MAX
+  if (held) verdict = 'unshown'
   return {
     verdict, present, absent, read: read.length,
     noise: all.filter(({ c }) => c.state === 'noise').length,
     d: ds.length ? ds[Math.floor(ds.length / 2)] : NaN,
     enrichment,
+    ...held ? { absenceNotShown: share } : {},
   }
 }
 
@@ -156,6 +183,17 @@ export function parentGenomeNotice(g: ParentGenome, who: string): { headline: st
         + `other parent's pronucleus or polar body reads, what a cell that lost every chromosome of this `
         + `parent reads, and what any cell reads against an adult who is not its parent. The alleles cannot `
         + `tell these apart, so how many genomes the array holds is read without this parent.`,
+    }
+  }
+  if (g.verdict === 'unshown' && g.absenceNotShown !== undefined) {
+    return {
+      headline: `The loaded ${who} is not shown to be a parent of this array`,
+      body: `The chromosome-by-chromosome test leans away from that genome on ${g.absent} of ${g.read} `
+        + `chromosomes read, but the array shows that adult's rare alleles at a share of `
+        + `${g.absenceNotShown.toFixed(2)}, over the ${UNRELATED_SHARE_MAX.toFixed(2)} that is the most any `
+        + `unrelated adult's array has shown. A mix of cells, or a third genome holding that adult's, reads `
+        + `this way, so its absence is not shown either. How many genomes the array holds is read without `
+        + `this parent.`,
     }
   }
   if (g.verdict === 'unshown') {
@@ -236,4 +274,5 @@ onChip((p) => {
   CONTROL_MAX = p.CONTROL_MAX
   MIN_ENRICHMENT_HETS = p.MIN_ENRICHMENT_HETS
   MIN_ENRICHMENT_HET_SHARE = p.MIN_ENRICHMENT_HET_SHARE
+  UNRELATED_SHARE_MAX = p.UNRELATED_SHARE_MAX
 })

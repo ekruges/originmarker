@@ -190,6 +190,7 @@ const SPECS: Spec[] = [
   ['parentGenome.ts', 'CARRY_Z', 'Standard errors from zero before a chromosome carries the parent\'s genome or not.', P],
   ['parentGenome.ts', 'PRESENT_MIN', 'Chromosomes that must carry the parent\'s genome before the array does.', P],
   ['parentGenome.ts', 'ENRICHMENT_MIN', 'Enrichment at or over which the array carries the parent\'s genome.', P],
+  ['parentGenome.ts', 'UNRELATED_SHARE_MAX', 'Share of the parent\'s rare alleles, beyond the array\'s own rate, over which no array is said to hold none of the parent\'s genome.', P],
   ['parentGenome.ts', 'MIN_ENRICHMENT_HETS', 'Heterozygous calls at the parent\'s rare homozygotes before the enrichment is read.', P],
   ['parentGenome.ts', 'MIN_ENRICHMENT_HET_SHARE', 'Their share of the calls there before the enrichment is read.', P],
   ['parentGenome.ts', 'ABSENT_MIN', 'Chromosomes that must read without the parent\'s genome before the array holds none.', P],

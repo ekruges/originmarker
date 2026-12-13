@@ -207,9 +207,18 @@ export type Word = 'found two ways' | 'consistent' | 'one reading' | 'also seen'
 
 const named = (d: Defect): d is Defect & { origin: Parent } => d.origin === 'paternal' || d.origin === 'maternal'
 
-/** The kind of a printed call. Mirrors audit/truth/page_says.py, which measured each kind. */
+const isGain = (d: Defect): boolean => d.kind === 'copy-gain' || d.kind === 'trisomy' || d.kind === 'segmental-duplication'
+
+/**
+ * The kind of a printed call. Mirrors audit/truth/page_says.py, which measured each kind.
+ *
+ * With no parent a gain is read from intensity alone and is listed as seen once, as the same reading
+ * is with a parent (G1, decided 6 December 2026): the counted no-parent gains were right on 6 of the
+ * 10 the key could judge. It is counted again when a kind of gain row is right on 90% of at least 10
+ * rows from independent arrays. The sex-chromosome line is its own reading and stays counted.
+ */
 export function kindOf(d: Defect, setup: Setup): CallKind {
-  if (setup === 'none') return 'no-parent'
+  if (setup === 'none') return isGain(d) && d.step !== 'sex' ? 'intensity' : 'no-parent'
   if (d.step === 'sex') return 'sex'
   if (d.band === 'inherited') return 'inherited'
   if (d.step === 'imbalance') return 'imbalance'
@@ -398,7 +407,7 @@ export function changeList(defects: readonly Defect[], setup: Setup, reportable 
       continue
     }
     const call = kindOf(d, setup)
-    const gain = d.kind === 'copy-gain' || d.kind === 'trisomy' || d.kind === 'segmental-duplication'
+    const gain = isGain(d)
     const whole = d.locus === `chr${d.chrom}` || d.chrom === 'genome'
     const key = `${d.chrom}|${gain}|${d.origin}|${call}|${whole}`
     const g = groups.get(key)

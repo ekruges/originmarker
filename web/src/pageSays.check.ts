@@ -442,19 +442,25 @@ const cellA: Defect[] = [
   const defects = [row('15', 'copy-gain', 22_383_052, 94_375_026), row('17', 'copy-loss', 6_157, 52_598_275),
     row('15', 'segmental-upd', 22_444_773, 102_397_317, 'finding')]
   const l = changeList(defects, 'none')
-  assert.equal(l.counted.length, 3, 'with no parent every row is counted')
-  assert.deepEqual(l.counted.map(rowDirection), ['gain', 'none', 'loss'])
-  assert.deepEqual(cardCounts(l), { changes: 2, findings: 1 })
-  assert.equal(countText(l), ' · 2 changes · 1 finding')
-  assert.equal(changesText(l), '2 changes found on chromosomes 1 to 22, 1 finding.')
+  // With no parent the loss and the finding are counted, and the gain, read from intensity alone, is
+  // listed as seen once, as the same reading is with a parent (G1, decided 6 December 2026).
+  assert.deepEqual(l.counted.map(rowDirection), ['none', 'loss'])
+  assert.deepEqual(l.once.map(rowDirection), ['gain'])
+  assert.equal(l.once[0].word, 'one reading')
+  assert.deepEqual(cardCounts(l), { changes: 1, findings: 1 })
+  assert.equal(countText(l), ' · 1 change · 1 finding')
+  assert.equal(changesText(l), '1 change found on chromosomes 1 to 22, 1 finding; 1 more stretch seen once, not confirmed.')
+  // The same gain with a parent loaded reads the same way, and a sex-chromosome row stays counted.
+  assert.equal(changeList([defects[0]], 'measured').once.length, 1)
+  assert.equal(changeList([{ ...defects[0], chrom: 'X', step: 'sex' }], 'none').counted.length, 1)
   const ov = (list: typeof l, refusals: { claim: string; gate: string }[] = []) =>
     new Map(overviewTable([overviewSampleOf(list, { refusals })], new Map()))
   const t = ov(l)
-  assert.equal(t.get('changes with a gain or a loss'), 2)
+  assert.equal(t.get('changes with a gain or a loss'), 1)
   assert.equal(t.get('findings (copy-neutral, uneven shares, complex genome)'), 1)
   // A disturbed genome is one finding on both.
   const d = { ...l, disturbed: { on: 15, of: 22 } }
-  assert.deepEqual(cardCounts(d), { changes: 2, findings: 2 })
+  assert.deepEqual(cardCounts(d), { changes: 1, findings: 2 })
   assert.equal(ov(d).get('findings (copy-neutral, uneven shares, complex genome)'), 2)
   assert.equal(countText(changeList([defects[2]], 'none')), ' · 1 finding')
   assert.equal(changesText(changeList([defects[2]], 'none')), 'No gain or loss found on chromosomes 1 to 22, 1 finding.')

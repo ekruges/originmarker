@@ -557,7 +557,9 @@ export async function buildReportPdf(input: ReportInput): Promise<Blob> {
   heading('How sure each word is', 8.6)
   if (noParent) {
     text('With no parent loaded each change carries the word "position only": it is read from copy '
-      + 'number, with no parent named. A row with neither a gain nor a loss is a finding.',
+      + 'number, with no parent named. A gain outside the sex chromosomes is read from intensity alone, so '
+      + 'it carries "one reading" and is listed, not counted, as it is with a parent loaded. A row with '
+      + 'neither a gain nor a loss is a finding.',
     7.4, 'Helvetica', 2.4, GREY)
   } else {
     text('The headline reads each loaded parent\'s genome chromosome by chromosome, and the cell\'s '
