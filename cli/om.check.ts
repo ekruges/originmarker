@@ -220,5 +220,22 @@ console.log('om.check.ts: all assertions passed, including no-options equalling 
     assert.equal(refusal(join(dir, 'a.bin')), plain, 'gzip is read by its bytes, whole, whatever the name')
     assert.equal(piped(join(dir, 'a.bin')), plain, 'a pipe is read in one pass')
     assert.match(refusal(join(dir, 'cut.bin')), /gzip stream is damaged or cut short/)
+
+    // A file its head names is refused from the head (STREAM-FIX R3): an IDAT whose gzip stream is
+    // cut far past the head is named, where a read to the end would meet the cut.
+    let x = 7
+    const noise = Array.from({ length: 400_000 }, () => (x = (x * 48271) % 2147483647).toString(16)).join('\n')
+    const idat = gzipSync(`IDAT\n${noise}`)
+    assert.ok(idat.length > 4 * 262_144, 'the cut is well past the head')
+    writeFileSync(join(dir, 'idat.bin'), idat.subarray(0, idat.length - 1000))
+    assert.match(refusal(join(dir, 'idat.bin')), /^Not scored: this is an Illumina IDAT file/)
+
+    // An id written again with different values is left out whole on this surface too (STREAM-FIX
+    // R1): ten ids, one written twice, and the chip refusal counts the nine kept.
+    const ids = Array.from({ length: 10 }, (_, i) => `rs${900_000 + i}\t1\t${(i + 1) * 1000}\tAA`)
+    writeFileSync(join(dir, 'dup.txt'), ['name\tchr\tposition\tgenotype', ...ids, 'rs900003\t1\t4000\tAB'].join('\n'))
+    const dup = refusal(join(dir, 'dup.txt'))
+    assert.match(dup, /1 marker id is written more than once with different values/, dup)
+    assert.match(dup, /of its 9 /, dup)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 }

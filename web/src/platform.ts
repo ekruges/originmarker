@@ -960,13 +960,19 @@ const HEAD_LINES = 500
  * not hold it. The header is looked for in the first 200 lines that are not comment lines (rule C, C4):
  * a CN5 export opens with 259 of them. A file the reader knows and does not read is named first (C6).
  */
-export function unreadableTally(known: Known | null | undefined): { push(line: string): void; text(): string } {
+export function unreadableTally(known: Known | null | undefined): {
+  push(line: string): void; kind(): string | null; text(): string
+} {
   const head: string[] = []
   let seen = 0
   let header = ''
   let col: { index: number; delim: string } | null = null
   const t = emptyChipTally()
   return {
+    /** What `fileKind` names from the lines pushed so far. The header counts only once no later line
+     *  can change it (an id column found, or 200 lines looked at), so a file's head names only what
+     *  the whole file would (STREAM-FIX-2026-12-11-rule.md R3). */
+    kind: () => fileKind(head, col || seen >= 200 ? header : ''),
     push(l) {
       if (head.length < HEAD_LINES) head.push(l)
       if (col) {

@@ -61,3 +61,41 @@ time.
 ## 4. Results
 
 Written after the measurements, below this line, without editing anything above it.
+
+Graded 13 December 2026 by the release lane, which did not write the repairs. The runs are the
+chip-route lane's, made on 12 December from this branch's working tree before it stopped
+(`om-dev:/root/cr/out/int1` before, `om-dev:/root/cr/out/sf` after, compared byte for byte by
+`/root/cr/sfcmp.py`), plus one row that run did not reach, run again by the release lane.
+
+- **B1.1 holds.** `conflict.probes.gz` through `om stage --json`: call rate 0.953553 and
+  heterozygosity 0.162696, reader-2's figures (before: 0.954678 and 0.162645), with the same notice.
+- **B1.2 fails, and the cause is measured.** On the four conflicting-id files `om stage` reads call
+  rate and heterozygosity off reader-2's row runner records on every row (A-dupconf 0.924929
+  against 0.925716; D-dupconf5 0.878651 against 0.879379). The row runner, since rule N1 (3.30),
+  also leaves out a chromosome the file holds under half of once the conflicting ids are gone, and
+  keeps it out of the genome-wide figures; `om stage` has no such step (rule N1 F4 on the command
+  line, not on this branch). Measured: copies of the four files with that chromosome taken out as
+  `fileScope.notInFile` takes it out (`/root/cr/mkscoped.py`) read, through this branch's `om stage`
+  and `om origin`, the row runner's call rate and heterozygosity to every printed digit and its
+  stage, zygosity and origin class on all five rows. So the gap is the missing file-scope step, not
+  R1. The bar stays recorded failed.
+- **B2.1 holds.** Set C 135 of 135, set D 4 of 4 and set S 3 of 3 byte-identical before and after
+  (exit code, stdout, stderr less the memory line).
+- **B2.2 holds.** GSE93353 Batch 2 peaks at 962 MB after, 2,462 MB before. Batch 1: 1,647 MB to
+  713 MB.
+- **B3.1 holds.** The 15 runs of the reader lane's T2 to T9 files are byte-identical before and after,
+  the 13 refusals among them in the same words.
+- **B3.2 holds.** GSE33522 raw XY and its Final Report, whole, are refused in 4.3 and 1.8 seconds
+  with the words the prefix cut gives on `integrate-1` (Final Report without its genotype columns).
+  Before, the prefix cut alone took about six minutes and the whole raw file was stopped unfinished.
+- **B3.3 holds.** Set A 104 of 104 byte-identical (103 in the lane's run; row A097 was cut short when
+  the lanes stopped and was run again on both trees by the release lane, identical, and identical to
+  the stored before run). Set M 4 of 4.
+
+**Ruling on R1, by the science, the bar not moved.** The withdrawal clause above would leave R1 out
+for B1.2. Left out, the command line keeps printing that every row of a conflicting id was left out
+while it reads them, which is the false statement this branch exists to remove, and B1.1 shows R1
+leaves out exactly what `reader.readLines` leaves out. B1.2's gap is the command line's missing
+file-scope step, measured above, which R1 does not touch. So R1 stays with R2 and R3, B1.2 stays
+recorded failed, and the file-scope step for `om stage` stays open with rule N1 F4. The owner can
+overrule.
