@@ -326,25 +326,37 @@ function streamFile(path: string) {
           return die(`${path}: Not scored: its gzip stream is damaged or cut short, so the file cannot be read whole.`)
         }
       }
-      const dec = new TextDecoder()
+      // EACH LINE DECODED FROM ITS OWN BYTES (STREAM-FIX-2026-12-11-rule.md R2). A line sliced out of
+      // a decoded block keeps the whole block alive while any piece of it is kept: on a wide table the
+      // reader then held 472 MB where it read 39 MB. No multibyte UTF-8 character holds the newline
+      // byte, so the bytes split where the text does. A leading byte-order mark is dropped, as
+      // TextDecoder drops it.
       const buf = Buffer.alloc(1 << 20)
-      let carry = ''
+      let carry = Buffer.alloc(0)
+      let first = true
+      const text = (b: Buffer, s: number, e: number): string => {
+        const t = b.toString('utf8', s, e)
+        if (!first) return t
+        first = false
+        return t.charCodeAt(0) === 0xfeff ? t.slice(1) : t
+      }
+      function* cut(b: Buffer): Generator<string> {
+        const all = carry.length ? Buffer.concat([carry, b]) : b
+        let s = 0
+        for (let i = all.indexOf(10); i >= 0; s = i + 1, i = all.indexOf(10, s)) yield text(all, s, i)
+        carry = Buffer.from(all.subarray(s))
+      }
       try {
         for (let chunk: Buffer | null = raw0; chunk;) {
-          for (const b of z ? inflate(() => z.push(chunk!)) : [chunk]) {
-            carry += dec.decode(b, { stream: true })
-            let i = carry.indexOf('\n')
-            while (i >= 0) { yield carry.slice(0, i); carry = carry.slice(i + 1); i = carry.indexOf('\n') }
-          }
+          for (const b of z ? inflate(() => z.push(chunk!)) : [chunk]) yield* cut(b)
           const n = readSync(fd, buf, 0, buf.length, null)
           chunk = n ? buf.subarray(0, n) : null
         }
       } finally { closeSync(fd) }
-      if (z) for (const b of inflate(z.end)) carry += dec.decode(b, { stream: true })
-      carry += dec.decode()
-      // The lines the last chunk ended on are still in the carry after the trailer.
-      const rest = carry.split('\n')
-      for (let i = 0; i < rest.length; i += 1) if (i < rest.length - 1 || rest[i]) yield rest[i]
+      if (z) for (const b of inflate(z.end)) yield* cut(b)
+      // The last line, where the file does not end on a newline.
+      const last = carry.length ? text(carry, 0, carry.length) : ''
+      if (last) yield last
     },
   }
 }
@@ -373,15 +385,26 @@ function shippedMap(): platform.MarkerMap | null {
  *
  * AS THE PAGE READS IT (dropped.asSamples). A format carrying no position whose head names more than
  * one sample is refused from the head; with no `--marker-map`, such a format is placed through the
- * run chip's shipped map, the one the page fetches (R6). Every other file streams to its end and is
- * refused after, as the page refuses it.
+ * run chip's shipped map, the one the page fetches (R6). A file its head names (platform.fileKind) is
+ * refused from the head with the words its whole read gives (STREAM-FIX R3). Every other file
+ * streams to its end and is refused after, as the page refuses it.
  */
 function readArray(path: string) {
   const file = streamFile(path)
   // A format that is more than one file is read as a set, from the files beside the one named.
   if (reader.filesetPart(file.head)) return readFileset(path)
   const head = reader.lineReader()
-  for (const l of file.headLines()) head.push(l)
+  const headLines = file.headLines()
+  for (const l of headLines) head.push(l)
+  // A file its first lines already name (IDAT, CEL, CHP, GenePix, CN5, a Final Report without
+  // alleles) is refused here with the words the whole read gives, not after a read of hours
+  // (STREAM-FIX-2026-12-11-rule.md R3). A head the reader reads is not looked at.
+  if (!head.format) {
+    const sniff = platform.unreadableTally(null)
+    for (const l of headLines) sniff.push(l)
+    const kind = sniff.kind()
+    if (kind) die(`${path}: ${kind}`)
+  }
   const positionless = head.format !== null && dropped.POSITIONLESS.has(head.format)
   const headMany = positionless ? reader.manySamples(head) : null
   if (headMany) die(`${path}: ${headMany}`)
@@ -402,11 +425,14 @@ function readArray(path: string) {
   if (many) die(`${path}: ${many}`)
   // What the reader did to the file (rule I1), said as it is read; nothing for a clean file.
   for (const s of rd.said) process.stderr.write(`om: ${path}: ${s}\n`)
-  if (positionless && !given && !rows.length) {
+  // An id written again with different values is left out whole, its first row too, as
+  // reader.readLines leaves it (reader rule I1 R4; STREAM-FIX-2026-12-11-rule.md R1).
+  const kept = rd.conflicting.size ? rows.filter((r) => !rd.conflicting.has(r.probesetId)) : rows
+  if (positionless && !given && !kept.length) {
     die(dropped.nonePlacedText(path, rd.format, Object.values(rd.dropped as Record<string, number>).reduce((a, b) => a + b, 0)))
   }
-  provenChip(path, rows, rd.missing)
-  return rows
+  provenChip(path, kept, rd.missing)
+  return kept
 }
 
 /**
