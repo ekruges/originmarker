@@ -10,6 +10,8 @@
  * Self-check:  node src/fileScope.check.ts
  */
 import type { BuildCall } from './ingest.ts'
+import type { ParentageResult } from './parentage.ts'
+import { dropParentGaps } from './pageSays.ts'
 import { CHIP, IN_FILE_SHARE } from './platform.ts'
 
 /**
@@ -92,6 +94,16 @@ export function parentNotice(who: 'father' | 'mother', notIn: readonly string[],
   }
 }
 
+/** What the card says of what the file reader did to a file (rule I1); null where it did nothing. */
+export function readerNotice(said: readonly string[], who?: 'father' | 'mother'): { key: string; headline: string; body: string } | null {
+  if (!said.length) return null
+  return {
+    key: who ? `${who}-file-read` : 'file-read',
+    headline: who ? `THE ${who.toUpperCase()}'S FILE WAS NOT READ AS WRITTEN IN FULL.` : 'THIS FILE WAS NOT READ AS WRITTEN IN FULL.',
+    body: said.join(' '),
+  }
+}
+
 /**
  * What the card says where the assembly of the file's positions is not determined (ingest.buildVerdict);
  * null where it is. Positions are read as the file gives them, and the chromosome arms, features and
@@ -118,6 +130,35 @@ export function fileReadOf(
   const scope = scopeOf(notIn)
   const notices = [incompleteNotice(notIn, unread), chip ? null : UNCHECKED, build ? assemblyNotice(build) : null].filter((n) => n !== null)
   return { ...(scope ? { fileScope: scope } : {}), ...(notices.length ? { fileNotices: notices } : {}) }
+}
+
+/** What one file of a run holds short of the whole: the chromosomes `notInFile` names (their rows
+ *  are not read), the lines not read as a marker (LineReader.unread) and what the reader said. */
+export interface FileGaps { notIn: readonly string[]; unread: number; said: readonly string[] }
+
+/**
+ * What a scored sample's result says of its files: the sample's own (fileReadOf, readerNotice), then
+ * each parent's, said once, with the cell read on the chromosomes a parent's file does not hold as
+ * with no parent loaded there (pageSays.dropParentGaps). `parents` pairs each parent's gaps with who
+ * it is and the result read against it. THE PAGE, THE ROW RUNNER AND THE COMMAND LINE ALL CALL
+ * THIS, so no surface says a file's scope another way. Each must also leave the rows of `notIn` out
+ * of every read, as the page does.
+ */
+export function sayFileScope(
+  result: ParentageResult, profile: { byChrom: ReadonlyMap<string, { markers: number }>; build?: BuildCall }, sample: FileGaps,
+  parents: readonly (readonly [FileGaps | undefined, 'father' | 'mother', ParentageResult | undefined])[],
+): void {
+  Object.assign(result, fileReadOf(profile.byChrom, sample.unread, profile.build))
+  const add = (n: { key: string; headline: string; body: string } | null) => { if (n) result.fileNotices = [...result.fileNotices ?? [], n] }
+  add(readerNotice(sample.said))
+  for (const [g, who, on] of parents) {
+    if (!g) continue
+    add(parentNotice(who, g.notIn, g.unread))
+    add(readerNotice(g.said, who))
+    if (on) dropParentGaps(on, g.notIn)
+  }
+  const pn = parents.flatMap(([g]) => g?.notIn ?? [])
+  if (pn.length) result.parentScope = scopeOf([...sample.notIn, ...pn]) ?? 'chromosomes 1 to 22'
 }
 
 /**

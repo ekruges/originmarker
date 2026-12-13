@@ -15,10 +15,16 @@
 // real material; when that is unset it says so rather than passing quietly.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readdirSync, readFileSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
+
+// Every fixture folder this check makes is removed when it exits, failed or not. /tmp on the dev box
+// is memory, and each run makes four folders holding two full arrays each.
+const made: string[] = []
+process.on('exit', () => { for (const d of made) rmSync(d, { recursive: true, force: true }) })
+const tmpDir = (prefix: string) => { const d = mkdtempSync(join(tmpdir(), prefix)); made.push(d); return d }
 
 const W = new URL('../web/src/', import.meta.url).pathname
 const ingest = await import(`${W}ingest.ts`)
@@ -319,7 +325,7 @@ const cliComparable = (a: ReturnType<typeof cliAnswer>) => ({
 // ---------------------------------------------------------------- 1. the synthetic array
 {
   const { parent, sample } = synthesise()
-  const dir = mkdtempSync(join(tmpdir(), 'om-cross-'))
+  const dir = tmpDir('om-cross-')
   writeFileSync(join(dir, 'parent.probes'), parent)
   writeFileSync(join(dir, 'sample.probes'), sample)
 
@@ -363,7 +369,7 @@ const cliComparable = (a: ReturnType<typeof cliAnswer>) => ({
 // has to be MEASURED rather than inherited from a genome-level call.
 {
   const { parent, sample } = synthesiseBiparental()
-  const dir = mkdtempSync(join(tmpdir(), 'om-cross-bi-'))
+  const dir = tmpDir('om-cross-bi-')
   writeFileSync(join(dir, 'parent.probes'), parent)
   writeFileSync(join(dir, 'sample.probes'), sample)
 
@@ -407,7 +413,7 @@ const cliComparable = (a: ReturnType<typeof cliAnswer>) => ({
 // the same three files differently.
 {
   const { parent, mother, sample } = synthesiseBiparental()
-  const dir = mkdtempSync(join(tmpdir(), 'om-cross-two-'))
+  const dir = tmpDir('om-cross-two-')
   writeFileSync(join(dir, 'parent.probes'), parent)
   writeFileSync(join(dir, 'mother.probes'), mother)
   writeFileSync(join(dir, 'sample.probes'), sample)
@@ -456,9 +462,11 @@ const cliComparable = (a: ReturnType<typeof cliAnswer>) => ({
   const r = rng(20261116)
   // Markers per chromosome, the same count and for the same reason as PER_CHROM: a file holding
   // under half of every chromosome the chip carries is not enough file to read (notEnoughFile).
+  // Ids the shipped founder panel holds, which is what the chip is recognised by; `--panel` below
+  // names only the frequencies the parent check reads (CHIP-ROUTE-2026-12-11-rule.md R2).
   const N = PER_CHROM
   const ids: [string, string, number][] = CHROMS.flatMap((c) => Array.from({ length: N }, (_, i) =>
-    [c, `AX-f${c}-${i}`, 100_000 + i * 40_000] as [string, string, number]))
+    [c, idOf(c, i), 100_000 + i * 40_000] as [string, string, number]))
   // Rare alleles across the parent check's range of founder frequencies, on either allele.
   const q = ids.map((_, i) => { const f = 0.06 + 0.12 * r(); return i % 2 ? f : 1 - f })
   const allele = (i: number) => (r() < q[i] ? 1 : 0)
@@ -470,7 +478,7 @@ const cliComparable = (a: ReturnType<typeof cliAnswer>) => ({
   const file = (g: number[]) => [HEAD, ...ids.map(([c, id, pos], i) => [id, c, pos, '0.0000',
     g[i] === 1 ? '0.5000' : g[i] === 0 ? '0.0200' : '0.9800', '2.0', String(g[i]), '1'].join('\t'))].join('\n')
   const panelText = ['probeset\tfreqB\tn', ...ids.map(([, id], i) => `${id}\t${q[i].toFixed(4)}\t40`)].join('\n')
-  const dir = mkdtempSync(join(tmpdir(), 'om-cross-father-'))
+  const dir = tmpDir('om-cross-father-')
   const arrays: Record<string, number[]> = { 'stranger.probes': stranger, 'father.probes': father,
     'cell1.probes': child(), 'cell2.probes': child(), 'pn.probes': pronucleus }
   for (const [n, g] of Object.entries(arrays)) writeFileSync(join(dir, n), file(g))

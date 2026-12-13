@@ -26,10 +26,26 @@
  * each is scored with one array per other biopsy as the other arrays of its run: the question is
  * what a sister cell adds under 3 Mb, so only the mother's copy is built, at 3 Mb and under.
  *
- * Run: OM_TRIOS=<dir> OM_FATHER=<reconstruction> [OM_SISTERS=1] node --experimental-strip-types \
+ * With OM_INTENSITY_ONLY=1 the stretch takes the donor's log R alone and keeps the recipient's own
+ * genotypes and BAF: a loss that moved the intensity without making the array stop calling markers,
+ * which `scanCopyNumber` cannot nominate, since it nominates from the no-call channel alone. The
+ * transplant above cannot build that mode, because a real monosomic donor's no-call pattern travels
+ * with it. OM_DEPTHS scales the donor's own shift, 1 being the loss the donor carries. Each built
+ * stretch records the shift and the no-call share it actually got, so neither is taken on trust.
+ *
+ * Each construction also records whether a candidate window was NOMINATED and, separately, whether
+ * it cleared the gate. A window that fails the gate leaves neither a segment nor a refusal, so
+ * never nominated and nominated-then-refused are the same silence in a result, and they have
+ * different fixes. See `nomination`.
+ *
+ * The rule all three answer to, written before any was built: audit/validate/RECALL-3.20-rule.md.
+ *
+ * Run: OM_TRIOS=<dir> OM_FATHER=<reconstruction> [OM_SISTERS=1] [OM_INTENSITY_ONLY=1] \
+ *        [OM_DEPTHS=4,2.5,1.5,1,0.6,0.25] [OM_PLACES=0.45] [OM_ARMS=rebuilt] \
+ *        node --experimental-strip-types \
  *        audit/validate/constructed-losses.ts <shard> <shards> <out>
  */
-import { readFileSync, appendFileSync, readdirSync } from 'node:fs'
+import { readFileSync, appendFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { join } from 'node:path'
 
@@ -38,16 +54,27 @@ const ingest = await import(`${W}ingest.ts`)
 const score = await import(`${W}scoreSample.ts`)
 const keys = await import(`${W}answerKeys.ts`)
 const inferredArray = await import(`${W}inferredArray.ts`)
+const segs = await import(`${W}segments.ts`)
 
 const TRIOS = process.env.OM_TRIOS!
 const [shard, shards, out] = [Number(process.argv[2]), Number(process.argv[3]), process.argv[4]]
+// A shard owns its output file and every write below appends. Truncate it once, here: a second run
+// over the same path otherwise leaves two complete sets of records in one file, which still ends in
+// DONE, so every recall count doubles. Appending does not change the directory's mtime, so nothing
+// about the directory shows that it happened.
+writeFileSync(out, '')
 const FATHER = 'GSM4472397'
 /** Autosomes published normal before a cell is a recipient. */
 const MIN_NORMAL = 19
 const SISTERS = process.env.OM_SISTERS === '1'
+/** The stretch takes the donor's log R alone: see the header and RECALL-3.20-rule.md. */
+const INTENSITY_ONLY = process.env.OM_INTENSITY_ONLY === '1'
+/** Factor on the donor's own shift. 1 is the loss the donor carries, and reproduces the shift this
+ *  harness built before depth existed: the multiplication is by one and addition commutes. */
+const DEPTHS = (process.env.OM_DEPTHS ?? '1').split(',').filter(Boolean).map(Number)
 const SIZES_MB = (process.env.OM_SIZES ?? (SISTERS ? '1,1.5,2,3' : '1,1.5,2,3,5,10')).split(',').filter(Boolean).map(Number)
 /** Where a stretch starts, as a share of the chromosome's markers. */
-const PLACES = [0.15, 0.45, 0.75]
+const PLACES = (process.env.OM_PLACES ?? '0.15,0.45,0.75').split(',').filter(Boolean).map(Number)
 const CONTROL_MB = 10
 
 const file = (gsm: string) => join(TRIOS, readdirSync(TRIOS).find((f) => f.startsWith(gsm) && /probes/.test(f))!)
@@ -122,7 +149,12 @@ function parentIndex(path: string) {
   }
   return score.finishParent(acc, ingest.finishProfile(path, byChrom, bafSums, first).build.build, banner)
 }
-const fathers = { measured: parentIndex(file(FATHER)), rebuilt: parentIndex(process.env.OM_FATHER!) }
+/** Which father indexes are scored. One arm is the fallback RECALL-3.20-rule.md names for a box
+ *  that cannot finish both; an index costs an array read, so the unscored one is not built. */
+const ARMS = (process.env.OM_ARMS ?? 'measured,rebuilt').split(',')
+const fathers: Record<string, any> = {}
+if (ARMS.includes('measured')) fathers.measured = parentIndex(file(FATHER))
+if (ARMS.includes('rebuilt')) fathers.rebuilt = parentIndex(process.env.OM_FATHER!)
 
 const median = (xs: number[]) => { const q = [...xs].sort((a, b) => a - b); return q.length ? q[q.length >> 1] : NaN }
 const centre = (rs: any[]) => median(rs.filter((r) => /^\d+$/.test(r.chrom) && r.log2R !== null && Number.isFinite(r.log2R)).map((r) => r.log2R))
@@ -138,9 +170,17 @@ function donor(gsm: string) {
   return d
 }
 
-/** `cell` with its rows on `chrom` in [start, end) replaced by the donor's. */
-function splice(cell: any[], cellCentre: number, d: { byId: Map<string, any>; centre: number }, chrom: string, start: number, end: number) {
-  let n = 0; let first = Infinity; let last = -Infinity
+/**
+ * `cell` with its rows on `chrom` in [start, end) replaced by the donor's, at `depth` of the
+ * donor's own shift. With INTENSITY_ONLY only the log R is taken and the recipient keeps its calls.
+ *
+ * `shift` and `noCall` are what the stretch GOT rather than what it was asked for: the depth factor
+ * and the mode are both claims about the construction, and a measurement that rests on them has to
+ * check them. `shift` is the statistic the gate tests, in the gate's units.
+ */
+function splice(cell: any[], cellCentre: number, d: { byId: Map<string, any>; centre: number }, chrom: string, start: number, end: number, depth = 1) {
+  let n = 0; let first = Infinity; let last = -Infinity; let nc = 0
+  const inside: number[] = []
   const rs = cell.map((r) => {
     if (r.chrom !== chrom || r.pos < start || r.pos >= end) return r
     const x = d.byId.get(r.probesetId)
@@ -148,10 +188,13 @@ function splice(cell: any[], cellCentre: number, d: { byId: Map<string, any>; ce
     n += 1
     if (r.pos < first) first = r.pos
     if (r.pos > last) last = r.pos
-    return { ...r, genotype: x.genotype, baf: x.baf,
-      log2R: x.log2R === null || !Number.isFinite(x.log2R) ? x.log2R : x.log2R - d.centre + cellCentre }
+    const log2R = x.log2R === null || !Number.isFinite(x.log2R) ? x.log2R : cellCentre + (x.log2R - d.centre) * depth
+    if (log2R !== null && Number.isFinite(log2R)) inside.push(log2R)
+    const out = INTENSITY_ONLY ? { ...r, log2R } : { ...r, genotype: x.genotype, baf: x.baf, log2R }
+    if (out.genotype === 'NC') nc += 1
+    return out
   })
-  return { rs, n, first, last }
+  return { rs, n, first, last, shift: median(inside) - cellCentre, noCall: n ? nc / n : NaN }
 }
 
 /** The called autosomal genotypes of an array, as the page keeps them for the other arrays of a run. */
@@ -185,6 +228,116 @@ function absences(res: any): { chrom: string; start: number; end: number; parent
   ]
 }
 const key = (a: { chrom: string; start: number; end: number; parent: string }) => `${a.chrom}:${a.start}-${a.end}:${a.parent}`
+
+/**
+ * Every copy-loss segment of a result, printed or withheld.
+ *
+ * THE CHANNEL `scanCopyNumber` FEEDS, which this harness has never counted: `absences` above reads
+ * the allele scan alone, and the allele scan cannot see a loss built out of intensity. A candidate
+ * that was nominated and then failed the intensity gate leaves neither a segment nor a refusal, so
+ * a miss here is read against the shift the stretch got: see RECALL-3.20-rule.md, section 6.
+ */
+function copyLosses(res: any): { chrom: string; start: number; end: number; printed: boolean; score: number; edges: number[] | null }[] {
+  const of = (s: any, printed: boolean) => ({ chrom: s.chrom, start: s.startBp, end: s.endBp, printed, score: s.score,
+    edges: s.refined ? [s.refined.startBp, s.refined.endBp] : null })
+  return [
+    ...(res.segments ?? []).filter((s: any) => s.kind === 'copy-loss').map((s: any) => of(s, true)),
+    ...(res.refusals ?? []).filter((x: any) => x.claim === 'segment' && x.withheld?.kind === 'copy-loss')
+      .map((x: any) => of(x.withheld, false)),
+  ]
+}
+const copyKey = (a: { chrom: string; start: number; end: number }) => `${a.chrom}:${a.start}-${a.end}:copy-loss`
+
+/**
+ * Was a candidate window NOMINATED at all, and did it then clear the gate? Two different defects.
+ *
+ * WHY IT CANNOT BE READ OFF THE RESULT. `scanCopyNumber` nominates a window and only then tests
+ * the intensity. A window that fails that test leaves neither a segment nor a refusal, so a loss
+ * never nominated and a loss nominated and refused are the same silence in the output. They have
+ * different fixes: the first is the nomination channel, the second is the shipped gate.
+ *
+ * The nomination step is run here on its own, with the caller's own inputs rather than with
+ * approximations of them: `scanChromosome` over the same `absent: !called` flag, the same
+ * `externalNull` over the sample's other autosomes, and the genome median over the same reference
+ * chromosomes the result names in `copyReference`. Nothing in web/src is changed; its functions are
+ * called. `scoreSample.ts` builds `cnByChrom` from every autosomal marker with
+ * `called = genotype !== 'NC'`, which is what is rebuilt below.
+ *
+ * `gate` is this window's median log R against the genome median, tested at SEGMENT_LRR_SHIFT: the
+ * same statistic, units and bound `scanCopyNumber` applies. Where `nominated` and `gate` and
+ * `spanOk` all hold and the tool still reported nothing, something downstream dropped it, and that
+ * is a third thing worth seeing.
+ *
+ * TWO CHANNELS, NAMED APART. `nom*` is the no-call channel `scanCopyNumber` nominates from. `low*`
+ * is the intensity lower tail `scanCopyLoss` nominates from where the branch under test has that
+ * arm, built with the same cut and the same null that arm is given: the quantile complement of
+ * GAIN_NOMINATION_QUANTILE over the sample's own reference markers, and `externalNull` over the
+ * profile's per-chromosome low rates. Where the branch has no such arm the `low*` fields are null,
+ * so the same harness reads both branches and the two runs stay comparable cell by cell. Whether a
+ * window the low channel raises would be REPORTED is not asked here: that is the gate, recorded
+ * next to it, and the segment list is what settles it.
+ */
+function nomination(rs: any[], chrom: string, start: number, end: number, reference: string[] | null) {
+  const none = { nominated: false, nomScore: null, nomDelta: null, nomSpan: null, nomNull: null, gate: null, spanOk: null,
+    lowNominated: null, lowScore: null, lowDelta: null, lowSpan: null, lowNull: null, lowGate: null, lowSpanOk: null, lowCut: null }
+  const cn = new Map<string, { chrom: string; pos: number; called: boolean; log2R: number | null }[]>()
+  for (const r of rs) {
+    if (!/^\d+$/.test(r.chrom)) continue
+    const a = cn.get(r.chrom) ?? []
+    a.push({ chrom: r.chrom, pos: r.pos, called: r.genotype !== 'NC', log2R: r.log2R })
+    cn.set(r.chrom, a)
+  }
+  const noCall = new Map<string, [number, number]>()
+  for (const [c, ms] of cn) noCall.set(c, [ms.length, ms.filter((m) => !m.called).length])
+  const ref = reference && reference.length >= 8 ? new Map([...cn].filter(([c]) => reference.includes(c))) : cn
+  const lrr = [...ref.values()].flat().map((m) => m.log2R)
+    .filter((x): x is number => x !== null && Number.isFinite(x)).sort((a, b) => a - b)
+  const genomeLrr = lrr.length ? lrr[lrr.length >> 1] : 0
+  const ms = (cn.get(chrom) ?? []).slice().sort((a, b) => a.pos - b.pos)
+  /** One channel: its window over the stretch, if any, with the gate and the span floor on it. */
+  const read = (absent: (m: (typeof ms)[number]) => boolean, nullRate: number) => {
+    const windows = segs.scanChromosome(
+      ms.map((m) => ({ chrom: m.chrom, pos: m.pos, absent: absent(m) })), nullRate,
+    )
+    // The nominated window covering most of the stretch, by the same preference the hits use.
+    const h = windows.filter((w: any) => w.startBp < end && w.endBp > start)
+      .sort((a: any, b: any) => (Math.min(b.endBp, end) - Math.max(b.startBp, start))
+        - (Math.min(a.endBp, end) - Math.max(a.startBp, start)))[0]
+    if (!h) return null
+    const inside = ms.filter((m) => m.pos >= h.startBp && m.pos <= h.endBp && m.log2R !== null)
+      .map((m) => m.log2R as number).sort((a, b) => a - b)
+    const delta = inside.length ? inside[inside.length >> 1] - genomeLrr : NaN
+    const spanBp = segs.segmentCoords(h).spanBp
+    return { score: h.score, span: spanBp, delta: Number.isFinite(delta) ? delta : null,
+      gate: Number.isFinite(delta) ? delta <= -segs.SEGMENT_LRR_SHIFT : null,
+      spanOk: spanBp >= segs.MIN_SEGMENT_SPAN_BP }
+  }
+  const nullNoCall = segs.externalNull(noCall, chrom)
+  const a = read((m) => !m.called, nullNoCall)
+  // The intensity lower tail, and only where the branch under test ships that arm: on a branch
+  // without it these stay null rather than being approximated, so a run of each is comparable.
+  let lowPart = {}
+  if (typeof segs.scanCopyLoss === 'function') {
+    // `ref` is the per-chromosome map of the reference chromosomes, which is what `scoreSample`
+    // passes as `referenceCn`: the cut is a property of the whole set and must not be re-derived
+    // per chromosome.
+    const p = segs.highLrrProfile(ref, 1 - segs.GAIN_NOMINATION_QUANTILE, true)
+    const nullLow = segs.externalNull(p.byChrom, chrom)
+    const b = read((m) => m.log2R !== null && m.log2R < p.cut, nullLow)
+    lowPart = { lowNominated: !!b, lowCut: p.cut, lowNull: nullLow, lowScore: b?.score ?? null,
+      lowSpan: b?.span ?? null, lowDelta: b?.delta ?? null, lowGate: b?.gate ?? null,
+      lowSpanOk: b?.spanOk ?? null }
+  }
+  const nom = a ? { nominated: true, nomScore: a.score, nomSpan: a.span, nomDelta: a.delta,
+    gate: a.gate, spanOk: a.spanOk } : {}
+  return { ...none, nomNull: nullNoCall, ...nom, ...lowPart }
+}
+/** Share of the cell's called autosomal rows that are no-calls: what a built stretch is read against. */
+function noCallShare(rs: any[]): number {
+  let n = 0; let nc = 0
+  for (const r of rs) { if (!/^\d+$/.test(r.chrom)) continue; n += 1; if (r.genotype === 'NC') nc += 1 }
+  return n ? nc / n : NaN
+}
 
 /**
  * Where a control stretch comes from: recipients read as two genomes with no drop-in that print no
@@ -242,10 +395,13 @@ for (const gsm of CELLS.filter((_, i) => i % shards === shard)) {
   const cellCentre = centre(cell)
   const sibs = SISTERS ? sistersOf(gsm).map(calls) : []
   const base: Record<string, Set<string>> = {}
+  const baseCopy: Record<string, Set<string>> = {}
+  const cellNoCall = noCallShare(cell)
   const busy = new Set<string>()
   for (const [arm, pat] of Object.entries(fathers)) {
     const res = await scoreRows(cell, pat, gsm, sibs)
     base[arm] = new Set(absences(res).map(key))
+    baseCopy[arm] = new Set(copyLosses(res).map(copyKey))
     for (const a of absences(res)) busy.add(a.chrom)
     appendFileSync(out, JSON.stringify({ gsm, arm, direction: 'as read', stage: res.stage?.stage, zygosity: res.zygosity,
       dropIn: res.stage?.dropInCorrected ?? null, absences: absences(res).length, sisters: sibs.length,
@@ -268,10 +424,13 @@ for (const gsm of CELLS.filter((_, i) => i % shards === shard)) {
     for (const kind of kinds) {
       if (!kind.from) continue
       const d = donor(kind.from)
+      // A control has no loss to be shallow, so scaling it only shrinks its noise: it is built at
+      // full depth, which is the noisiest and so the most permissive null.
+      const depths = kind.direction === 'control' ? [1] : DEPTHS
       for (const place of PLACES) {
-        for (const mb of kind.sizes) {
+        for (const mb of kind.sizes) for (const depth of depths) {
           const start = places[Math.floor(place * places.length)]; const end = start + mb * 1e6
-          const { rs, n, first, last } = splice(cell, cellCentre, d, job.chrom, start, end)
+          const { rs, n, first, last, shift, noCall } = splice(cell, cellCentre, d, job.chrom, start, end, depth)
           for (const [arm, pat] of Object.entries(fathers)) {
             const res = await scoreRows(rs, pat, gsm, sibs)
             const all = absences(res)
@@ -279,14 +438,30 @@ for (const gsm of CELLS.filter((_, i) => i % shards === shard)) {
             const hits = all.filter((a) => a.chrom === job.chrom && a.parent === job.lost && a.start < end && a.end > start)
               .sort((a, b) => (Math.min(b.end, end) - Math.max(b.start, start)) - (Math.min(a.end, end) - Math.max(a.start, start)))
             const hit = hits[0]
+            // The copy-loss segment covering most of the stretch, if any: the other channel.
+            const allCopy = copyLosses(res)
+            const copies = allCopy.filter((a) => a.chrom === job.chrom && a.start < end && a.end > start)
+              .sort((a, b) => (Math.min(b.end, end) - Math.max(b.start, start)) - (Math.min(a.end, end) - Math.max(a.start, start)))
+            const cp = copies[0]
+            const nom = nomination(rs, job.chrom, start, end, res.copyReference ?? null)
             appendFileSync(out, JSON.stringify({
-              gsm, arm, direction: kind.direction, lost: job.lost, chrom: job.chrom, donor: kind.from, mb, start, end, rows: n,
+              gsm, arm, mode: INTENSITY_ONLY ? 'intensity' : 'transplant',
+              direction: kind.direction, lost: job.lost, chrom: job.chrom, donor: kind.from, mb, depth, start, end, rows: n,
               first, last,
+              // What the stretch got, against what the gate asks and what the recipient's own rate is.
+              builtShift: Number.isFinite(shift) ? shift : null, noCallIn: Number.isFinite(noCall) ? noCall : null,
+              noCallBase: Number.isFinite(cellNoCall) ? cellNoCall : null,
               found: hit ? (hit.printed ? 'printed' : 'withheld') : 'missed',
               runStart: hit?.start ?? null, runEnd: hit?.end ?? null, score: hit?.score ?? null, lrrShift: hit?.lrrShift ?? null,
               lrrZ: hit?.lrrZ ?? null, shortBy: hit?.shortBy ?? null, edges: hit?.edges ?? null,
+              foundCopy: cp ? (cp.printed ? 'printed' : 'withheld') : 'missed',
+              copyStart: cp?.start ?? null, copyEnd: cp?.end ?? null, copyScore: cp?.score ?? null, copyEdges: cp?.edges ?? null,
+              // Nomination and the gate, apart: see `nomination` above.
+              ...nom,
               // Runs that the recipient as read does not have and that are not the one built.
               extra: all.filter((a) => a !== hit && !base[arm].has(key(a))).map((a) => `${a.chrom}:${(a.start / 1e6).toFixed(1)}-${(a.end / 1e6).toFixed(1)}:${a.parent}:${a.printed ? 'printed' : 'withheld'}`),
+              extraCopy: allCopy.filter((a) => a !== cp && !baseCopy[arm].has(copyKey(a)))
+                .map((a) => `${a.chrom}:${(a.start / 1e6).toFixed(1)}-${(a.end / 1e6).toFixed(1)}:${a.printed ? 'printed' : 'withheld'}`),
             }) + '\n')
           }
         }

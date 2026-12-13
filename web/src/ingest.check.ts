@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 // since no published method exists for this scan.
 import assert from 'node:assert/strict'
 import {
-  accumulate, accumulateBaf, accumulateBuild, assessRelatedness, binomUpperTail, buildVerdict, callSex, criticalNocalls, detectBuild, detectProduct, emptyBafSums, emptyBuildSums, estimateDropout, finishProfile, gates, headerMap, idPrefixOf, parseRow, profileText, scanNocallClusters, verifyCoding, type ChromStats, type ProbeRow, type SampleProfile,
+  accumulate, accumulateBaf, accumulateBuild, assessRelatedness, cellsOf, chromName, emptyCellTally, genotypeOf, markerId, valueOf, binomUpperTail, buildVerdict, callSex, criticalNocalls, detectBuild, detectProduct, emptyBafSums, emptyBuildSums, estimateDropout, finishProfile, gates, headerMap, idPrefixOf, parseRow, profileText, scanNocallClusters, verifyCoding, type ChromStats, type ProbeRow, type SampleProfile,
 } from './ingest.ts'
 import { isAutosome } from './parentage.ts'
 import { CHIP } from './platform.ts'
@@ -539,3 +539,38 @@ console.log('ingest.check.ts: all assertions passed')
 }
 
 console.log('ingest.check.ts: three real export shapes pinned')
+
+// --- rule I1: a cell reads the same on every path (READER-I1-2026-12-11-rule.md) ----------------
+{
+  // R1, quoting: a delimiter inside quotes is part of the cell, "" is one quote mark.
+  assert.deepEqual(cellsOf('"a,b",c,"d""e"', ','), ['a,b', 'c', 'd"e'])
+  assert.deepEqual(cellsOf('a,b,,c', ','), ['a', 'b', '', 'c'])
+  // R2, one chromosome set; a name outside it is kept as written.
+  for (const [raw, want] of [['23', 'X'], ['x', 'X'], ['chrx', 'X'], ['24', 'Y'], ['y', 'Y'], ['25', 'XY'],
+    ['xy', 'XY'], ['26', 'MT'], ['M', 'MT'], ['chrM', 'MT'], ['mt', 'MT'], ['chr7', '7'], ['0', '0'],
+    ['Un_gl000220', 'Un_gl000220']]) assert.equal(chromName(raw), want, raw)
+  // R3, a known id family in another case, digits after.
+  for (const [raw, want] of [['ax-123', 'AX-123'], ['AFFX-9', 'Affx-9'], ['RS42', 'rs42'], ['ax-12a', 'ax-12a'],
+    ['AX-123', 'AX-123'], ['cg0001', 'cg0001']]) assert.equal(markerId(raw), want, raw)
+  // R5, genotypes: read, no value, or unknown.
+  for (const [raw, want] of [['aa', 'AA'], ['ab', 'AB'], ['ba', 'AB'], ['bb', 'BB'], ['nc', 'NC'], ['nocall', 'NC'],
+    ['A/B', 'AB'], ['b|b', 'BB'], ['0/0', 'AA'], ['0/1', 'AB'], ['1|0', 'AB'], ['1/1', 'BB'], ['./.', 'NC'],
+    ['.|.', 'NC'], ['-1', 'NC'], ['', 'NC']]) {
+    assert.deepEqual(genotypeOf(raw), { gt: want, ok: true }, `genotype ${JSON.stringify(raw)}`)
+  }
+  for (const raw of ['AG', 'a/c', '1/2', 'x', 'A', 'ABB', '-']) assert.equal(genotypeOf(raw).ok, false, raw)
+  // R5, numbers: a decimal comma only where it can be nothing else.
+  for (const [raw, want] of [['0.5', 0.5], ['0,5', 0.5], ['-1,25e-3', -0.00125], ['1e-3', 0.001], ['.5', 0.5],
+    ['', null], ['NaN', null], ['na', null], ['N/A', null], ['inf', null], ['-Infinity', null], ['-', null], ['.', null]] as const) {
+    assert.equal(valueOf(raw), want, `value ${JSON.stringify(raw)}`)
+  }
+  for (const raw of ['1,234.5', '1,2,3', 'abc', '0.5x']) assert.equal(valueOf(raw), undefined, raw)
+  // All of it through parseRow, which every Axiom read uses; an unknown cell is counted, not read.
+  const t = emptyCellTally()
+  const qm = headerMap('"probeset_id","chr","position","genotype","baf"')!
+  const r = parseRow('"ax-7","x","100","ab","0,25"', qm, t)!
+  assert.deepEqual([r.probesetId, r.chrom, r.genotype, r.baf, r.unreadableGenotype], ['AX-7', 'X', 'AB', 0.25, false])
+  assert.equal(parseRow('AX-8,1,5,AA,0.5q', qm, t)!.baf, null)
+  assert.deepEqual([t.unknown, t.forms, t.valued], [{ baf: 1 }, { baf: ['0.5q'] }, { baf: 1 }])
+  console.log('ingest.check.ts: rule I1 cells read as the rule says')
+}

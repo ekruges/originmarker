@@ -20,6 +20,7 @@ import {
   type ChipProfile, type OtherChip,
 } from '../../web/src/platform.ts'
 import { readLines, manySamples } from '../../web/src/reader.ts'
+import { notInFile, sayFileScope, type FileGaps } from '../../web/src/fileScope.ts'
 import { sexCall } from '../../web/src/sexing.ts'
 import { classify } from '../../web/src/parentage.ts'
 
@@ -29,11 +30,28 @@ export function rows(path: string): any[] {
   const { reader, rows: o } = readLines(lines, other?.markers)
   if (!reader.format) throw new ChipRefused(path, { text: unreadableLines(lines, axiomPanel.freqB),
     causes: missingRequired(reader.firstHeader) })
+  if (reader.refusal) throw new ChipRefused(path, { text: reader.refusal, causes: [reader.refusal] })
   const many = manySamples(reader)
   if (many) throw new ChipRefused(path, { text: many, causes: [many] })
+  if (reader.said.length) readerSaid.set(path, reader.said)
+  unreadOf.set(path, reader.unread)
   checkChip(path, o, reader.missing)
   return o
 }
+const unreadOf = new Map<string, number>()
+/** A file's rows on the chromosomes it holds, against the run's chip: the rows of those
+ *  `fileScope.notInFile` names are not read, as on the page; with what the file holds short of the whole. */
+function scoped(path: string): { rows: any[]; gaps: FileGaps } {
+  const all = rows(path)
+  const byChrom = new Map()
+  for (const r of all) accumulate(r, byChrom)
+  const notIn = notInFile(byChrom)
+  const out = new Set(notIn)
+  return { rows: notIn.length ? all.filter((r) => !out.has(r.chrom)) : all,
+    gaps: { notIn, unread: unreadOf.get(path) ?? 0, said: readerSaid.get(path) ?? [] } }
+}
+/** What the file reader said of each file read (rule I1), by path; a clean file has no entry. */
+export const readerSaid = new Map<string, readonly string[]>()
 const rawPanel = parsePanel(text(new URL(`../../web/public/${FOUNDER_PANEL_PATH}`, import.meta.url).pathname))
 const axiomPanel = panelThrough(rawPanel, AXIOM.PANEL_ID_MAP)
 /** The panel as the run's chip reads it. */
@@ -84,13 +102,16 @@ function checkChip(path: string, rs: any[], missing: readonly string[]) {
   chipOfPath.set(path, call.profile)
 }
 const parents = new Map<string, any>()
+/** A parent's file short of the whole, by its index, as the page keeps it. */
+const parentGaps = new Map<object, FileGaps>()
 export function parentIndex(path: string, role: 'paternal' | 'maternal' = 'paternal') {
   if (path === '-') return noParent()
   if (parents.has(path)) return parents.get(path)
   const banner = parseInferredBanner(text(path).slice(0, MARK_BYTES)) ?? undefined
   const acc = emptyParent()
   const byChrom = new Map(); const bafSums = emptyBafSums(); let first = ''
-  for (const r of rows(path)) {
+  const { rows: rs, gaps } = scoped(path)
+  for (const r of rs) {
     if (!first) first = r.probesetId
     accumulate(r, byChrom); accumulateBaf(r, bafSums); collectParentRow(r, acc)
   }
@@ -100,6 +121,7 @@ export function parentIndex(path: string, role: 'paternal' | 'maternal' = 'pater
   const refused = parentRoleRefusal(profile, !!banner, role)
   if (refused) throw new Error(`${path} is ${refused}`)
   parents.set(path, idx)
+  if (gaps.notIn.length || gaps.unread || gaps.said.length) parentGaps.set(idx, gaps)
   return idx
 }
 
@@ -114,7 +136,7 @@ const callsOf = new Map<string, Calls>()
 export function calls(path: string): Calls {
   let m = callsOf.get(path)
   if (!m) {
-    const rs = rows(path).filter((r) => /^\d+$/.test(r.chrom))
+    const rs = scoped(path).rows.filter((r) => /^\d+$/.test(r.chrom))
     for (const r of rs) {
       if (!probeIndex.has(r.probesetId)) { probeIndex.set(r.probesetId, probeIndex.size); probeChrom.push(r.chrom) }
     }
@@ -144,7 +166,8 @@ export function collectArray(id: string, path: string, parentPath: string, other
   const acc = emptyCollected(pat, mat, panel as never)
   const byChrom = new Map(); const bafSums = emptyBafSums(); const builds = emptyBuildSums(); let first = ''
   const sameHom = emptySameHom(); const homTally = emptyHomTally()
-  for (const r of rows(path)) {
+  const { rows: rs, gaps } = scoped(path)
+  for (const r of rs) {
     if (!first) first = r.probesetId
     accumulate(r, byChrom); accumulateBaf(r, bafSums); collectRow(r, pat, mat, acc as never)
     accumulateBuild(r as never, builds)
@@ -153,18 +176,21 @@ export function collectArray(id: string, path: string, parentPath: string, other
     if (p) { addSameHom(sameHom, r.genotype, p, p); addHomozygous(homTally, r.genotype, p) }
   }
   const profile = finishProfile(id, byChrom, bafSums, first, builds)
-  return { pat, mat, acc, profile, sameHom, homTally }
+  return { pat, mat, acc, profile, sameHom, homTally, gaps }
 }
 
 /** One array scored as the page scores it, with the mother's genome-wide reading where both parents
  * are loaded, read as the page reads it, so a record can be built without the mother's tally. */
 export async function scoreArray(id: string, path: string, parentPath: string, otherPath: string | undefined,
   role: string | undefined, sibPaths: string[]) {
-  const { pat, mat, acc, profile, sameHom, homTally } = collectArray(id, path, parentPath, otherPath, role)
+  const { pat, mat, acc, profile, sameHom, homTally, gaps } = collectArray(id, path, parentPath, otherPath, role)
   const res = await scoreSample({ acc, profile, pat, mat, soloRole: role === 'maternal' ? 'maternal' : 'paternal',
     sibs: sibPaths.map(calls),
     sampleName: id, log: () => {} } as never) as any
   const maternal = (acc as any).tm && mat
     ? classify((acc as any).tm, mat.heterozygosity, { role: 'maternal', yBearing: sexCall((acc as any).sex).yBearing }) : null
+  // What the result says of the files' scope, as the page says it: fileScope.sayFileScope.
+  sayFileScope(res, profile, gaps, [[parentGaps.get(pat), role === 'maternal' ? 'mother' : 'father', res],
+    [mat ? parentGaps.get(mat) : undefined, 'mother', maternal ?? undefined]])
   return { pat, mat, acc, profile, sameHom, homTally, res, maternal }
 }
