@@ -1,0 +1,123 @@
+THE CHANNELS' NULL CORRELATION
+  intensity against the allele shoulder, over 204,747 null readings at the small bands of the
+  verified-clean cells: r = 0.220, so the pooled divisor is sqrt(2 + 2r) = 1.562.
+  Measured, not assumed: pooling at an assumed divisor is a different statistic from the
+  one the threshold is read off.
+
+THE NULL POPULATION
+  11,836 uncut coordinates on 44 verified-clean cells, every rung of the ladder against every
+  reference on both sides, so the multiple-scale cost is paid here exactly as at a cut.
+  1 of the cells could not be read at all and are outside every figure.
+  per-band rate 0.0006969 gives a coordinate rate of 1.0% (120 of 11,836)
+  the thresholds that rate reads off, by band of span, over the three references:
+    0.5    Mb  abso d 5.7  abso u 5.1  cell d 5.7  cell u 5.1  with d 6.0  with u 5.0
+    1      Mb  abso d 6.5  abso u 4.8  cell d 6.4  cell u 4.8  with d 6.2  with u 5.0
+    2      Mb  abso d 8.6  abso u 8.4  cell d 8.7  cell u 8.5  with d 9.2  with u 8.1
+    5      Mb  abso d 8.9  abso u 8.9  cell d 8.8  cell u 8.9  with d 9.6  with u 9.0
+    10     Mb  abso d 7.5  abso u 6.7  cell d 7.8  cell u 6.8  with d 8.0  with u 7.6
+    20     Mb  abso d 7.6  abso u 7.0  cell d 7.6  cell u 6.9  with d 8.3  with u 8.4
+    40     Mb  abso d 7.4  abso u 8.7  cell d 7.5  cell u 8.9  with d 12.2  with u 26.4
+    whole  Mb  abso d 10.6  abso u 17.5  cell d 13.5  cell u 14.6  with d 20.9  with u 40.7
+
+THE SHIPPED WINDOW SCAN ON THE SAME NULL
+  a called segment or a whole-chromosome call covers the coordinate: 0% (0 of 11,836)
+  its site verdict refused every coordinate for want of a parental array, so the comparison
+  below reads its segments instead, which is the kinder of its two readings.
+  verdict kinds on the null: not-readable 11836
+
+==============================================================================
+THE HAND CALLER'S READABLE SEGMENTAL ROWS, at the 1% null coordinate rate
+  CAVEAT: 85 rows, 30% of both sheets, name no chromosome, so no coordinate exists to
+  read on them and they are outside every figure here.
+
+  by the hand caller's class:
+                   the cut ladder           the shipped scan         caught by             
+                                                                     both / ladder / shipped
+  loss             97% (28 of 29)           17% (5 of 29)            5 / 23 / 0   recall
+  gain             92% (12 of 13)           31% (4 of 13)            4 / 8 / 0   recall
+  copy-neutral     80% (8 of 10)            0% (0 of 10)             0 / 8 / 0   recall
+  nothing          87% (20 of 23)           4.3% (1 of 23)           1 / 19 / 0   fires
+  every change     92% (48 of 52)           17% (9 of 52)            9 / 39 / 0   the 52 visible plot reads
+
+SET 3, CAUGHT BY THE SHIPPED SCAN AND NOT BY THE LADDER
+  Every one named individually. A net gain does not excuse a loss.
+  EMPTY on the 52 visible plot reads: the ladder catches everything the shipped scan
+  catches here, so there is no regression to explain on this set.
+
+THE RATE AT UNCUT CONTROL SITES, at the same thresholds
+  NOT a false-call rate: 41 of these sites carry the hand caller's own loss calls, and
+  3.1% of array-chromosomes carry a whole-chromosome shift, so some of this is real.
+  the cut ladder:   24% (449 of 1,892)
+  the shipped scan: 6.2% (117 of 1,892)
+  on 184 arrays
+  split by whether the shipped scan called that whole chromosome:
+    on a called whole chromosome:  ladder 97% (102 of 105)   shipped 100% (105 of 105)
+    elsewhere:                     ladder 19% (347 of 1,787)   shipped 0.67% (12 of 1,787)
+    A site inside a called whole-chromosome change is a site inside a real event, so
+    the first line is not an error rate of any kind. Neither line is a false-call rate.
+
+THE SEPARATION, WITH NO THRESHOLD ANYWHERE
+  the extreme reading of the ladder, intensity alone, over each population:
+    loss          n=29   median   26.3   10th    9.5   lowest    4.3
+    gain          n=13   median   21.2   10th   13.8   lowest    7.8
+    copy-neutral  n=10   median   14.9   10th    9.0   lowest    6.6
+    nothing       n=23   median   12.6   10th    7.5   lowest    2.2
+    uncut         n=1892 median    3.7   90th   16.9   99th   64.9   highest  159.6
+  The uncut sites' own tail is what sets the rate above, and these are uncut sites on
+  the SAME cells as the cuts, several of which the hand caller called complex aneuploid.
+
+  ON THE ROWS SHE READ AS 'NOTHING', AND WHY THIS IS NOT SETTLED HERE. The ladder fires at
+  most of them. That is either a wrong call or a step she did not call, and this run does
+  not decide which. The one independent measurement that bears on it says her classes
+  under-call real intensity steps: a separate lane re-measured all TEN of her copy-neutral
+  calls and found ten of ten carry a real step, eight of them a fraction of a copy between
+  0.40 and 0.66, on code sharing nothing with this. That makes a real step at a 'nothing'
+  row plausible but not established, and the honest statement is that the rate at these
+  rows is an upper bound on the ladder's error and a lower bound on her under-call.
+
+THE SAME COMPARISON AT MATCHED RECALL
+  the shipped scan catches 17% (9 of 52) of the 52, and that is its ceiling: it has no threshold
+  left to lower here, because what it misses it never proposed. So recall is matched by
+  tuning the ladder DOWN to its level, which is the comparison that favours it.
+  THE RECALLS CANNOT BE MATCHED, and that is the result rather than a gap in it. At a
+  threshold set ABOVE THE MOST EXTREME READING ANY of the 11,836 verified-clean
+  coordinates produced in its band, the ladder still catches 83% (43 of 52).
+  There is no threshold at which it falls to the shipped scan's 17% (9 of 52), so the fairest
+  comparison available is at that floor:
+    the cut ladder at its strictest:  uncut control sites 17% (328 of 1,892), verified-clean 0.2% (29 of 11,836)
+    the shipped scan:                 uncut control sites 6.2% (117 of 1,892), verified-clean 0% (0 of 11,836)
+    and the ladder catches 83% (43 of 52) of the 52 there against the shipped scan's 17% (9 of 52).
+
+==============================================================================
+THE CONSTRUCTED POSITIVES OF TRUTH SET-A, at the same thresholds
+  Each event read at BOTH its edges, so a cut is scored as a real one is.
+
+  by requested size, in megabases:
+                   the cut ladder           the shipped scan         caught by             
+                                                                     both / ladder / shipped
+  0.5              40% (21 of 52)           0% (0 of 52)             0 / 21 / 0   recall
+  1                52% (26 of 50)           0% (0 of 50)             0 / 26 / 0   recall
+  2                60% (29 of 48)           0% (0 of 48)             0 / 29 / 0   recall
+  5                62% (30 of 48)           31% (15 of 48)           15 / 15 / 0   recall
+  10               70% (35 of 50)           26% (13 of 50)           13 / 22 / 0   recall
+  20               98% (51 of 52)           33% (17 of 52)           17 / 34 / 0   recall
+  40               94% (49 of 52)           17% (9 of 52)            9 / 40 / 0   recall
+  arm              92% (48 of 52)           27% (14 of 52)           14 / 34 / 0   recall
+
+  by copy state (cn0 near-nullisomy, cn1 one copy):
+                   the cut ladder           the shipped scan         caught by             
+                                                                     both / ladder / shipped
+  cn0              96% (195 of 204)         32% (66 of 204)          66 / 129 / 0   recall
+  cn1              47% (94 of 200)          1.0% (2 of 200)          2 / 92 / 0   recall
+  202 events, 404 edges, 202 cells
+
+SET 3 ON THE CONSTRUCTIONS, caught by the shipped scan and not by the ladder: 0
+
+WHAT NEITHER COLUMN DEPENDS ON. The chrY floor and the 0.58 copy-neutral threshold are not
+in the shipped code: noDnaFloor.ts, cutAnchored.ts and the fitted siteVerdict threshold
+exist only on the halted branch robles-s2 and were never merged to main. So no catch of
+either detector can rest on machinery this project has disproved.
+
+SMALL EVENTS. Any rate quoted on an event under about 2 Mb is an UPPER BOUND: no
+window-conjunction rule certifies a cell against a small one-copy event, and the residual
+contamination of the verified-clean set is at most 0.58 events per cell, plausibly ~0.26.

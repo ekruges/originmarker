@@ -180,6 +180,138 @@ const AXIOM_FIELDS = {
   // read by segments.ts
   SEGMENT_LRT: 250,
   SEGMENT_LRR_SHIFT: 1.0,
+  // read by cutLadder.ts
+  /**
+   * Megabases under which the sliding null is the better standardiser, where the event also covers
+   * under COVERAGE_LOCAL of the null's own windows. The measured crossover is 2 to 5 Mb and it is
+   * the span together with the coverage, never the span alone.
+   */
+  SLIDING_NULL_MAX_MB: 2,
+  /** Share of the null's own windows an event may cover before the sliding null stops being the
+   *  better instrument. Under 25% it holds; 25 to 60% it collapses to 13.8% recall. */
+  COVERAGE_LOCAL: 0.25,
+  /** The B-allele band a locus that has lost an allele lands in: the SHOULDER of its pole, not the
+   *  pole and not the middle band. Measured, the shoulders grow 0.182 to 0.325 between a normal
+   *  chromosome and a real one-copy one while the band falls 0.100 to 0.027. */
+  SHOULDER_LO: 0.05,
+  SHOULDER_HI: 0.25,
+  /**
+   * THE CUT-LADDER THRESHOLD, THE POPULATION IT WAS READ OFF AND BOTH RATES, AS ONE RECORD, so no
+   * surface can take one without the others and a printed rate cannot drift from the threshold that
+   * produced the call. cutLadder.cutPoint() is the only reader.
+   *
+   * The threshold is read off NULL WINDOWS OF VERIFIED-CLEAN CELLS and never off a normal quantile:
+   * the two standardisers here are differently calibrated by construction, calibration is
+   * irrelevant to a ranking, and a threshold read off the negatives absorbs a uniform rescale.
+   */
+  CUT_LADDER_SCORE: {
+    /**
+     * |z| a rung must reach, PER BAND OF SPAN and per reference and per direction.
+     *
+     * ONE NUMBER WILL NOT DO, and that is measured rather than argued: the thresholds below run
+     * from 4.75 at a megabase to 40.69 at a whole chromosome, so a single threshold on the
+     * ladder's extreme is set by the widest rungs and nothing small can clear it whatever its own
+     * reading says. A single threshold also hides what the pooled allele channel is worth,
+     * because the extreme is always taken at a wide rung.
+     */
+    // MEASURED by audit/robles2/tally2.py over 11,836 uncut coordinates of 44 verified-clean
+    // cells, every rung against every reference on both sides. One per-band rate of
+    // 0.00069694 gives a per-coordinate rate of 1.0% (120 of 11,836).
+    //
+    // THE SPREAD ACROSS REFERENCES AT THE WIDEST RUNGS IS THE POINT. At the whole
+    // chromosome the within-chromosome reference's own null tail reaches 40.7 while the
+    // absolute ruler's reaches 17.5, because a candidate covering the chromosome leaves
+    // that reference nothing to contrast against. Pooling the references into one
+    // threshold would hand every rung the worst of them.
+    threshold: {
+      '0.5': { 'absolute-ruler': { up: 5.12, down: 5.75 }, 'cell-level': { up: 5.14, down: 5.66 }, 'within-chromosome': { up: 5.03, down: 5.97 } },
+      '1': { 'absolute-ruler': { up: 4.85, down: 6.49 }, 'cell-level': { up: 4.75, down: 6.41 }, 'within-chromosome': { up: 5.00, down: 6.21 } },
+      '2': { 'absolute-ruler': { up: 8.45, down: 8.58 }, 'cell-level': { up: 8.48, down: 8.70 }, 'within-chromosome': { up: 8.12, down: 9.17 } },
+      '5': { 'absolute-ruler': { up: 8.92, down: 8.92 }, 'cell-level': { up: 8.92, down: 8.77 }, 'within-chromosome': { up: 9.03, down: 9.63 } },
+      '10': { 'absolute-ruler': { up: 6.73, down: 7.49 }, 'cell-level': { up: 6.84, down: 7.81 }, 'within-chromosome': { up: 7.58, down: 7.96 } },
+      '20': { 'absolute-ruler': { up: 6.96, down: 7.62 }, 'cell-level': { up: 6.91, down: 7.56 }, 'within-chromosome': { up: 8.38, down: 8.26 } },
+      '40': { 'absolute-ruler': { up: 8.65, down: 7.37 }, 'cell-level': { up: 8.94, down: 7.45 }, 'within-chromosome': { up: 26.38, down: 12.23 } },
+      'whole': { 'absolute-ruler': { up: 17.55, down: 10.61 }, 'cell-level': { up: 14.57, down: 13.50 }, 'within-chromosome': { up: 40.69, down: 20.86 } },
+    } as Readonly<Record<string, Readonly<Record<string, { up: number; down: number }>>>> | null,
+    /** Lowest and highest the evidence supports. Empty until a cluster bootstrap lands: the 44
+     *  cells are not independent of each other at every band, so a plain binomial interval here
+     *  would be narrower than the evidence. */
+    interval: null as readonly [number, number] | null,
+    /** The share of those coordinates at or past their own band's threshold: the rate the whole
+     *  record was read at, on the only population here with a verified answer. */
+    windowRate: 0.01014,
+    windows: 11836,
+    cells: 44,
+    bandRate: 0.00069694,
+    /** Measured null correlation of the intensity and the shoulder channel over 204,747 readings
+     *  at the small bands of those cells. The divisor of the small-end pool is sqrt(2 + 2r), so
+     *  pooling at an assumed r is a different statistic from the one these thresholds were read
+     *  off, and the pool runs on intensity alone and says so where this is null. */
+    channelR: 0.220 as number | null,
+    population: '11,836 uncut coordinates of 44 verified-clean cells, at every rung of the ladder '
+      + 'against every reference on both sides',
+    /** Said wherever a rate from this record appears. */
+    limits: 'The verified-clean set is verified against nullisomy of 10 Mb and larger and partly '
+      + 'against one-copy segments of 20 Mb and larger, and NOT AT ALL against one-copy segments '
+      + 'below 10 Mb, so a rate quoted from it is an upper bound at the small end with residual '
+      + 'contamination of at most 0.58 events per cell and plausibly about 0.26.',
+  },
+  // read by uniparental.ts
+  /** Dimmest share dropped within each window before any allele statistic. A dim probe's B allele
+   *  estimate regresses toward 0.5 and manufactures the very band this reads; in these cells the
+   *  dim third reads 0.0099 against 0.0017 for the rest. Taken on the RAW intensity. */
+  UNI_DIM_SHARE: 1 / 3,
+  /** BAF window a heterozygous call must sit in to count as a real one. */
+  UNI_HET_LO: 0.2,
+  UNI_HET_HI: 0.8,
+  /** Markers per window of the genome-wide allele sweep that measured the thresholds below. */
+  UNI_WINDOW_MARKERS: 1000,
+  /** Survivors below which a window makes no allele claim at all. */
+  UNI_MIN_KEPT: 150,
+  /**
+   * WHETHER THIS MATERIAL IS UNIPARENTAL, read off the euploid controls' own centile.
+   *
+   * Null until measured on this chip. A chip with no measured threshold here reports the channels
+   * and makes NO call, rather than borrowing the one platform that has been measured.
+   */
+  UNIPARENTAL_SCORE: {
+    /** Band prominence at or below which one parental contribution is read. Recall 75% (24 of 32). */
+    bandMax: 0.02086 as number | null,
+    /** Median homozygous run in KEPT markers, no-calls skipped, at or above which the same is read.
+     *  Recall 81% (26 of 32). The skipping form: with a no-call ending the run instead, this class
+     *  reads AUC 0.652 against 0.888, because these cells carry more dropout and it chops the runs. */
+    runMin: 241.5 as number | null,
+    /** The share of euploid controls that reach either threshold, fixed by construction. */
+    falseRate: 5 / 83 as number | null,
+    falseRateText: '6.0%, 5 of 83',
+    euploid: 83,
+    oneCopy: 32,
+    population: "the hand caller's 23X, 23Y and haploid rows with a usable array, against her "
+      + 'euploid rows of the same cohorts',
+    /** Said wherever a figure from this record appears, because it is not resolved. */
+    limits: "The labels are the hand caller's own 23X, 23Y and haploid karyotype calls. If she "
+      + "read ploidy off the array's allele track then these channels are AGREEING WITH HER "
+      + 'METHOD rather than validating against it, and the provenance is not resolvable from the '
+      + 'material here. Intensity cannot answer this class at all: every reference the tool uses '
+      + 'is normalised inside the cell, so a uniform ploidy change moves none of them, and '
+      + 'measured the intensity channel reads AUC 0.343, below chance.',
+  },
+  // read by copyRuler.ts
+  /** One copy, in log2R against the array's own two-copy anchor. Pooled over four cohorts. */
+  LEVEL_ONE: -0.39,
+  /** A real AUTOSOMAL near-nullisomy, from 50 events over 31 cells. chrY in a cell with no Y reads
+   *  -0.87, a full copy higher, and is not usable as an autosomal floor. */
+  LEVEL_ZERO: -1.82,
+  /** The one-copy step with the probe set held fixed: Y-bearing cells' chrX less no-Y cells' chrX,
+   *  so probe affinity cancels. -0.467 to -0.493 across three cohorts. */
+  STEP_SAME_PROBE: 0.48,
+  /** The two-copy anchor's own width, in copies. */
+  COPY_ANCHOR_WIDTH: 0.08,
+  /** The step's own width, as a share of the distance from two copies. */
+  COPY_STEP_WIDTH: 0.24,
+  /** How far a Y-bearing cell's chrX must sit below its autosomal median before chrX can carry a
+   *  dosage level: one cohort normalizes chrX against a sex-matched reference and reads -0.009. */
+  X_DOSAGE_DROP: 0.195,
   // read by refine.ts
   REFINE_CALL_FLOOR: 0.70,
   LR_DROP: 12,

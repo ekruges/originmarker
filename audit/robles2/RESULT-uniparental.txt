@@ -1,0 +1,39 @@
+CLAIM ONE: IS THIS MATERIAL UNIPARENTAL
+  83 euploid control arrays and 32 whole-genome one-copy arrays, by the hand caller's own
+  free-text class. 0 arrays could not be read and are outside every figure.
+
+  Intensity is absent from this table on purpose: every intensity reference the tool uses is
+  normalised inside the cell, so a uniform ploidy change moves none of them. Recall is 0 by
+  construction and measured elsewhere it reads AUC 0.343, below chance.
+
+  channel      euploid  one copy     AUC   recall at a euploid rate of
+                median    median           2.8%             5%              
+  band         0.09601         0   0.916   66% (21 of 32) at 0      75% (24 of 32) at 0.02086
+  het          0.05319  0.003401   0.902   31% (10 of 32) at 0.001706 75% (24 of 32) at 0.02776
+  lmaxSk           146     404.5   0.888   22% (7 of 32) at 518     81% (26 of 32) at 241.5 
+  lmax            53.5        62   0.652   25% (8 of 32) at 70      31% (10 of 32) at 68    
+
+  The threshold on each line is the euploid controls' own centile, so the false rate is
+  fixed by construction and the recall is the only free quantity on the line.
+
+  CAVEAT, UNRESOLVED. The labels are the hand caller's own 23X, 23Y and haploid karyotype
+  calls. If she read ploidy off the array's allele track then these channels are AGREEING
+  WITH HER METHOD rather than validating against it. The provenance is not resolvable from
+  the material here and every figure above carries it.
+
+CLAIM TWO: WHICH PARENT
+  NO RECALL IS REPORTED HERE, and that is the finding rather than a gap in the work. Naming
+  the parent of a genome needs the parents' own genotypes. This material holds no trio:
+  measured over the cohort, 20 cells have one parent array and 0 have two.
+  The one orientation a single array supports is the Y, which can only have come from a
+  father. Of the 32 whole-genome one-copy arrays: 8 carry a Y and are therefore paternal in
+  origin, 24 carry none and are NOT thereby maternal, and 0 could not be read for a Y.
+  An absent Y is not evidence of a maternal origin, and nothing here names a parent.
+
+  Every orientation sentence this run produced was checked for a named parent: 0 of 115 name
+  one. A sentence naming a parent from a single array would be the same failure as the old
+  harness handing itself the answer.
+
+WHAT TO PUT IN THE PROFILE, if the owner accepts the circularity caveat above:
+  band     threshold    0.02086   recall 75% (24 of 32)       euploid rate 6.0% (5 of 83)
+  lmaxSk   threshold      241.5   recall 81% (26 of 32)       euploid rate 6.0% (5 of 83)

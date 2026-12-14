@@ -135,6 +135,35 @@ const nearestEdge = (sg: Segment, posBp: number): number | null => {
   return best
 }
 
+/**
+ * One targeted site, read by both questions the product puts to it.
+ *
+ * TWO READINGS AND NOT ONE, because they are different questions and a reader who sees only one
+ * will take a silence for an answer. `verdict` says whether a change this run CALLED can be
+ * attributed to the site, which is what the shipped window scan can say. `reading` measures the
+ * site's own dosage whether or not anything was called or even proposed there.
+ */
+export interface SiteReading {
+  chrom: string
+  posBp: number
+  /** The shipped window scan's verdict at this site, in words. */
+  verdict: string
+  /** Its kind, so a scored run can group sites without parsing the words. */
+  verdictKind: SiteVerdict['kind']
+  /**
+   * The log-likelihood ratio of the called change covering this site, where one covers it, and
+   * null where nothing was called. Null is NOT a score of zero: a scan that proposed nothing and a
+   * scan that proposed and refused are different facts, and `verdictKind` keeps them apart.
+   */
+  verdictScore: number | null
+  /** The cut ladder's reading at this site, in words, with every caveat it carries. */
+  reading: string
+  /** Every rung of that ladder, so a scored run can band them without re-reading the array. */
+  cut: import('./cutLadder.ts').CutReading
+  /** What the absolute ruler makes of the most extreme rung's level, where a ruler was had. */
+  copies: import('./copyRuler.ts').CopyReading | null
+}
+
 export function siteVerdict(input: {
   chrom: string
   posBp: number

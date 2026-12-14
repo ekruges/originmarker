@@ -70,6 +70,23 @@ const CUT_OR_RESULT: readonly string[] = [
   'ALLELE_GAIN_LRR_Z', 'GAIN_NOMINATION_QUANTILE', 'NULL_FLOOR', 'NOISE_FLOOR',
   'MIN_SEGMENT_MARKERS', 'BLOCK_MARKERS', 'LOH_SEGMENT_MARKERS', 'SEARCH_RADIUS',
   'MIN_INTERVAL_MARKERS', 'VIF_CHROMOSOME', 'VIF_SEGMENT', 'DRIFT_TAU',
+  // The cut ladder's regime boundary and its coverage band, both measured as a crossover on arrays
+  // of this chip against a known answer; the allele shoulder, measured between real one-copy
+  // chromosomes and normal ones; the three dosage levels and the two widths of the ruler, each
+  // pooled over cohorts of this platform; the chrX dosage drop, which separates two normalization
+  // pipelines; and the ladder's own threshold with the rate it was read at, which is a validation
+  // result and needs a cohort with a known answer. NONE IS A MEASURE ONE RUN CAN TAKE.
+  'SLIDING_NULL_MAX_MB', 'COVERAGE_LOCAL', 'SHOULDER_LO', 'SHOULDER_HI', 'CUT_LADDER_SCORE',
+  'LEVEL_ONE', 'LEVEL_ZERO', 'STEP_SAME_PROBE', 'COPY_ANCHOR_WIDTH', 'COPY_STEP_WIDTH',
+  'X_DOSAGE_DROP',
+  // The uniparental claim. The dim share is the fraction whose band is manufactured rather than
+  // real, measured at 0.0099 against 0.0017 for the rest on arrays of this chip; the heterozygous
+  // BAF window and the window width are the sweep's, and the kept-marker floor is the count below
+  // which a span makes no allele claim. UNIPARENTAL_SCORE is a validation result: a threshold read
+  // off a cohort of euploid controls, which one array does not hold, against a set of labels whose
+  // provenance is unresolved.
+  'UNI_DIM_SHARE', 'UNI_HET_LO', 'UNI_HET_HI', 'UNI_WINDOW_MARKERS', 'UNI_MIN_KEPT',
+  'UNIPARENTAL_SCORE',
 ]
 
 /**

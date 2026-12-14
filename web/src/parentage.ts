@@ -970,6 +970,27 @@ export interface ParentageResult {
    * operator names a site: a verdict about no particular place is not a finding.
    */
   siteVerdict?: string
+  /**
+   * The dosage reading at that same site, as `cutLadder` takes it: one-sided spans outward from the
+   * cut, the most extreme rung either way, labelled with which of the three references found it and
+   * which standardiser scaled it. Separate from `siteVerdict` because the two answer different
+   * questions: that one says whether a CALLED segment can be attributed to the site, this one
+   * measures the site itself whether or not anything was nominated there.
+   */
+  cutReading?: string
+  /** Whether this material is uniparental, in words, with the limit of the truth behind it. */
+  uniparental?: string
+  /** How far a single array can orient that: a Y, and nothing else. Never a parent's name. */
+  uniparentalOrigin?: string
+  /** What this array says about the platform it came from, refusals included. */
+  arrayProfile?: string
+  /**
+   * Every targeted site this run was asked about, with BOTH readings each.
+   *
+   * `siteVerdict` and `cutReading` above are the first entry's words, kept for a caller that asks
+   * about one site. A caller that asks about several gets them all here, in the order it asked.
+   */
+  sites?: readonly import('./siteVerdict.ts').SiteReading[]
   segments: Segment[]
   /** One entry per gain found, whole-chromosome or segmental. Empty when there are no gains,
    *  which is not the same as gains with no origin: those appear here saying so. */
