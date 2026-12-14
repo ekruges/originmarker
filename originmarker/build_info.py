@@ -446,7 +446,11 @@ RELEASES: tuple[Release, ...] = (
             "line streams its files, and no parent's genome is said to be absent where the "
             "array shows that parent's alleles more than any unrelated adult's does."),
     Release("Microhomology",
-            "A few matching bases on either side of a break, which alternative end joining uses to rejoin the ends and which leaves a deletion between them."),
+            "A few matching bases on either side of a break, which alternative end joining uses "
+            "to rejoin the ends and which leaves a deletion between them. A targeted cut is read "
+            "on each side of it against three references, a level reads as copies with an "
+            "interval, and whether material is uniparental is read from one array without "
+            "naming a parent from it."),
     Release("End Joining",
             "The repair of a double-strand break by ligating the two ends back together, with no template, often losing or adding a few bases."),
     Release("Ribonucleoprotein",
@@ -509,8 +513,8 @@ RELEASES: tuple[Release, ...] = (
             "A meiotic division in which sister chromatids separate first and the homologues separate second."),
 )
 
-VERSION = "6.38.0"
-CODENAME = "Protospacer"
+VERSION = "6.39.0"
+CODENAME = "Microhomology"
 
 BUILD = f'Build {VERSION} "{CODENAME}"'
 

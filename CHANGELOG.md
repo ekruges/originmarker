@@ -9,6 +9,72 @@ whether to trust a panel from an older build deserves to know exactly what it go
 
 ---
 
+## 6.39.0 "Microhomology"
+
+**A targeted cut is read on each side of it, against three references.** The dosage at a targeted
+site was read in a window centred on the cut, which averages the lost side with the intact one. The
+cut ladder reads spans outward from the cut on each side, from half a megabase to the whole
+chromosome, against the rest of the chromosome, the cell's undisturbed majority, and the per-probe
+reference's own zero, which is the only one that can read a loss covering most of a chromosome.
+Every rung is judged against its own threshold, measured on 11,836 uncut coordinates of 44
+verified-clean cells: 4.75 at a megabase to 40.69 at a whole chromosome. On a laboratory's 52
+readable hand-called segmental calls it reads 48 where the shipped window scan reads 9; on
+constructed edges, 195 of 204 near-nullisomy edges against 66, and 94 of 200 one-copy edges against
+2. Nothing the scan catches is missed by it. Its price is stated beside it: it fires at 17% of
+uncut control sites against the scan's 6.2%, and at 0.2% of verified-clean coordinates against 0%.
+Where the two disagree the ladder governs, and the scan's silence is reported as unconfirmed with
+its cause: real one-copy events read -0.37 to -0.49, inside the -0.72 to +0.38 of the artefacts the
+scan's gate was set against, so no setting of that gate separates them.
+
+**A level reads as copies, with an interval.** One copy is not the midpoint between two and none:
+the span over the step is 4.7 on autosomes, so a midpoint rule reads about a third of a copy high.
+The floor is the autosomal near-nullisomy at -1.82, never chrY's -0.87, which is a full copy too
+high. Each probe's cohort median is subtracted first, because probe bias on this platform is a fixed
+field of sd 0.37 log2 that does not average down with span. Every copy reading carries that
+reference's own level at the site: where 39 of 90 cells carry one 16q loss, a reference built from
+them sits 0.4473 log2 low there, enough to erase 0.80 of a copy from the cells that carry it and add
+0.82 to those that do not.
+
+**Whether material is uniparental is read from one array; which parent, from none.** Two allele
+channels over the autosomes, each with its threshold at the euploid controls' own centile. Over 83
+euploid arrays and 32 whole-genome one-copy arrays, the middle band's prominence reads AUC 0.916 and
+finds 24 of the 32 at 5 of 83 euploid, and the longest homozygous run, no-calls skipped, reads 0.888
+and finds 26. Intensity cannot answer this at all, AUC 0.343, because every intensity reference is
+normalised inside the cell. One array names no parent: Y-bearing material is paternal, 8 of the 32,
+and the rest are not thereby maternal. Over 601 arrays read with no parent, no sentence names a
+parent its evidence does not support. The labels are the hand caller's own karyotype calls, and
+every reading says so.
+
+**The array is asked what it is, and refuses by name where it cannot say.** One cohort normalises
+the sex chromosomes against a sex-matched reference and three do not, so a male cell's chrX reads
+-0.009 there and -0.39 elsewhere, with nothing declaring which. A Y-bearing cell settles it; a cell
+with no Y is refused rather than given a default that is wrong half the time. Whether material is
+bulk DNA is refused always, because no number in an array separates it from a very clean cell.
+
+**Where these show.** The readings are carried in the result; the page, the report and the command
+line print none of them yet. The report's methods count the 8 thresholds they add and list them in
+the bar table, which on some reports adds a page. Nothing else any surface prints changes.
+
+**Recorded as open.**
+- The dispersion factor the ladder divides by rises from 68.5 at 76 markers to 1,675 at 23,455,
+  twenty-four-fold where the fitted exponent predicts about threefold. At the widest spans it rests
+  on as few as four bins. A larger divisor only withdraws a call, never makes one.
+- The ladder fires at most of the hand-called rows read as nothing. Whether those are wrong calls or
+  steps not called is not decided here; ten of ten copy-neutral calls re-read independently carry a
+  real intensity step, so the rate is an upper bound on the ladder's error.
+- A per-probe reference does not yet leave out an event its cohort shares; its level is printed
+  instead, and a median does not move until over half the cohort carries the event.
+
+**What was run.** The full gate on the merged tree, 94 jobs, none failed, against the full output of
+the 6.38.0 code. The 4,332 built-event records and all 30 suite files are identical. All 853 row
+records change only in the report: the methods name the release and count 8 more bars, the bar table
+lists them, and on 260 records it runs a page longer, which moves the page count and footers. No
+other field of any record moves. The scorecard on GSE148488 equals 6.38.0's, 88 of 88 lines. Before
+the merge the parents lane read the same rows on both trees, and no chromosome's named parent
+changes.
+
+---
+
 ## 6.38.0 "Protospacer"
 
 **A file is read for what it holds, or refused with the true cause.** Six ways a file used to be
