@@ -82,6 +82,10 @@ export const FORMAT_NAME: Record<Format, string> = {
 }
 
 /** A row of the table, with what a format other than Axiom's adds. */
+/** The values a repeated id is judged on (rule I1), each compared as its text, as they print. */
+const REPEAT_FIELDS = ['chrom', 'pos', 'genotype', 'baf', 'log2R', 'copyNumber', 'bestProbeset', 'x', 'y'] as const
+const sameRow = (a: TableRow, b: TableRow): boolean => REPEAT_FIELDS.every((k) => String(a[k]) === String(b[k]))
+
 export interface TableRow extends ProbeRow {
   /** The nucleotides allele A and allele B stand for, where the file names them. */
   alleles?: readonly [string, string]
@@ -329,12 +333,12 @@ export function lineReader(markers?: MarkerMap, leaveOut?: ReadonlySet<string>):
   let placed = true
   const drop = (cause: string) => { dropped[cause] = (dropped[cause] ?? 0) + 1; return null }
   let parse: (line: string) => TableRow | null = () => null
-  // Rule I1: every cell's verdict counted, and every id's values remembered to judge a repeat.
-  // ponytail: one signature string per id, ~100 MB on an 826k-marker array while a pass runs; a
-  // hash would be smaller and could be forged into a false 'equal'.
+  // Rule I1: every cell's verdict counted, and every id's first row kept to judge a repeat against.
+  // The row is held anyway: on an 826k-marker array the map of rows holds 28 MB while a pass runs,
+  // where one joined signature string per id held 308 MB.
   const tally = emptyCellTally()
   const sig = (k: string, s: string | undefined) => countCell(tally, k, s, valueOf(s))
-  const seen = new Map<string, string>()
+  const seen = new Map<string, TableRow>()
   const conflicting = new Set<string>()
   const outside: Record<string, number> = {}
   let rows = 0, equal = 0, repeated = 0, nucleotide = 0, notRows = 0
@@ -350,16 +354,15 @@ export function lineReader(markers?: MarkerMap, leaveOut?: ReadonlySet<string>):
       if (NUCLEOTIDE.test(r.rawGenotype)) nucleotide += 1
     }
     if (!inChromSet(r.chrom)) outside[r.chrom] = (outside[r.chrom] ?? 0) + 1
-    const v = `${r.chrom}\t${r.pos}\t${r.genotype}\t${r.baf}\t${r.log2R}\t${r.copyNumber}\t${r.bestProbeset}\t${r.x}\t${r.y}`
     const was = seen.get(r.probesetId)
     if (was === undefined) {
-      seen.set(r.probesetId, v)
+      seen.set(r.probesetId, r)
       if (!leaveOut?.has(r.probesetId)) return r
       repeated += 1
       return null
     }
     repeated += 1
-    if (was === v) equal += 1
+    if (sameRow(was, r)) equal += 1
     else conflicting.add(r.probesetId)
     return null
   }
