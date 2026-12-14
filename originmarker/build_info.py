@@ -441,7 +441,10 @@ RELEASES: tuple[Release, ...] = (
             "offered to the magnitude test; it is now nominated on the intensity as well, and "
             "the edges of the losses already called sit closer to where they are stated."),
     Release("Protospacer",
-            "The stretch of target DNA that a guide RNA matches, beside which Cas9 cuts."),
+            "The stretch of target DNA that a guide RNA matches, beside which Cas9 cuts. "
+            "A file is read for what it holds or refused with the true cause, the command "
+            "line streams its files, and no parent's genome is said to be absent where the "
+            "array shows that parent's alleles more than any unrelated adult's does."),
     Release("Microhomology",
             "A few matching bases on either side of a break, which alternative end joining uses to rejoin the ends and which leaves a deletion between them."),
     Release("End Joining",
@@ -506,8 +509,8 @@ RELEASES: tuple[Release, ...] = (
             "A meiotic division in which sister chromatids separate first and the homologues separate second."),
 )
 
-VERSION = "6.37.0"
-CODENAME = "Resolution"
+VERSION = "6.38.0"
+CODENAME = "Protospacer"
 
 BUILD = f'Build {VERSION} "{CODENAME}"'
 

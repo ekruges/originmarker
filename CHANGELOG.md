@@ -9,6 +9,166 @@ whether to trust a panel from an older build deserves to know exactly what it go
 
 ---
 
+## 6.38.0 "Protospacer"
+
+**A file is read for what it holds, or refused with the true cause.** Six ways a file used to be
+read wrong without a word now read right or say why. Over 152 clean files, 135 public arrays and the
+17 shipped examples, none of the six occurs, and nothing read today changes: 121 row-runner records
+are byte-identical and the command line prints the same. Against the clean file of the same cell:
+lower-case `x` and `y` are the sex chromosomes (11 of 11 rows read XY as XY), decimal commas read (6
+of 6), and an empty allele-fraction or log R column reads as the column removed, with the record
+naming the channel absent. Ids that repeat with conflicting values are left out and the run says so;
+on one cell that brought back a lost monosomy 17, and on another the ten changes the repeats had
+hidden. A file that is not a genotype export is refused by what it is: IDAT, CEL and CHP files are
+named with the reading each needs, a GenePix or copy-number-only table is said to carry no allele
+channel, a Final Report without allele columns is no longer counted as "6 samples", and a raw
+intensity file exits 2 with "no genotype calls" where it used to finish at a call rate of 0.00%.
+
+**A chromosome the file does not carry readably is withheld on every path.** The page already
+withheld it. The row runner and the command line read the few no-calls left on it as a loss: on a
+file where 44,753 of chromosome 5's 46,379 ids conflict, they called 5 lost from the 1,626 rows
+left. Every path now says 5 was not read and calls nothing on it, in the page's words. A parent's
+file is read the same way: on a chromosome it holds under half the chip's markers on, the row runner
+now reads the cell as with no parent loaded, as the page already did.
+
+**The reader holds 280 MB less while it reads a file.** Telling a repeated marker id from a new one
+held one joined string per id, 308 MB on an 826k-marker array where a map of the rows takes 28 MB, and
+that took the built-event runner past its 1024 MB heap on every job that builds a gain from a parent.
+A repeat is now judged against the first row of its id, value by value, and reads equal exactly where
+it did.
+
+**The command line streams its files.** A file cut at an arbitrary byte is refused from its head at
+124 MB where it crashed at 2,406 MB, and a 185-sample matrix at 122 MB where it took 2,018 MB. Each
+line is decoded from its own bytes, which took the heaviest batch from 2,462 MB to 962 MB and the
+other from 1,647 MB to 713 MB. A format that can only be refused is refused from its first lines
+instead of after streaming about 4 GB for two hours. On the merged tree the streaming reader was found
+saying conflicting ids were left out while keeping them, because it bypassed the filter the page
+uses; it now leaves them out on both. The 135 public arrays read the same before and after.
+
+**The chip is recognised from its own markers.** 104 of 104 and 114 of 114 PsychArray adults read as
+single-cell material and now read bulk, the highest implied dropout 3.6%. `--panel` alone no longer
+reads a different chip as Axiom: it is refused, naming 0 of 492,625 autosomal markers found, and the
+run names the profile it used. A one-sample Axiom matrix reads with no map flag, and a gzipped marker
+map reads byte-identically to the plain one. An array that is bulk-like overall with its
+heterozygosity localised, a dispermic androgenetic mole on unamplified tissue, now reads stage
+unknown with that cause, where it read single-cell.
+
+**`om father` never names a woman's file.** The parent check asks whether a file's genome is in the
+cell, and a cell carries its mother's as surely as its father's, so a mother could be named as the
+father. A candidate reads female only where the Y reading and the X heterozygosity agree; a female
+candidate is never named and the output says why, and where sex cannot be read the file counts for
+no one. 0 of 14 runs name a woman, and both true-father runs still name him.
+
+**A file with no allele fraction is not read as haploid.** Its stage is unknown and the caveat says
+the haploid reading needs the allele fraction the file lacks. A cell's file with that column removed
+read haploid while both parents' genomes were found in it. In a parent slot such a file is still
+refused at or under the 10.5% haploid line, now in words that do not say haploid; true adults read
+14.1% and up and are read as before. The 99 clean records are identical.
+
+**"None of this parent's genome" is said only where absence is shown.** The verdict reads the share
+of the adult's rare alleles the array shows beyond the rate at which it shows rare alleles the adult
+lacks, c* = (c - r) / (1 - r), which drop-in, a second embryo or a third genome cannot move. Over 227
+unrelated pairs c* runs 0.069 to 0.430. Over 0.430 the array shows that adult's alleles more than
+any unrelated adult's has, as a 50/50 mix holding the mother's child and a triploid holding her whole
+genome do at 0.67 to 0.72, and the verdict is "not shown to be a parent" with the reason, never "none
+of her genome". The 102 rows that read "none" on 6.37.0 sit at 0.07 to 0.27, so this moves none of them.
+Two of them read "not shown" in this release for another reason: with the chromosomes their
+father's file does not carry withheld, they read 9 and 8 chromosomes, under the 10 a "none" needs.
+The one error this can make is an unrelated adult over 0.430 reading "not shown", which is still
+true.
+
+**A cell carrying one parent's genome gets the class its zygosity says.** On an amplified single
+cell drop-in fills the heterozygous band, so the class was chosen while zygosity was still unknown
+and fell through to "unclear" with no reason given, printed beside a zygosity the alleles had read
+as uniparental homozygous. The class now follows that same allele reading, only where no class was
+reached and only toward one parent. 14 of 14 resolved pronuclei read the correct parent and none a
+wrong one, and the 102 known-biparental arrays still read biparental.
+
+**Two parents or one is decided between two stated hypotheses.** The diploid class compared a rate
+with its own expectation under the two-parent hypothesis, so a true biparental sample fell on the
+wrong side about half the time: one printed androgenetic at a margin of 0.54% while 18,927 of the
+18,948 markers where its parents are opposite homozygotes read heterozygous in it. Both hypotheses
+are now stated, two parents and one parent at the chip's genotype error rate, and the class goes to
+the one the count favours ten to one, or reads unclear. Where the error rate measures zero the class
+is withheld. Each call prints both predictions and the margin. All 102 placenta and cord arrays of
+its series read biparental, and 0 of 26 pronucleus, sperm and egg-donor rows move.
+
+**A site the run finds nothing at says which stage declined it.** Where a window over the site was
+proposed and the gate refused it, the verdict says so with the number the gate fired on; where no
+window was proposed, it says the gate was never asked. Of 1,440 constructed losses the scan missed
+1,422 the first way and 16 the second, so one wording for both pointed a reader at the wrong half.
+A site on a chromosome called lost whole now answers with that call instead of "nothing found", and
+an array with no undisturbed majority to centre its intensity on says so. The command line now
+prints the notes as well as the limits, and the download carries the limits, the notes and the site
+verdict, where it carried none of them.
+
+**The second chip reads against a panel of its own.** The HumanCytoSNP-12 v2.1 read the proven
+chip's founder panel through an id map whose allele orientation was never established. Its own
+panel is now built from 846 adult blood arrays on that chip, the frequencies derived from their raw
+intensities by the clustering 6.37.0 measured, and every autosome clears the carry floor (chromosome
+22 lowest, 68 against 50). A real CytoSNP-12 array reads bulk at 30.58% heterozygosity against the
+chip's measured 31.0%, and its loaded parent is shown to be a parent, where the proven chip's panel
+reads 0 of 0 chromosomes. A chip whose bulk heterozygosity is not measured is refused, naming
+`--bulk-heterozygosity`: read with another chip's figure, a healthy adult man's blood read as a
+single cell with 43.6% dropout and gynogenetic. Joining the shipped panel to another chip by
+position was measured and dropped, because 347 usable markers arrived where 1,100 are needed.
+
+**With no parent loaded, a gain read from intensity alone is listed as seen once.** It was counted.
+The counted no-parent gains were right on 6 of the 10 the answer key could judge, and the same
+reading with a parent loaded is already listed apart for being right about half the time. The row
+stays on the card with its evidence; the sex-chromosome line stays counted. It is counted again when
+a kind of gain row is right on at least 90% of at least 10 rows from independent arrays.
+
+**A stated limit, now in the tool's own words.** Markers where a parent is heterozygous do not find a
+gain: measured three ways, they found no gain the intensity reading misses. They name the parent of a
+gain once found, right on 77 of 77 calls with one parent and 13 of 14 with two. `om taxonomy` prints
+it under trisomy and segmental duplication, and the documentation's scope section states it.
+
+**The constructed-loss harness is on main.** Losses built into real arrays are scored on both loss
+channels apart, so the testing phase runs from main.
+
+**Measured and withdrawn.** Telling a wrong file in a parent slot (a sibling's cell, a cell of the
+same embryo) from the right one on amplified cells: four methods were registered before they were
+run (the file read against the cell in 10 Mb stretches, the file's own drop-in, a kinship score
+against the mother, and the stage reading), and each failed its own bar, because an amplified multi-cell biopsy and an adult's array
+overlap on every per-file measure this data allows. None shipped, so no true parent is refused by
+any of them. The question stays open.
+
+**Recorded as failed, and open.**
+- `om stage` does not yet withhold a chromosome the file does not carry readably, so on such a file
+  its stage line can differ from the row runner's by that chromosome. With the chromosome taken out,
+  all five measured rows match exactly.
+- A thinned export of the proven chip (about 83,000 markers) is refused whole by the chip check, so
+  no notice of what it lacks can print. Whether it reads right at that density is measured next.
+- A parent file refused by the chip check is handled two ways: the page scores the cell against the
+  other parent without saying the file was refused, the row runner refuses the row.
+- Under a 60% call rate the page reads zygosity from the alleles against a loaded parent and the
+  Python command line reports it unknown. The page's reading was right on the 3 of 71 rows where it
+  applies; the Python command line has no founder panel to read it from.
+- A cell's file with its allele-fraction column removed, read with both parents, lists 6 stretches
+  seen once where the clean file lists none. Each names no parent and is graded F.
+- A cell's file with no allele fraction, loaded as a father, is accepted and said to read as failed.
+
+**What was run.** The full gate on the release tree, 94 jobs, none failed. The 4,332 built-event
+records equal the gate baseline's. Of 30 suite files 28 equal it, and the 2 that differ, by 3 census
+lines, read the same on 6.37.0, so they predate this release. The same 853 rows were run on 6.37.0
+to read this release alone: 300 records are identical and 553 change. 312 change only in what is
+printed, the download's note column and the 0.430 ceiling among the bars a row lists. 182 rows whose
+father's file is a reconstruction now say the father's file is incomplete and read the chromosomes
+it lacks with no parent: 112 parent names are withdrawn, none is added, one changes (a lost
+chromosome on a haploid cell, now named from the whole-genome reading), two findings are added and
+one removed, and two "none" verdicts read "not shown". 56 no-parent rows list 79 intensity-only
+gains as seen once. 3 haploid cells carrying only the father's genome read androgenetic where they
+read unclear. The first gate run, on the tree before the reader fix, stopped 20 of its 48
+built-event shards at the 1024 MB heap and is recorded as failed; the two trees' outputs are
+identical wherever both finished. The scorecard on GSE148488 equals 6.37.0's, 88 of 88 lines. On the
+page: a no-parent chromosome 3 gain sits under seen once as one reading; a mother over the ceiling
+reads "not shown to be a parent" at 0.67 with no sentence of absence; a cell's file with no allele
+fraction reads stage unknown with the caveat; and a public trio with both parents loaded reads 3
+changes and 1 seen once.
+
+---
+
 ## 6.37.0 "Resolution"
 
 **Raw X and Y intensities become the two channels the scoring reads.** An archive that publishes
