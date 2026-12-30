@@ -23,6 +23,17 @@ assert.deepEqual(notInFile(cut, chip), ['11', '12', '13', '14', '15', '16', '17'
 assert.deepEqual(notInFile(held(10, 100 * IN_FILE_SHARE), chip).slice(0, 1), ['12'], 'half the chip\'s markers is held')
 assert.deepEqual(notInFile(held(24, 0), chip), [], 'a whole file holds every chromosome')
 assert.deepEqual(notInFile(cut, null), [], 'a chip with no counts names none')
+
+// A rebuilt parent is thin on every chromosome and holds all of them: marker counts of one built
+// from eight haploid products, chromosomes 1 to 22 in order.
+const thin = [15_958, 32_534, 27_363, 25_943, 25_194, 29_365, 21_905, 21_009, 17_279, 20_936, 13_077,
+  19_864, 13_120, 14_139, 9_369, 13_308, 14_217, 12_410, 12_726, 9_671, 6_291, 5_556]
+const rebuilt = new Map(thin.map((markers, i) => [String(i + 1), { markers }]))
+assert.equal(notInFile(rebuilt, AXIOM.CHROM_MARKERS).filter((c) => +c).length, 11, 'under half the chip on 11 of 22')
+assert.deepEqual(notInFile(rebuilt, AXIOM.CHROM_MARKERS, true), ['X', 'Y'], 'against its own share it holds all 22')
+const stopped = new Map([...rebuilt].slice(0, 10))
+assert.deepEqual(notInFile(stopped, AXIOM.CHROM_MARKERS, true).slice(0, 2), ['11', '12'], 'a rebuilt file cut short is still named')
+assert.deepEqual(notInFile(cut, chip, true), notInFile(cut, chip), 'the made-up cut file reads the same either way')
 assert.equal(Object.values(AXIOM.CHROM_MARKERS!).reduce((a, b) => a + b, 0), 825_656, 'the Axiom counts are the whole chip')
 
 assert.equal(scopeOf(notInFile(cut, chip)), 'chromosomes 1 to 10')

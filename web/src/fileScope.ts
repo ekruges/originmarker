@@ -28,13 +28,24 @@ export { IN_FILE_SHARE }
 
 const AUTOSOMES = Array.from({ length: 22 }, (_, i) => String(i + 1))
 
-/** The chip's chromosomes the file does not hold, in the chip's order. None where the chip's
- *  counts are not known. */
+/**
+ * The chip's chromosomes the file does not hold, in the chip's order. None where the chip's
+ * counts are not known.
+ *
+ * `rebuilt` is for a parent built from haploid products. Such a file keeps a marker only where
+ * enough products agree, so it is thin on every chromosome and not cut short. Its bar is taken
+ * against its own share of the chip's autosomes, so a chromosome that is really absent is still
+ * named.
+ */
 export function notInFile(
   byChrom: ReadonlyMap<string, { markers: number }>, chip: Readonly<Record<string, number>> | null = CHIP.CHROM_MARKERS,
+  rebuilt = false,
 ): string[] {
   if (!chip) return []
-  return Object.keys(chip).filter((c) => (byChrom.get(c)?.markers ?? 0) < IN_FILE_SHARE * chip[c])
+  const held = (c: string) => byChrom.get(c)?.markers ?? 0
+  const sum = (f: (c: string) => number) => AUTOSOMES.reduce((n, c) => n + f(c), 0)
+  const bar = IN_FILE_SHARE * (rebuilt ? sum(held) / sum((c) => chip[c] ?? 0) : 1)
+  return Object.keys(chip).filter((c) => !held(c) || held(c) < bar * chip[c])
 }
 
 /** "1 to 10", "1 to 5, 7 and 9 to 22, X and Y": autosomes as runs, then the rest by name. */

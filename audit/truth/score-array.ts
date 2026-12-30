@@ -13,7 +13,7 @@ import {
 } from '../../web/src/ingest.ts'
 import { noParent, emptyParent, collectParentRow, finishParent, emptyCollected, collectRow, parentRoleRefusal, scoreSample } from '../../web/src/scoreSample.ts'
 import { parsePanel, panelThrough, parseIdMap, FOUNDER_PANEL_PATH, emptySameHom, addSameHom } from '../../web/src/answerKeys.ts'
-import { parseInferredBanner, MARK_BYTES } from '../../web/src/inferredArray.ts'
+import { inferredMark, parseInferredBanner, MARK_BYTES } from '../../web/src/inferredArray.ts'
 import { emptyHomTally, addHomozygous } from '../../web/src/informationRatio.ts'
 import {
   AXIOM, unreadableLines, missingRequired, recogniseRows, parseMarkerMap, cytoSnp12, mixedChips, useChip,
@@ -45,7 +45,7 @@ function scoped(path: string): { rows: any[]; gaps: FileGaps } {
   const all = rows(path)
   const byChrom = new Map()
   for (const r of all) accumulate(r, byChrom)
-  const notIn = notInFile(byChrom)
+  const notIn = notInFile(byChrom, undefined, inferredMark(text(path).slice(0, MARK_BYTES)))
   const out = new Set(notIn)
   return { rows: notIn.length ? all.filter((r) => !out.has(r.chrom)) : all,
     gaps: { notIn, unread: unreadOf.get(path) ?? 0, said: readerSaid.get(path) ?? [] } }

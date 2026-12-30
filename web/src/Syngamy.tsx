@@ -582,7 +582,7 @@ export function SyngamyPage({ health }: { health?: Health | null }) {
         const pacc = emptyParent()
         // A chromosome the parent's file does not hold is not indexed: the cell is read there as with
         // no parent loaded. See fileScope.parentNotice.
-        const notIn = e.profile ? notInFile(e.profile.byChrom) : []
+        const notIn = e.profile ? notInFile(e.profile.byChrom, undefined, !!e.inferred) : []
         const { profile, gates: g } = await profileFile(
           e.file, (r) => collectParentRow(r, pacc), bar(e.id, e.file.size), log, !!e.inferred, 'parent', '', new Set(notIn),
         )
