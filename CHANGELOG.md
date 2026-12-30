@@ -9,6 +9,22 @@ whether to trust a panel from an older build deserves to know exactly what it go
 
 ---
 
+## 6.39.1 "Microhomology"
+
+**A rebuilt parent is read on every chromosome his file holds.** A chromosome counts as being in a
+parent's file when the file holds at least half of the chip's markers there. A parent rebuilt from
+single-copy cells states a genotype at about half of the chip's markers or fewer everywhere, so the
+page set most of his chromosomes aside as "not in this file" and withheld every parental call on
+them. The page has done this since 6.33.0. A rebuilt parent's file is now judged against its own
+share of the chip: a chromosome is missing when it holds less than half of what his autosomes hold
+together, or nothing at all. A measured array is judged as before.
+
+On 213 one-parent readings of public arrays with 274 chromosomes of known parental origin, 215 are
+named correctly, against 156 in 6.38.0, and the parent named is the same on every chromosome as
+when none is set aside. On 39 two-parent readings, 113 of 137 are named correctly before and after
+and no parent named changes. A panel read against a rebuilt parent in 6.33.0 to 6.39.0 may lack
+parental calls it could have made: read it again.
+
 ## 6.39.0 "Microhomology"
 
 **A targeted cut is read on each side of it, against three references.** The dosage at a targeted

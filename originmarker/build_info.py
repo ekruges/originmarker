@@ -513,7 +513,7 @@ RELEASES: tuple[Release, ...] = (
             "A meiotic division in which sister chromatids separate first and the homologues separate second."),
 )
 
-VERSION = "6.39.0"
+VERSION = "6.39.1"
 CODENAME = "Microhomology"
 
 BUILD = f'Build {VERSION} "{CODENAME}"'
